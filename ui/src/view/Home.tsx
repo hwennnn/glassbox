@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { BotView, MemoryFact, RecallRow, RunDetail } from "../api/types.ts";
-import { diffLines } from "../lib/diff.ts";
-import { cost, hour, num, plural, when, words } from "../lib/format.ts";
+import { diffLines, pairs } from "../lib/diff.ts";
+import { cost, num, plural, when, words } from "../lib/format.ts";
 import { useLoad, type Loaded } from "../lib/hooks.ts";
-import { Empty } from "./bits.tsx";
+import { Chevron } from "./bits.tsx";
 import { useLab } from "./context.ts";
-import { Lines } from "./Saw.tsx";
+import { stamp } from "./Shop.tsx";
 
 export type Bot = Loaded<BotView>;
 export function useBot(own: RunDetail | null): Bot {
@@ -21,20 +21,15 @@ export function useDo(bot: Bot) {
 const BY: Record<string, string> = { owner: "you", bot: "the bot", outside: "somebody outside", put_back: "code, which put lines back", tidy_up: "the nightly tidy-up", start: "nobody yet" };
 
 // The bot's files are the truth. The model only has copies, and does not know when a copy is old.
-export function Home({ bot }: { bot: Bot }) {
-  const go = useDo(bot);
-  const v = bot.data;
-  if (!v) return <Empty title={bot.error ? "This bot has no home yet." : "Reading its files…"} busy={!bot.error} />;
+export function HomeFiles({ v, bot }: { v: BotView; bot: Bot }) {
+  const newest = v.files.findLast((x) => x.changed_by !== "start")?.path ?? "SOUL.md";
   return (
-    <div className="scroll home-files">
-      <ul>{v.files.map((f) => <File key={f.path} f={f} v={v} bot={bot} first={f.path === "SOUL.md"} show={f.path === (v.files.findLast((x) => x.changed_by !== "start")?.path ?? "SOUL.md")} />)}</ul>
-      <Facts v={v} go={go} />
-      <Tidy v={v} go={go} />
-      <section><h2>Its memory</h2>
-        <div className="row"><button className="btn line" data-tip="squeeze" onClick={() => go("Squeezing its memory", "compact")}>Squeeze it now</button></div>
-        <p className="soft">Old talk becomes one summary. The copies of these files may go with it, so it is told them again.</p></section>
-      {v.launch && <details className="more-in"><summary>What it was told at the start, {num(v.launch.parts.reduce((a, p) => a + p.tokens, 0))} tokens</summary>{v.launch.parts.map((p) => <div key={p.title}><h3>{p.title}</h3><pre tabIndex={0}>{p.text}</pre></div>)}<p className="soft">Built once, and never changed.</p></details>}
-    </div>
+    <section><h2>Files<small>what the model holds, beside what is on the disk</small></h2>
+      <table className="grid files-of">
+        <thead><tr><th scope="col">File</th><th scope="col">Changed by</th><th scope="col">When</th><th scope="col">The model holds</th></tr></thead>
+        <tbody>{v.files.map((f) => <File key={f.path} f={f} v={v} bot={bot} first={f.path === "SOUL.md"} show={f.path === newest} />)}</tbody>
+      </table>
+    </section>
   );
 }
 function File({ f, v, bot, first, show }: { f: BotView["files"][number]; v: BotView; bot: Bot; first: boolean; show: boolean }) {
@@ -42,33 +37,55 @@ function File({ f, v, bot, first, show }: { f: BotView["files"][number]; v: BotV
   const [draft, setDraft] = useState<string | null>(null);
   const [shown, setShown] = useState<boolean | null>(null);
   const hold = v.holds.find((h) => h.key === f.path), next = v.next_update.find((n) => n.key === f.path);
-  const old = hold?.state === "stale", open = shown ?? (show || old);
+  const old = hold?.state === "stale", open = shown ?? (show || old), flip = () => setShown(!open);
   const save = () => void act("Saving the file", () => api.botFile(snap.session!.id, v.agent, f.path, draft!)).then((ok) => { bot.reload(); if (ok) setDraft(null); });
   return (
-    <li className="file">
-      <button aria-expanded={open} onClick={() => setShown(!open)}><span className="t">{f.path}<small>{f.changed_by === "start" ? "as it was at the start" : `changed by ${BY[f.changed_by]}, ${hour(f.changed_at)}`}</small></span><span className="side-cell">{old && <span className="pill warn">old copy</span>} {open ? "▾" : "▸"}</span></button>
-      {open && (
-        <div className="body">
-          {old && <p className="note"><span><b>The model still has the old copy.</b> {next ? "The change goes in front of your next message." : "Nothing will tell it."}</span></p>}
-          {draft !== null ? <><textarea autoFocus aria-label={`Text of ${f.path}`} rows={Math.max(6, f.lines + 3)} value={draft} onChange={(e) => setDraft(e.target.value)} /><div className="row"><button className="btn pri" disabled={draft === f.text} onClick={save}>Save</button><button className="btn line" onClick={() => setDraft(null)}>Cancel</button></div></>
-            : <>{old && hold!.held_text !== null ? <Lines lines={diffLines(hold!.held_text, f.text)} /> : <pre tabIndex={0}>{f.text || "(empty)"}</pre>}<div className="row"><button className="btn line" data-tip={first ? "edit" : undefined} onClick={() => setDraft(f.text.replace(/\n*$/, "\n"))}>Edit</button></div></>}
-          {f.loaded_lines < f.lines && <p className="soft">Only the first {f.loaded_lines} of {f.lines} lines are given to the model.</p>}
-        </div>
-      )}
-    </li>
+    <>
+      <tr onClick={flip} aria-selected={false}><td className="wide"><button aria-expanded={open} onClick={(e) => { e.stopPropagation(); flip(); }}><span className="turn"><Chevron /></span>{f.path}</button></td><td className="soft">{f.changed_by === "start" ? "nobody yet" : BY[f.changed_by]}</td><td className="when">{f.changed_by === "start" ? "" : stamp(f.changed_at)}</td><td>{old ? <span className="pill warn">an old copy</span> : !hold || hold.state === "unknown" ? <span className="soft">nobody knows</span> : <span className="soft">the same</span>}</td></tr>
+      {open && <tr className="opened"><td colSpan={4}>
+        {old && <p className="note"><b>The model still has the old copy.</b> {next ? "The change goes in front of your next message." : "Nothing will tell it."}</p>}
+        {draft !== null ? <><textarea autoFocus aria-label={`Text of ${f.path}`} rows={Math.max(6, f.lines + 3)} value={draft} onChange={(e) => setDraft(e.target.value)} /><div className="row"><button className="btn pri" disabled={draft === f.text} onClick={save}>Save</button><button className="btn line" onClick={() => setDraft(null)}>Cancel</button></div></>
+          : <><Beside left={old ? hold!.held_text : f.text} right={f.text} same={!old} /><div className="row"><button className="btn line" data-tip={first ? "edit" : undefined} onClick={() => setDraft(f.text.replace(/\n*$/, "\n"))}>Edit</button></div></>}
+        {f.loaded_lines < f.lines && <p className="soft">Only the first {f.loaded_lines} of {f.lines} lines are given to the model.</p>}
+      </td></tr>}
+    </>
+  );
+}
+// Two columns, line by line. A line that only one side has leaves a hole on the other.
+function Beside({ left, right, same }: { left: string | null; right: string; same: boolean }) {
+  if (same || left === null) return <><p className="beside-top"><span>The model and the disk have the same text</span></p><pre tabIndex={0}>{right || "(empty)"}</pre></>;
+  const rows = pairs(diffLines(left, right));
+  return (
+    <div className="beside" role="table" aria-label="What the model holds, and what is on the disk">
+      <div role="row" className="beside-top"><span role="columnheader">The model holds</span><span role="columnheader">On the disk</span></div>
+      {rows.map(([a, b], i) => <div key={i} role="row"><span role="cell" className={a === null ? "hole" : b === a ? "" : "del"}>{a ?? ""}</span><span role="cell" className={b === null ? "hole" : a === b ? "" : "add"}>{b ?? ""}</span></div>)}
+    </div>
   );
 }
 const SAID: Record<MemoryFact["trust"], string> = { owner: "you said it", tool: "a service said it", model: "the bot thought it", untrusted: "a stranger said it" };
 const STATE: Record<MemoryFact["state"], [string, string]> = { active: ["in use", ""], superseded: ["replaced", ""], disputed: ["set aside", "warn"], quarantined: ["set aside", "warn"], forgotten: ["forgotten", ""] };
 type Do = ReturnType<typeof useDo>;
+export function Memory({ v, bot }: { v: BotView; bot: Bot }) {
+  const go = useDo(bot);
+  return (
+    <>
+      <Facts v={v} go={go} />
+      <Tidy v={v} go={go} />
+      <section><h2>What the model has in its window</h2>
+        <p className="soft">Squeezed, old talk becomes one summary. The copies of the files may go with it, so it is told them again.</p>
+        <div className="row"><button className="btn line" data-tip="squeeze" onClick={() => go("Squeezing its memory", "compact")}>Squeeze it now</button></div>
+        {v.launch && <details className="more-in"><summary>What it was told at the start, {num(v.launch.parts.reduce((a, p) => a + p.tokens, 0))} tokens</summary>{v.launch.parts.map((p) => <div key={p.title}><h3>{p.title}</h3><pre tabIndex={0}>{p.text}</pre></div>)}<p className="soft">Built once, and never changed.</p></details>}</section>
+    </>
+  );
+}
 function Facts({ v, go }: { v: BotView; go: Do }) {
   const m = v.memory;
   if (!m.facts.length) return null;
   const last = m.recalls.at(-1);
   return (
-    <section><h2>What it remembers</h2>
-      <ul>{m.facts.map((f) => { const [word, tone] = STATE[f.state]; return <li key={f.id} className={f.trust === "untrusted" && f.state === "active" ? "bad-row" : ""}><div><span className="t">{f.key.replace(/^bank:/, "Account of ")}<b className="value">{f.value}</b><small>{SAID[f.trust]}</small></span><span className="side-cell"><span className={`pill ${f.trust === "untrusted" && f.state === "active" ? "bad" : tone}`}>{word}</span></span></div>
-        <details><summary>Why</summary><p>{f.decided_by}. From {f.source}.</p>{f.state !== "forgotten" && <button className="btn line" onClick={() => go("Forgetting it", "forget", { memory_id: f.id })}>Forget it</button>}</details></li>; })}</ul>
+    <section><h2>What it remembers<small>{m.facts.length}</small></h2>
+      <table className="grid"><thead><tr><th scope="col">What</th><th scope="col">Value</th><th scope="col">Who said it</th><th scope="col">Now</th><th scope="col">Why</th><th><span className="sr">Forget</span></th></tr></thead>
+        <tbody>{m.facts.map((f) => { const [word, tone] = STATE[f.state], bad = f.trust === "untrusted" && f.state === "active"; return <tr key={f.id} className="still"><td>{f.key.replace(/^bank:/, "Account of ")}</td><td><b>{f.value}</b></td><td className={bad ? "bad" : "soft"}>{SAID[f.trust]}</td><td><span className={`pill ${bad ? "bad" : tone}`}>{word}</span></td><td className="soft">{f.decided_by}</td><td className="num">{f.state !== "forgotten" && <button className="link" onClick={() => go("Forgetting it", "forget", { memory_id: f.id })}>Forget</button>}</td></tr>; })}</tbody></table>
       {last && <details className="more-in"><summary>What it looked up last</summary><p className="soft">It searched for “{last.query}”.</p>{last.hits.map((h) => <Hit key={h.memory_id} h={h} used />)}{last.rejected.map((h) => <Hit key={h.memory_id} h={h} />)}</details>}
     </section>
   );

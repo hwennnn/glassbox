@@ -4,7 +4,7 @@ import type { SqlAnswer } from "../api/types.ts";
 import { num, plural } from "../lib/format.ts";
 import { useLoad, useStored } from "../lib/hooks.ts";
 import { Empty } from "./bits.tsx";
-import { useLab } from "./context.ts";
+import { useLab, useTrace } from "./context.ts";
 
 // The same steps, asked in SQL. The server only lets a question read, so nothing here can change a run.
 export function Sql() {
@@ -49,11 +49,11 @@ export function Sql() {
 }
 const say = (v: string | number | null, name: string) => (v === null ? "" : typeof v !== "number" ? v : /^(run|step|lesson|event|entry|at)$/.test(name) || !Number.isInteger(v) ? String(v) : num(v));
 function Answer({ a }: { a: SqlAnswer }) {
-  const { go } = useLab();
+  const trace = useTrace();
   const numeric = useMemo(() => a.columns.map((_, i) => a.rows.some((r) => r[i] !== null) && a.rows.every((r) => r[i] === null || typeof r[i] === "number")), [a]);
   const run = a.columns.indexOf("run"), step = a.columns.indexOf("step");
   // A run and a step together name a place in a trace.
-  const toTrace = async (r: SqlAnswer["rows"][number]) => { const id = String(r[run]), found = await api.run(id).catch(() => null); if (found) go({ s: found.run.session_id, run: id, step: step >= 0 && r[step] !== null ? String(r[step]) : undefined, view: "trace", sql: undefined, left: undefined }); };
+  const toTrace = (r: SqlAnswer["rows"][number]) => trace(String(r[run]), step >= 0 && r[step] !== null ? r[step]! : undefined);
   if (!a.rows.length) return <Empty title="No rows.">Nothing that happened so far fits. Play a lesson, then ask again.</Empty>;
   const most = Math.max(...a.rows.map((r) => Math.abs(Number(r[1]) || 0)));
   const chart = a.columns.length === 2 && numeric[1] && a.rows.length > 1 && most > 0;

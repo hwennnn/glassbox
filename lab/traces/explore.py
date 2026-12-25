@@ -23,6 +23,7 @@ NUMBERS = {
     "cached_under": "cached_share < ?",  # a step that sent nothing has no share, and is not in the answer
     "tokens_over": "tok_in > ?",
     "took_over": "duration > ?",
+    "wrong": "bad = ?",  # 1: what the red bars and the total count
     "from": "start >= ?",
     "to": "start < ?",
 }

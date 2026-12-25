@@ -25,6 +25,7 @@ const PATHS: Record<Name, string> = {
 const LETTER: Partial<Record<Name, string>> = { pay: "£", ask: "?", money: "$" };
 export const Icon = ({ name }: { name: Name }) => (LETTER[name] ? <span className="letter" aria-hidden="true">{LETTER[name]}</span> : <svg aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>);
 
+export const Chevron = () => <svg width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2.500 1l3 3-3 3" /></svg>;
 // A button that opens a small panel under it. Closes on Escape, on a click elsewhere, and when focus leaves.
 export function Menu({ label, name, children, className = "btn line", right, tip }: { label: ReactNode; name?: string; children: (close: () => void) => ReactNode; className?: string; right?: boolean; tip?: string }) {
   const [open, set] = useState(false);

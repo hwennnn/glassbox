@@ -13,9 +13,10 @@ from lab.db import tx
 from lab.traces import spans
 from lab.traces.spans import Span
 
-VERSION = 1  # raise it when a span or a title is told differently, and every row is made again
+VERSION = 2  # raise it when a span or a title is told differently, and every row is made again
 AT_ONCE = 2_000  # events per transaction, so that a worker never waits long for the write lock
 BAD = ("failed", "refused")
+BAD_MARKS = {"killed", "frozen", "check_failed"}  # and these, however the step ended for whoever finished it
 
 
 def catch_up(conn: sqlite3.Connection) -> int:
@@ -59,7 +60,7 @@ def _row(span: Span, run: runs.Run, lesson: int | None, found: list[Span]) -> tu
         for child in found:
             if child.parent == span.id and child.name == "tool":
                 words += [child.title, json.dumps(child.args, ensure_ascii=False), child.detail or ""]
-    bad = span.status in BAD or bool({"killed", "frozen"} & set(span.marks))
+    bad = span.status in BAD or bool(BAD_MARKS & set(span.marks))
     return (
         span.id, span.parent, run.id, run.session_id, lesson, run.agent, span.step, span.worker,
         span.name, span.kind, span.area, span.tool, span.title, span.says, span.detail, span.status, span.ended,

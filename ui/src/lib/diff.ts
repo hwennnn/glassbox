@@ -16,3 +16,13 @@ export function diffLines(before: string, after: string): Line[] {
   }
   return out;
 }
+
+// The same diff as two columns. Lines taken away stand beside the lines that came for them; null is a hole.
+export function pairs(lines: Line[]): [string | null, string | null][] {
+  const out: [string | null, string | null][] = [];
+  let gone: string[] = [], came: string[] = [];
+  const flush = () => { for (let i = 0; i < Math.max(gone.length, came.length); i++) out.push([gone[i] ?? null, came[i] ?? null]); gone = []; came = []; };
+  for (const l of lines) if (l.op === "del") gone.push(l.text); else if (l.op === "add") came.push(l.text); else { flush(); out.push([l.text, l.text]); }
+  flush();
+  return out;
+}

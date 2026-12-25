@@ -95,7 +95,7 @@ function GroupRow({ g, d, before, open, flip }: { g: Group; d: StepDetail; befor
   const pinned = g.blocks.find((b) => b.layer === "pinned"), tools = g.blocks.find((b) => b.layer === "tools");
   const facts = useBlob(pinned?.text_ref ?? null).data, list = useBlob(tools?.text_ref ?? null).data;
   const n = facts ? facts.split("\n").filter((l) => /^- /.test(l)).length : 0, t = list ? (list.match(/"type":"function"/g)?.length ?? 0) : 0;
-  const say = g.key === "facts" && n ? g.say.replace(/^a/, `${n} a`) : g.key === "rules" && t ? g.say.replace("its tools", `${t} tools`) : g.say;
+  const say = g.key === "facts" && n ? (n === 1 ? g.say.replace("amounts and limits", "1 amount or limit") : g.say.replace(/^a/, `${n} a`)) : g.key === "rules" && t ? g.say.replace("its tools", `${t} tools`) : g.say;
   const mark = look.diff ? g.fresh : g.fresh === "new" ? "new" : "";
   // The rules read better than a list of tools, so they come first.
   const blocks = g.key === "rules" ? [...g.blocks].sort((a, b) => Number(a.layer === "tools") - Number(b.layer === "tools")) : g.blocks;

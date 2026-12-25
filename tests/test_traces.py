@@ -240,6 +240,10 @@ def test_the_table_says_the_same_as_the_trace(lab, played):
         ({"kind": "bank,orders"}, lambda r: r["area"] in ("bank", "orders")),
         ({"lesson": "2,3"}, lambda r: r["lesson"] in (2, 3)),
         ({"status": "read_back"}, lambda r: r["status"] == "read_back"),
+        (
+            {"wrong": "1"},
+            lambda r: r["status"] in ("failed", "refused") or {"killed", "frozen", "check_failed"} & set(r["marks"]),
+        ),
         ({"cost_over": "0.002"}, lambda r: r["cost"] > 0.002),
         ({"cached_under": "0.5"}, lambda r: r["cached_share"] is not None and r["cached_share"] < 0.5),
         ({"q": "lantern PAID"}, lambda r: True),
@@ -256,6 +260,11 @@ def test_a_filter_gives_what_it_says_and_leaves_nothing_out(lab, played, query, 
     if "q" not in query:
         assert {r["id"] for r in found["rows"]} == {r["id"] for r in everything if holds(r)}
     assert found["total"]["steps"] == len(found["rows"]) == sum(b["n"] for b in found["histogram"]["bars"])
+
+
+def test_the_red_bars_the_total_and_the_filter_count_the_same_steps(lab, played):
+    everything, wrong = explore.explore(lab.conn, {}), explore.explore(lab.conn, {"wrong": "1"})
+    assert everything["total"]["bad"] == wrong["total"]["steps"] == sum(b["bad"] for b in everything["histogram"]["bars"])
 
 
 def test_a_count_beside_a_choice_is_what_you_get_when_you_choose_it(lab, played):

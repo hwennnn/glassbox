@@ -6,7 +6,7 @@ import { useStored } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { buildLine } from "../lib/story.ts";
 import { axisOf, buildTrace, KINDS, spansIn, workingTime, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
-import { Switch } from "./bits.tsx";
+import { Chevron, Switch } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 // Time and cost stand right of the bar, or left of it near the edge, and on it when it fills the row. They are never cut.
@@ -132,7 +132,6 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
   }
   return <><Clock axis={axis} /><div className="tree" ref={box} role="list" aria-label="Steps">{lines.map((l) => l.el)}</div></>;
 }
-const Chevron = () => <svg width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2.500 1l3 3-3 3" /></svg>;
 const Price = ({ time, price }: { time: number; price: number | null }) => <>{secs(time)}{price !== null && <span>{price === 0 ? "$0" : cost(price)}</span>}</>;
 // The bar of a step is made of its parts, so its colours say where the time went.
 function Bars({ axis, from, to, pieces, faint }: { axis: Axis; from: number; to: number; pieces: Piece[]; faint?: boolean }) {

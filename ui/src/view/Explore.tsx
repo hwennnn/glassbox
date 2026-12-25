@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as Key, type PointerEvent as Pointer } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as Key, type PointerEvent as Pointer } from "react";
 import { api } from "../api/client.ts";
 import type { Explore as Found, ExploreBars, ExploreRow, Facet } from "../api/types.ts";
 import { clockTime, cost, day, num, plural, secs } from "../lib/format.ts";
 import { brushed, flip, layout, QUICK, read, valuesOf, VIEWS, write, type Filters } from "../lib/explore.ts";
 import { useLoad } from "../lib/hooks.ts";
+import { player, playTour, stopTour, TOUR } from "../lib/player.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
 import { Sql } from "./Sql.tsx";
@@ -11,7 +12,8 @@ import { Sql } from "./Sql.tsx";
 const FACETS: [string, string][] = [["happened", "What happened"], ["kind", "Where"], ["lesson", "Lesson"], ["status", "How it stands"]];
 const PLAIN: Record<string, string> = { unknown: "Nobody knows", read_back: "Read back, not done again", engine: "The engine", people: "You" };
 const COLUMNS: [string, string][] = [["took", "Took"], ["tokens", "Tokens in"], ["cached", "Cached"], ["cost", "Cost"]];
-const isWrong = (r: ExploreRow) => ["failed", "unknown", "refused"].includes(r.status) || r.marks.some((m) => m === "killed" || m === "frozen");
+// The same words as in lab/traces/table.py, so that a red row, a red bar and the total are one thing.
+const isWrong = (r: ExploreRow) => ["failed", "refused"].includes(r.status) || r.marks.some((m) => ["killed", "frozen", "check_failed"].includes(m));
 
 // Every step of every run: find some, see when they were, sort them, open one beside the table.
 export function Explore() {
@@ -98,12 +100,13 @@ function Steps() {
 
   const view = VIEWS.find((v) => write(v.filters) === (route.x ?? ""));
   if (!data) return q.error ? <Failed what="The steps" error={q.error} retry={q.reload} /> : <Empty title="Reading the steps…" busy />;
-  if (!data.total.steps && !route.x) return <Empty title="Nothing has run yet." action={<button className="btn pri" onClick={() => go({ view: undefined, s: undefined })}>Choose a lesson</button>}>Every step of every lesson that you play is kept here.</Empty>;
+  if (!data.total.steps && !route.x) return <Empty title="Nothing has run yet." action={<PlayForMe />}>Every step of every lesson that you play is kept here. These are lessons 1 to 6, each once with the protection on and once with it off. It takes about two and a half minutes, and removes nothing.</Empty>;
   const t = data.total;
   return (
     <div className="finder">
       <Facets data={data} f={f} set={set} />
       <div className="found-steps">
+        <Playing />
         <p className="about" role="status"><span>{view?.about ?? "The steps that fit all of what you chose."}</span><span className="totals"><span><b>{num(t.steps)}</b> {t.steps === 1 ? "step" : "steps"} in {plural(t.runs, "run")}</span><span><b>{cost(t.cost)}</b></span>{t.cached_share !== null && <span><b>{Math.round(t.cached_share * 100)}%</b> cached</span>}{t.bad > 0 && <span className="bad"><b>{num(t.bad)}</b> went wrong</span>}</span></p>
         {q.error && <p className="bad about" role="alert">{q.error}</p>}
         {t.steps ? <><Histogram h={data.histogram} pick={(from, to) => set({ ...f, from: String(from), to: String(to) })} /><Table rows={data.rows} here={here} f={f} set={set} open={open} toTrace={toTrace} /></> : <Empty title="No step fits." action={<button className="btn line" onClick={() => set({})}>Clear all</button>}>Take one of the filters away.</Empty>}
@@ -111,6 +114,23 @@ function Steps() {
       </div>
     </div>
   );
+}
+
+// For somebody who has no runs yet: the lab plays, and the table fills while you watch.
+export function usePlayForMe() {
+  const { catalog } = useLab();
+  return () => void playTour((n, v) => catalog?.lessons.find((l) => l.n === n)?.variants[v]?.name ?? "");
+}
+function PlayForMe() {
+  const p = useSyncExternalStore(player.subscribe, player.get), start = usePlayForMe();
+  return p.state === "on" ? <p role="status">Playing: {p.now}…</p> : <><button className="btn pri" data-tip="tour" onClick={start}>Play {TOUR.length} runs for me</button>{p.error && <p className="bad" role="alert">{p.error}</p>}</>;
+}
+function Playing() {
+  const p = useSyncExternalStore(player.subscribe, player.get), start = usePlayForMe();
+  if (p.state === "off" || p.state === "stopped") return null;
+  if (p.state === "failed") return <p className="playing bad" role="alert"><span>It stopped. {p.error}</span><span className="grow" /><button className="btn line" onClick={start}>Try again</button></p>;
+  if (p.state === "done") return <p className="playing" role="status"><span>All {p.of} runs are done. Try “What went wrong” on the left.</span><span className="grow" /><button className="btn line" onClick={stopTour}>Close</button></p>;
+  return <p className="playing" role="status"><i style={{ width: `${((p.at - 1) / p.of) * 100}%` }} /><span><b>Playing for you</b> {p.now}</span><span className="grow" /><small>{p.at} of {p.of}</small><button className="btn line" onClick={stopTour}>Stop</button></p>;
 }
 
 function Facets({ data, f, set }: { data: Found; f: Filters; set: (f: Filters) => void }) {

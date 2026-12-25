@@ -220,7 +220,7 @@ type Area = "model"|"bank"|"mail"|"texts"|"orders"|"documents"|"suppliers"|"disk
 type Mark = "killed"|"frozen"|"retried"|"asked"|"squeezed"|"cache_broke"|"slept"|"unknown"|"recovered"|"refused"|"spilled"|"check_failed";
 ```
 
-`GET /api/explore` takes, all optional: `q` (words, all must be there), `happened` (marks), `kind` (areas), `lesson`, `run`, `session`, `worker`, `status`, `tool` (each: one or more, with commas), `cost_over`, `cost_under`, `cached_over`, `cached_under` (0 to 1), `tokens_over`, `took_over` (seconds), `from`, `to`, `sort` (`when|took|tokens|cached|cost`), `order` (`desc|asc`), `limit` (50, at most 500), `after` (the `next` of the page before). An unknown name, or a word where a number belongs, is a 400.
+`GET /api/explore` takes, all optional: `q` (words, all must be there), `happened` (marks), `kind` (areas), `lesson`, `run`, `session`, `worker`, `status`, `tool` (each: one or more, with commas), `cost_over`, `cost_under`, `cached_over`, `cached_under` (0 to 1), `tokens_over`, `took_over`, `wrong` (1: only the steps that `bad` counts) (seconds), `from`, `to`, `sort` (`when|took|tokens|cached|cost`), `order` (`desc|asc`), `limit` (50, at most 500), `after` (the `next` of the page before). An unknown name, or a word where a number belongs, is a 400.
 
 ```ts
 type Explore = {
@@ -233,7 +233,7 @@ type Explore = {
   total: { steps: number; runs: number; cost: number; tok_in: number; tok_cached: number; bad: number; cached_share: number | null };
   facets: Record<"happened"|"kind"|"lesson"|"status", { value: string | number; title: string; n: number }[]>;   // n leaves out the facet's own filter
   histogram: { width: number;                                                  // seconds in a bar
-               bars: { from: number; to: number; piece: number; n: number; bad: number }[];   // empty bars are left out; bad: killed, failed or refused
+               bars: { from: number; to: number; piece: number; n: number; bad: number }[];   // empty bars are left out; bad: killed, frozen, failed, refused, or a check said no
                cuts: { from: number; to: number; seconds: number; words: string }[] };        // quiet time taken out, between piece i and i+1
 };
 ```

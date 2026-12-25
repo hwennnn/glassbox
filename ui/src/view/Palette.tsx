@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { spansIn } from "../lib/trace.ts";
+import { usePlayForMe } from "./Explore.tsx";
 import { useLab, type View } from "./context.ts";
 
 type Hit = { kind: string; text: string; small?: string; go: () => void };
@@ -7,7 +8,7 @@ const PLACES: [View, string, string][] = [["lessons", "Lessons", "All sixteen"],
 // One field for everything: a page, a lesson, a step of the open run, something to do.
 export function Palette({ close, openKeys }: { close: () => void; openKeys: () => void }) {
   const { catalog, visit, startLesson, items, openStep, playAll, go, route, run } = useLab();
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), start = usePlayForMe();
   const [text, setText] = useState(""), [at, setAt] = useState(0);
   useEffect(() => ref.current?.showModal(), []);
   const all = useMemo((): Hit[] => [
@@ -15,6 +16,7 @@ export function Palette({ close, openKeys }: { close: () => void; openKeys: () =
     ...(catalog?.lessons.map((l) => ({ kind: "Lesson", text: `${l.n}. ${l.title}`, small: l.one_line, go: () => void startLesson(l.id) })) ?? []),
     ...spansIn(items).filter((s) => s.last).map((s) => ({ kind: "Step", text: `${s.step.step}. ${s.text}`, small: s.small || s.said, go: () => { visit("trace"); openStep(s.run, s.step.step); } })),
     ...(route.s && run ? [{ kind: "Do", text: "Play", small: "Let the agent go on", go: () => playAll("play") }, { kind: "Do", text: "Pause", small: "Stop at the end of this part", go: () => playAll("pause") }, { kind: "Do", text: "Show every event", small: "The raw log", go: () => go({ sheet: "events" }) }] : []),
+    { kind: "Do", text: "Play lessons 1 to 6 for me", small: "In the background, to have steps to look at", go: () => { visit("explore"); start(); } },
     { kind: "Do", text: "Show the keys", go: openKeys },
   ], [catalog, items, route.s, run]);
   const want = text.toLowerCase().split(/\s+/).filter(Boolean);

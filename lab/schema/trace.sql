@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS span(
     name TEXT NOT NULL, kind TEXT NOT NULL, area TEXT NOT NULL, tool TEXT,
     title TEXT NOT NULL, says TEXT, detail TEXT,
     status TEXT NOT NULL, ended TEXT NOT NULL,
-    bad INTEGER NOT NULL,                       -- 1: killed, frozen, failed or refused. For the red part of a bar
+    bad INTEGER NOT NULL,                       -- 1: killed, frozen, failed, refused, or a check said no. The red part of a bar
     start REAL NOT NULL, end REAL, duration REAL, real_ms REAL NOT NULL,
     tok_in INTEGER NOT NULL, tok_cached INTEGER NOT NULL, tok_written INTEGER NOT NULL, tok_out INTEGER NOT NULL,
     cached_share REAL,                          -- null when nothing was sent

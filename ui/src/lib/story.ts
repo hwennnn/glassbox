@@ -62,7 +62,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
     case "run.woke": {
       const asleep = mine.slice(0, i).findLast((x) => x.type === "run.parked");
       const from = /mail \S+ from (\S+) came/.exec(s)?.[1];
-      return { icon: "sleep", text: asleep ? `Slept ${span(e.at_sim - asleep.at_sim)}` : "Woke up", small: from ? `then ${who(from)} answered` : "then it was time" };
+      return { icon: "sleep", text: asleep ? `Slept ${span(e.at_sim - asleep.at_sim)}` : "Woke up", small: from ? `then ${who(from)} answered` : asleep ? "then it was time" : "it was planned for now" };
     }
     case "run.parked": {
       const wakes = /Wakes at (.*?) at the latest/.exec(s);

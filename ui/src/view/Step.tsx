@@ -4,6 +4,7 @@ import type { Op, StepDetail } from "../api/types.ts";
 import { hour, num, plural } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
+import { spansIn } from "../lib/trace.ts";
 import { plainKey, type Part } from "../lib/story.ts";
 import { callOf, named, tell, wants, who } from "../lib/words.ts";
 import { Empty, Failed } from "./bits.tsx";
@@ -38,6 +39,7 @@ export function Step({ runId, step }: { runId: string; step: number }) {
       <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
         <span className="hop">{view === "explore" && <button className="btn line" onClick={() => go({ view: "trace", left: undefined })}>Open the trace</button>}<button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
+      <Hands step={step} />
       <div className="tabs" role="tablist" aria-label="Parts of the step">
         {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" title={under[id]} onClick={() => go({ part: id }, true)}>{name}{/failed|twice|refused|held|nobody|no money|did not/.test(under[id]) && <small> · {under[id]}</small>}</button>)}
       </div>
@@ -47,6 +49,14 @@ export function Step({ runId, step }: { runId: string; step: number }) {
       <Learn d={d} />
     </section>
   );
+}
+// One step, more than one worker. The title above says how the step ended, so here is who did which part.
+function Hands({ step }: { step: number }) {
+  const { items, route } = useLab();
+  const parts = spansIn(items).filter((s) => s.step.step === step);
+  if (parts.length < 2) return null;
+  const here = parts.findIndex((p) => p.by && route.left?.endsWith(`/${p.by}`));
+  return <ol className="hands-in" aria-label="Who did which part">{parts.map((p, i) => <li key={p.key} aria-current={i === here ? "true" : undefined}><b>Worker {p.worker}</b><span>{p.text}{i < parts.length - 1 && !p.back ? <small> and did not get to the end</small> : i === parts.length - 1 ? <small> and saved the step</small> : null}</span><small>{hour(p.from)}</small></li>)}</ol>;
 }
 const RANK = ["bank_pay", "ask_owner", "start_worker", "mail_send", "text_send", "say", "order_set", "wait"];
 export const mainOp = (d: StepDetail): Op | undefined => [...d.ops].sort((a, b) => (RANK.indexOf(a.tool) + 99) % 99 - (RANK.indexOf(b.tool) + 99) % 99)[0];

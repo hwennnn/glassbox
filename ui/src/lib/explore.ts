@@ -10,17 +10,16 @@ export function flip(f: Filters, key: string, value: string): Filters {
   return { ...f, [key]: (now.includes(value) ? now.filter((v) => v !== value) : [...now, value]).join(",") };
 }
 
-export const WRONG = "killed,frozen,refused,unknown,check_failed";
 // Four questions that somebody asks of a pile of runs. Each is only filters and an order, so it can be changed after.
 export const VIEWS: { name: string; about: string; filters: Filters }[] = [
   { name: "All steps", about: "Every step of every run on this computer, the newest first.", filters: {} },
-  { name: "What went wrong", about: "A worker died, a call was refused, a check said no, or nobody knew.", filters: { happened: WRONG } },
+  { name: "What went wrong", about: "A worker died, a call failed or was refused, or a check said no.", filters: { wrong: "1" } },
   { name: "Most expensive", about: "What one step cost, the highest first.", filters: { sort: "cost" } },
   { name: "Cache broke", about: "The start of the prompt had changed or was too old, so it was paid in full again.", filters: { happened: "cache_broke", sort: "cost" } },
   { name: "Done twice?", about: "Tried again, or taken over by another worker. The Shop page shows what really happened.", filters: { happened: "retried,recovered,unknown" } },
 ];
 export const QUICK: { name: string; key: string; value: string }[] = [
-  { name: "Went wrong", key: "happened", value: WRONG },
+  { name: "Went wrong", key: "wrong", value: "1" },
   { name: "Cost over $0.01", key: "cost_over", value: "0.01" },
   { name: "Cache under 50%", key: "cached_under", value: "0.5" },
 ];

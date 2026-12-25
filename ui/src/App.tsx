@@ -131,7 +131,7 @@ export function App() {
   useKeys(lab, () => setKeys((v) => !v), () => setFinding(true));
   // The very first time, open the most interesting step by itself: nobody knows yet that steps can be opened.
   const resting = run && (run.run.state === "needs_you" || isOver(run.run)) ? star(run.steps) : null;
-  useEffect(() => { if (resting && !met && run) { setMet("yes"); if (!route.step && !narrow) lab.openStep(run.run.id, resting); } }, [resting]);
+  useEffect(() => { if (resting && !met && run && view === "trace") { setMet("yes"); if (!route.step && !narrow) lab.openStep(run.run.id, resting); } }, [resting, view]);
 
   // A question to you, or a place in the chat that the guide points at, opens the chat again.
   const asking = run?.approvals.some((a) => a.state === "open") || /^(ask|say)$/.test(look.place);

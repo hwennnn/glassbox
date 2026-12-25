@@ -10,7 +10,7 @@ export type Kind = "model" | "tool" | "person" | "system";
 export const KINDS: Record<Kind, string> = { model: "Model", tool: "Shop and files", person: "You", system: "Engine" };
 // `back`: read from the journal, not done again. `wait`: nothing was done, time only passed.
 export type Piece = { key: string; kind: Kind; text: string; small: string; from: number; to: number; back?: boolean; wait?: boolean; bad?: boolean; asked?: boolean };
-export type Span = { type: "step"; key: string; seq: number; run: string; step: StepSummary; text: string; small: string; said: string; kind: Kind; tone: Tone; from: number; to: number; worker: number; pieces: Piece[]; cost: number | null; back: boolean; tries: number; last: boolean; did: Did };
+export type Span = { type: "step"; key: string; seq: number; run: string; step: StepSummary; text: string; small: string; said: string; kind: Kind; tone: Tone; from: number; to: number; worker: number; by: string; pieces: Piece[]; cost: number | null; back: boolean; tries: number; last: boolean; did: Did };
 export type Many = { type: "many"; key: string; seq: number; text: string; small: string; kind: Kind; spans: Span[] };
 export type Happening = { type: "event"; key: string; seq: number; text: string; small: string; look: "bad" | "ok" | "sleep" | "warn" | ""; at: number; to: { step: number; part: Part } | null };
 export type Item = Span | Many | Happening;
@@ -89,7 +89,7 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
     const evs = byStep.get(s.step) ?? [], cuts = [0];
     evs.forEach((e, i) => { if (i && ((e.type === "phase.claim" && /took over/.test(e.summary)) || (thaw && e.seq > thaw.seq && evs[i - 1]!.seq < thaw.seq && /^phase\./.test(e.type)))) cuts.push(i); });
     const base = { type: "step" as const, run: row.run, step: s, said: named(s.title), did, tries: cuts.length };
-    if (!evs.length) return [{ ...base, key: `${row.run}/${s.step}`, seq: row.steps.length > 1 ? s.first_seq : row.seq, text: did.text, small: did.small, kind: kindOf(did, calls), tone: did.tone, from: s.at_sim, to: s.at_sim, worker: 0, pieces: [], cost: s.cost, back: false, last: true }];
+    if (!evs.length) return [{ ...base, key: `${row.run}/${s.step}`, seq: row.steps.length > 1 ? s.first_seq : row.seq, text: did.text, small: did.small, kind: kindOf(did, calls), tone: did.tone, from: s.at_sim, to: s.at_sim, worker: 0, by: "", pieces: [], cost: s.cost, back: false, last: true }];
     const spans = cuts.map((from, i): Span => {
       const part = evs.slice(from, cuts[i + 1]), lastOne = i === cuts.length - 1, first = part[0]!;
       const work = part.filter((e) => /^(phase|attempt|fault|breaker)/.test(e.type)), start = (work[0] ?? first).at_sim, end = (work.at(-1) ?? first).at_sim;
@@ -99,7 +99,7 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
       const own = i > 0 || cut ? callsOf(part) : calls, d = i > 0 || cut ? tell(own, s.title) : did;
       const text = late ? "The late worker went on" : again ? (some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? "Asked again, then went on" : some(/Settled/) ? "Could not find out, and went on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
       const who = late ? workerIn(thaw!.summary) : workerIn(mine.findLast((e) => e.type === "phase.claim" && e.seq <= (part.find((x) => x.type === "phase.claim") ?? first).seq)?.summary ?? "");
-      return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, pieces, cost: null, back: again, last: lastOne };
+      return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, by: who ?? "", pieces, cost: null, back: again, last: lastOne };
     });
     // The step has one price. It belongs to the attempt that asked the model.
     const paid = spans.findLast((x) => x.pieces.some((p) => p.asked)) ?? spans[0]!;

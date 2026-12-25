@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { api } from "../api/client.ts";
 import type { Snapshot } from "../api/live.ts";
 import type { Lab as Catalog, Lesson, RunDetail, SessionRow } from "../api/types.ts";
 import type { Details } from "../lib/details.ts";
@@ -35,3 +36,11 @@ export type Lab = {
 };
 export const LabContext = createContext<Lab | null>(null);
 export const useLab = (): Lab => useContext(LabContext)!;
+// From a run's number alone to its trace. The run may belong to another lesson than the open one.
+export function useTrace() {
+  const { go } = useLab();
+  return async (run: string, step?: number | string) => {
+    const found = await api.run(run).catch(() => null);
+    if (found) go({ s: found.run.session_id, run, step: step === undefined ? undefined : String(step), part: undefined, view: "trace", sql: undefined, left: undefined, cmp: undefined });
+  };
+}

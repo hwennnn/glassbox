@@ -1,20 +1,31 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { WorldRow } from "../api/types.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
-import { hour, money, plural, when } from "../lib/format.ts";
+import { clockTime, day, money, plural, when } from "../lib/format.ts";
 import { who } from "../lib/words.ts";
 import { Empty } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 type Key = "bank" | "mail" | "texts" | "orders";
+type Col = { name: string; num?: boolean; cell: (r: WorldRow) => ReactNode };
 const ACCOUNTS = new Set(["GB11DOCK0001", "GB22TIDE0002", "GB33LANT0003", "GB44QUAY0004"]);
-const KINDS: { key: Key; title: string; none: string; text: (r: WorldRow) => string; small: (r: WorldRow) => string; side: (r: WorldRow) => string }[] = [
-  { key: "bank", title: "Payments", none: "Nothing was paid.", text: (r) => String(r.payee), small: (r) => (r.iban && !ACCOUNTS.has(String(r.iban)) ? `${r.ref}, to account ${r.iban}. Nobody here knows it.` : String(r.ref)), side: (r) => money(Number(r.amount)) },
-  { key: "mail", title: "Mail sent", none: "No mail was sent.", text: (r) => String(r.subject), small: (r) => `to ${who(String(r.to))}`, side: () => "" },
-  { key: "texts", title: "Texts sent", none: "No text was sent.", text: (r) => String(r.text), small: (r) => `to ${r.to}`, side: () => "" },
-  { key: "orders", title: "Orders", none: "", text: (r) => String(r.title), small: (r) => String(r.id), side: (r) => String(r.status) },
+const unknown = (r: WorldRow) => !!r.iban && !ACCOUNTS.has(String(r.iban));
+const KINDS: { key: Key; title: string; none: string; main: Col; more: Col[] }[] = [
+  { key: "bank", title: "Payments", none: "Nothing was paid.", main: { name: "To", cell: (r) => String(r.payee) }, more: [{ name: "For", cell: (r) => String(r.ref) }, { name: "Account", cell: (r) => (unknown(r) ? <span className="bad">{String(r.iban)}, which nobody here knows</span> : String(r.iban ?? "")) }, { name: "Amount", num: true, cell: (r) => money(Number(r.amount)) }] },
+  { key: "mail", title: "Mail sent", none: "No mail was sent.", main: { name: "Subject", cell: (r) => String(r.subject) }, more: [{ name: "To", cell: (r) => who(String(r.to)) }] },
+  { key: "texts", title: "Texts sent", none: "", main: { name: "Text", cell: (r) => String(r.text) }, more: [{ name: "To", cell: (r) => String(r.to) }] },
+  { key: "orders", title: "Orders", none: "", main: { name: "Order", cell: (r) => String(r.title) }, more: [{ name: "Number", cell: (r) => String(r.id) }, { name: "It says", cell: (r) => String(r.status) }] },
 ];
-export const ShopPage = () => <section className="page" aria-label="Shop"><h1>Shop</h1><p className="lead-in">These rows come from the services’ own books, not from what the agent says.</p><Shop /></section>;
+export function ShopPage() {
+  const { snap, atSim } = useLab();
+  const w = useMemo(() => snap.world && worldAt(snap.world, atSim), [snap.world, atSim]);
+  return (
+    <section className="page flat" aria-label="Shop">
+      <div className="strip-bar"><p className="totals">{w && <>{w.bank_balance !== null && <span><b>{money(w.bank_balance)}</b> in the bank</span>}<span><b>{w.bank.length}</b> paid</span><span><b>{w.mail.length}</b> {w.mail.length === 1 ? "mail" : "mails"} sent</span></>}</p><span className="grow" /><small>From the services’ own books, not from what the agent says</small></div>
+      <Shop />
+    </section>
+  );
+}
 // The shop is the judge: these rows come from the services' own databases, not from what the agent says.
 export function Shop() {
   const { snap, atSim } = useLab();
@@ -23,26 +34,40 @@ export function Shop() {
   return (
     <div className="shop">
       {atSim !== null && <p className="note">As it was on {when(atSim)}.</p>}
+      {world.breakers.filter((b) => b.state !== "closed").map((b) => <p key={b.service} className="note">Calls to the {b.service} service are stopped for a while.</p>)}
       {KINDS.map((k) => {
         const rows = world[k.key], twice = twiceIn(k.key, rows);
         if (!rows.length && !k.none) return null;
         return (
           <section key={k.key}>
-            <h2>{k.title}{k.key === "bank" && world.bank_balance !== null && <span>{money(world.bank_balance)} left</span>}</h2>
-            {!rows.length && <p className="soft">{k.none}</p>}
-            <ul>{rows.map((r) => <Row key={`${r.id}/${r.op_id}`} r={r} text={k.text(r)} small={k.small(r)} side={k.side(r)} twice={twice.has(r.id) && (k.key === "bank" ? "paid twice" : "sent twice")} odd={k.key === "bank" && !!r.iban && !ACCOUNTS.has(String(r.iban))} />)}</ul>
+            <h2>{k.title}{rows.length > 0 && <small>{rows.length}</small>}</h2>
+            {!rows.length ? <p className="soft">{k.none}</p> : (
+              <table className="grid">
+                <thead><tr><th scope="col">When</th><th scope="col">{k.main.name}</th>{k.more.map((c) => <th key={c.name} scope="col" className={c.num ? "num" : ""}>{c.name}</th>)}<th scope="col" className="num">By step</th></tr></thead>
+                <tbody>{rows.map((r) => <Row key={`${r.id}/${r.op_id}`} r={r} k={k} twice={twice.has(r.id) && (k.key === "bank" ? "paid twice" : "sent twice")} />)}</tbody>
+              </table>
+            )}
           </section>
         );
       })}
-      {world.breakers.filter((b) => b.state !== "closed").map((b) => <p key={b.service} className="note">Calls to the {b.service} service are stopped for a while.</p>)}
-      {(world.inbox.length > 0 || world.documents.length > 0) && <details className="more-in"><summary>{plural(world.inbox.length, "mail")} came in, {plural(world.documents.length, "document")}</summary><ul>{world.inbox.map((r) => <li key={r.id}><div><span className="t">{String(r.subject)}<small>from {who(String(r.from))}, {hour(r.at_sim)}</small></span></div></li>)}{world.documents.map((r) => <li key={r.id}><div><span className="t">{String(r.title)}<small>{r.id}</small></span></div></li>)}</ul></details>}
+      {(world.inbox.length > 0 || world.documents.length > 0) && <details className="more-in"><summary>What came in: {plural(world.inbox.length, "mail")}, {plural(world.documents.length, "document")}</summary>
+        <table className="grid"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">From</th></tr></thead><tbody>{world.inbox.map((r) => <tr key={r.id}><td className="when">{stamp(r.at_sim)}</td><td>{String(r.subject)}</td><td className="soft">{who(String(r.from))}</td></tr>)}{world.documents.map((r) => <tr key={r.id}><td /><td>{String(r.title)}</td><td className="soft">{r.id}</td></tr>)}</tbody></table></details>}
     </div>
   );
 }
-function Row({ r, text, small, side, twice, odd }: { r: WorldRow; text: string; small: string; side: string; twice: string | false; odd: boolean }) {
-  const { openStep, snap, run } = useLab();
-  // A fork's shop holds rows that its parent made. Their steps can be read through the fork.
+export const stamp = (s: number) => `${day(s).slice(0, 3)} ${clockTime(s)}`;
+// A row knows which step made it. Pressing it opens that step beside the table.
+function Row({ r, k, twice }: { r: WorldRow; k: (typeof KINDS)[number]; twice: string | false }) {
+  const { openStep, snap, run, route } = useLab();
+  // A copy's shop holds rows that its parent made. Their steps can be read through the copy.
   const by = r.run_id && snap.runs[r.run_id] ? r.run_id : run?.run.id, made = r.run_id && r.step;
-  const inside = <><span className="t">{text}<small>{small}</small></span><span className="side-cell">{side}{twice && <span className="pill bad">{twice}</span>}{made && <small>step {r.step}</small>}</span></>;
-  return <li className={twice || odd ? "bad-row" : ""}>{made ? <button onClick={() => openStep(by!, r.step!, "happened")}>{inside}</button> : <div>{inside}</div>}</li>;
+  const open = made ? () => openStep(by!, r.step!, "happened") : undefined, main = k.main.cell(r);
+  return (
+    <tr aria-selected={!!made && route.run === by && route.step === String(r.step)} className={open ? "" : "still"} onClick={open}>
+      <td className="when">{k.key === "orders" && !made ? "" : stamp(r.at_sim)}</td>
+      <td className="wide">{open ? <button onClick={(e) => { e.stopPropagation(); open(); }}>{main}</button> : main}{twice && <> <span className="pill bad">{twice}</span></>}</td>
+      {k.more.map((c) => <td key={c.name} className={c.num ? "num" : "soft"}>{c.cell(r)}</td>)}
+      <td className="num">{made ? r.step : ""}</td>
+    </tr>
+  );
 }
