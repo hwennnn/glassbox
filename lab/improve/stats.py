@@ -24,6 +24,18 @@ def sign_test(fixed: int, broken: int) -> float:
     return min(1.0, 2 * tail)
 
 
+def as_strangers(old_pass: int, new_pass: int, n: int) -> float:
+    """The p-value if we forgot that both versions ran on the same cases. Two-sided, Fisher's exact test.
+
+    Shown beside the paired one, to see what pairing buys. The differences
+    between easy and hard cases count as noise here, and in pairs they cancel.
+    """
+    total = old_pass + new_pass
+    ways = [comb(n, k) * comb(n, total - k) for k in range(max(0, total - n), min(n, total) + 1)]
+    seen = comb(n, old_pass) * comb(n, new_pass)
+    return sum(way for way in ways if way <= seen) / comb(2 * n, total) if n else 1.0
+
+
 def paired_interval(fixed: int, broken: int, n: int) -> tuple[float, float]:
     """95% interval for (pass rate of new) - (pass rate of old), on n paired cases.
 

@@ -40,7 +40,7 @@ Hook = Callable[[sqlite3.Connection, Session, Run], Any]
 @dataclass(frozen=True)
 class Agent:
     name: str
-    tools: list[Tool]
+    tools: list[Tool]  # none at all: the run is done when it has answered
     # Block 2, role and rules. Must give the same bytes on every step of a run.
     rules: Callable[[sqlite3.Connection, Session, Run], str]
     # Block 3, home notes as given at the start. Called once, at the first step; the answer is journalled.

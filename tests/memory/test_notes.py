@@ -70,10 +70,11 @@ MANY = "# Memory\n" + "".join(f"- Fact {n}. (2 Mar)\n" for n in range(10))
 
 
 def tidy(ctx, chat, wanted, meanwhile=None):
-    tidy_id = consolidate.draft(ctx, *chat, lambda prompt: wanted if isinstance(wanted, str) else json.dumps(wanted))
+    tidy_id = consolidate.begin(ctx, *chat)
     if meanwhile:
         meanwhile()
-    state = consolidate.apply(ctx, tidy_id, chat[1])
+    consolidate.save_draft(ctx, tidy_id, wanted if isinstance(wanted, str) else json.dumps(wanted))
+    state = consolidate.apply(ctx, tidy_id)
     return tidy_id, state, ctx.row("SELECT why FROM tidy_up WHERE id=?", tidy_id)["why"]
 
 
@@ -138,9 +139,22 @@ def test_a_line_written_meanwhile_survives_a_good_draft(ctx, chat):
 def test_the_simulated_tidy_up_joins_doubles_and_its_mix_up_is_refused(ctx, chat):
     double = "# Memory\n- Till is broken. (2 Mar)\n- Till is broken. (4 Mar)\n- Shop shuts at six. (2 Mar)\n"
     begin(ctx, chat, double)
-    tidy_id = consolidate.draft(ctx, *chat, tidy_draft)
-    assert consolidate.apply(ctx, tidy_id, chat[1]) == "applied"
+    assert tidy(ctx, chat, tidy_draft(double))[1] == "applied"
     assert home.read(chat[1], "MEMORY.md").count("Till is broken") == 1
-    begin(ctx, chat, "- Alice prefers email. (2 Mar)\n- Alicia prefers phone. (3 Mar)\n")
-    tidy_id = consolidate.draft(ctx, *chat, tidy_draft)
-    assert consolidate.apply(ctx, tidy_id, chat[1]) == "refused"
+    alike = "- Alice prefers email. (2 Mar)\n- Alicia prefers phone. (3 Mar)\n"
+    begin(ctx, chat, alike)
+    assert tidy(ctx, chat, tidy_draft(alike))[1] == "refused"
+
+
+def test_a_draft_that_was_written_before_the_crash_is_not_refused_after_it(ctx, chat):
+    begin(ctx, chat, MANY)
+    wanted = {"remove": ["- Fact 3. (2 Mar)"], "add": []}
+    tidy_id = consolidate.begin(ctx, *chat)
+    ctx.db.execute("BEGIN")
+    consolidate.save_draft(ctx, tidy_id, json.dumps(wanted))
+    assert consolidate.apply(ctx, tidy_id) == "applied"
+    ctx.db.execute("ROLLBACK")  # the rows are gone, as after a crash; the file is not
+    consolidate.save_draft(ctx, tidy_id, json.dumps(wanted))
+    assert consolidate.apply(ctx, tidy_id) == "applied"
+    assert home.last_version(ctx, chat[0], "MEMORY.md")["by"] == "tidy_up"
+    assert home.read(chat[1], "memory/archive.md").count("- Fact 3.") == 1

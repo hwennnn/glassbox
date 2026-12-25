@@ -26,8 +26,12 @@ If you have only half an hour: *One step*, then lesson 3.
 | [10. It said OK](lessons/10-it-said-ok.md) | Is it really done? |
 | [11. Going in circles](lessons/11-going-in-circles.md) | Is it moving, or only busy? |
 | [12. Money for one](lessons/12-money-for-one.md) | Two runs, one purse. Who may spend? |
+| [13. A bot with a home](lessons/13-a-bot-with-a-home.md) | You edit its files. How does it find out? |
+| [14. Busy, but it answers](lessons/14-busy-but-it-answers.md) | When do you get an answer? |
+| [15. Memory that lies](lessons/15-memory-that-lies.md) | One mail from a stranger. Who gets the money? |
+| [16. Getting better, and proving it](lessons/16-getting-better-and-proving-it.md) | Which change may ship, and how sure are you? |
 
-Lessons 13 to 16 are about the second agent, a chat bot that lives for months.
+Lessons 13 to 16 are about the second agent, a chat bot that lives for months. Read them in order, and then [how a bot like Orca's is built](ORCA-BOTS.md).
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
 

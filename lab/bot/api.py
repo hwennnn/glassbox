@@ -10,8 +10,7 @@ from lab.bot import home, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
 from lab.bot.view import bot_view
 from lab.db import new_id
-from lab.memory import consolidate, notes, store
-from lab.memory.tidy_model import tidy_draft
+from lab.memory import notes, store, tidy_run
 from lab.web import HttpError, Request, Router
 
 router = Router()
@@ -125,11 +124,8 @@ def start_again(request: Request) -> dict[str, Any]:
 
 @router.post("/api/bot/:agent/tidy")
 def tidy(request: Request) -> dict[str, Any]:
-    def action(ctx: Ctx, chat: dict, agent: str) -> None:
-        tidy_id = consolidate.draft(ctx, chat["id"], chat["home"], tidy_draft)
-        consolidate.apply(ctx, tidy_id, chat["home"])
-
-    return _act(request, action)
+    """Save the run that drafts. The answer shows it as a draft; the checks are there when the run is done."""
+    return _act(request, lambda ctx, chat, agent: tidy_run.start(ctx, chat["id"], chat["home"]))
 
 
 @router.post("/api/bot/:agent/compact")

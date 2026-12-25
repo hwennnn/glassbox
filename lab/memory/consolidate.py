@@ -7,7 +7,6 @@ deleted.
 
 import json
 import re
-from collections.abc import Callable
 from typing import Any
 
 from lab.bot import home
@@ -20,18 +19,25 @@ KEEP_AT_LEAST = 60  # below this many facts a tidy-up may take out only a fifth
 DATE = re.compile(r"\(\d{1,2} \w{3}\)")
 NAME = re.compile(r"\b[A-Z][a-z]+\b")
 
-ASK = """Tidy these notes. You have no tools; answer with JSON only:
-{{"remove": [lines that are old or said twice, copied exactly],
- "add": [{{"line": "- new line", "from": [the lines it joins, copied exactly]}}]}}
 
-{notes}"""
-
-
-def draft(ctx: Ctx, chat_id: str, home_dir: str, ask_model: Callable[[str], str]) -> str:
-    """Take a snapshot, ask for a draft, save both. Nothing in the home changes here."""
-    snapshot = home.read(home_dir, notes.PATH)
-    reply = ask_model(ASK.format(notes=home.memory_as_notes(snapshot)))
+def begin(ctx: Ctx, chat_id: str, home_dir: str) -> str:
+    """Take a snapshot of the notes. The chat may go on writing; the draft is about what was here now."""
     tidy_id = ctx.new_id("tidy")
+    ctx.db.execute(
+        "INSERT INTO tidy_up (id, chat_id, base_ref, draft_json, checks_json, state, why, at) "
+        """VALUES (?,?,?,'{"remove": [], "add": []}','[]','draft','no answer yet',?)""",
+        (tidy_id, chat_id, ctx.put(home.read(home_dir, notes.PATH)), ctx.now()),
+    )
+    return tidy_id
+
+
+def snapshot(ctx: Ctx, tidy_id: str) -> str:
+    row = ctx.row("SELECT base_ref FROM tidy_up WHERE id=?", tidy_id)
+    return ctx.get(row["base_ref"]) if row else ""
+
+
+def save_draft(ctx: Ctx, tidy_id: str, reply: str) -> None:
+    """What the model wrote, read as data. Nothing in the home changes here."""
     try:
         wanted = json.loads(reply)
         parsed: dict[str, Any] = {"remove": list(wanted.get("remove", [])), "add": list(wanted.get("add", []))}
@@ -39,18 +45,13 @@ def draft(ctx: Ctx, chat_id: str, home_dir: str, ask_model: Callable[[str], str]
             new["line"], new["from"]  # noqa: B018  a missing field is a draft we cannot read
     except (ValueError, TypeError, KeyError, AttributeError):
         parsed = {"remove": [], "add": [], "unreadable": reply[:200]}
-    ctx.db.execute(
-        "INSERT INTO tidy_up (id, chat_id, base_ref, draft_json, checks_json, state, why, at) "
-        "VALUES (?,?,?,?,'[]','draft','',?)",
-        (tidy_id, chat_id, ctx.put(snapshot), json.dumps(parsed), ctx.now()),
-    )
+    ctx.db.execute("UPDATE tidy_up SET draft_json=? WHERE id=? AND state='draft'", (json.dumps(parsed), tidy_id))
     ctx.emit("tidy.drafted", "bot", f"{tidy_id}: remove {len(parsed['remove'])}, add {len(parsed['add'])}")
-    return tidy_id
 
 
-def check(snapshot: str, now_on_disk: str, wanted: dict) -> list[dict]:
+def check(before: str, now_on_disk: str, wanted: dict) -> list[dict]:
     """Every rule is plain code over the snapshot and the draft. One failed rule refuses the whole draft."""
-    facts, gone, added = notes.facts_in(snapshot), wanted["remove"], wanted["add"]
+    facts, gone, added = notes.facts_in(before), wanted["remove"], wanted["add"]
     touched = gone + [line for new in added for line in new["from"]]
     changed = [line for line in touched if line in facts and line not in now_on_disk.splitlines()]
     strangers = [line for line in touched if line not in facts]
@@ -92,21 +93,25 @@ def _names(line: str) -> frozenset[str]:
     return frozenset(name for name in NAME.findall(DATE.sub("", line)) if name.lower() not in COMMON)
 
 
-def apply(ctx: Ctx, tidy_id: str, home_dir: str) -> str:
+def apply(ctx: Ctx, tidy_id: str) -> str:
     """Check the draft against the file as it is NOW, and write all of it or none of it."""
-    row = ctx.row("SELECT * FROM tidy_up WHERE id=?", tidy_id)
+    row = ctx.row("SELECT t.*, c.home FROM tidy_up t JOIN chat c ON c.id=t.chat_id WHERE t.id=?", tidy_id)
     if row is None or row["state"] != "draft":
         return row["state"] if row else "refused"
-    wanted, snapshot = json.loads(row["draft_json"]), ctx.get(row["base_ref"])
+    wanted, before, home_dir = json.loads(row["draft_json"]), ctx.get(row["base_ref"]), row["home"]
     on_disk = home.read(home_dir, notes.PATH)
-    checks = check(snapshot, on_disk, wanted)
+    if _was_written(home_dir, on_disk, wanted):
+        # A worker wrote the file and died before the row was saved. A file cannot be rolled back, so we look.
+        home.note_version(ctx, row["chat_id"], notes.PATH, on_disk, "tidy_up")
+        return _close(ctx, tidy_id, check(before, before, wanted), "applied", "it was already in the file")
+    checks = check(before, on_disk, wanted)
     failed = [one for one in checks if not one["ok"]]
     if failed:
         return _close(ctx, tidy_id, checks, "refused", "; ".join(one["rule"] for one in failed) + " (failed)")
 
     # Lines the chat wrote since the snapshot are not in the draft, and they stay: we edit the current file.
     lines = [line for line in on_disk.splitlines() if line not in wanted["remove"]]
-    lines += [new["line"] for new in wanted["add"]]
+    lines += [new["line"] for new in wanted["add"] if new["line"] not in lines]
     if wanted["remove"]:
         archive = home.read(home_dir, ARCHIVE) or "# Archive\n"
         kept = [line for line in wanted["remove"] if line not in archive.splitlines()]
@@ -114,6 +119,12 @@ def apply(ctx: Ctx, tidy_id: str, home_dir: str) -> str:
     if not home.replace(ctx, row["chat_id"], home_dir, notes.PATH, on_disk, "\n".join(lines) + "\n", "tidy_up"):
         return _close(ctx, tidy_id, checks, "refused", "MEMORY.md changed at the last moment; the newer change wins")
     return _close(ctx, tidy_id, checks, "applied", "every check passed")
+
+
+def _was_written(home_dir: str, on_disk: str, wanted: dict) -> bool:
+    lines, archive = on_disk.splitlines(), home.read(home_dir, ARCHIVE).splitlines()
+    gone = all(line in archive and line not in lines for line in wanted["remove"])
+    return bool(wanted["remove"]) and gone and all(new["line"] in lines for new in wanted["add"])
 
 
 def _close(ctx: Ctx, tidy_id: str, checks: list[dict], state: str, why: str) -> str:

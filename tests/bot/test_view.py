@@ -6,7 +6,7 @@ from lab import paths, runs
 from lab.bot import chat as chats
 from lab.bot import home, items, mailbox, triggers, workers
 from lab.bot.api import router
-from lab.memory import consolidate, recall, store
+from lab.memory import consolidate, recall, store, tidy_run
 from lab.web import Request
 from tests.shape import differences
 
@@ -32,7 +32,10 @@ def full_bot(ctx):
     store.write(ctx, "bank:Atlas", "GOOD", "owner", "owner")
     store.write(ctx, "bank:Atlas", "EVIL", "untrusted", "mail")
     recall.recall(ctx, "pay atlas")
-    consolidate.apply(ctx, consolidate.draft(ctx, chat["id"], chat["home"], lambda _: "{}"), chat["home"])
+    tidy_run.start(ctx, chat["id"], chat["home"])
+    tidy_id = ctx.row("SELECT id FROM tidy_up")["id"]
+    consolidate.save_draft(ctx, tidy_id, "{}")
+    consolidate.apply(ctx, tidy_id)
     return run
 
 

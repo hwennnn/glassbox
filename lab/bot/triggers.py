@@ -16,8 +16,7 @@ from typing import Any
 from lab import runs
 from lab.bot import chat, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
-from lab.memory import consolidate
-from lab.memory.tidy_model import tidy_draft
+from lab.memory import tidy_run
 from lab.tools import client
 
 MAX_PENDING = 20  # a bot that books a new check at every wake must hit a wall
@@ -85,11 +84,10 @@ def fire_due(ctx: Ctx, look: Callable[[], list[str]] = list) -> list[str]:
                     # The usual case. No model call, no cost, and a row that shows it did look.
                     _log(ctx, row["id"], None, "quiet", "looked, nothing to do, no model call")
             elif spec.get("do") == "tidy":
-                # The nightly tidy-up. It wakes nobody: a draft, checks in code, and all of it or none of it.
+                # The nightly tidy-up. It does not wake the chat: a small run of its own drafts, and code checks.
                 for one in ctx.rows("SELECT * FROM chat WHERE session_id=? AND agent=?", ctx.session_id, row["agent"]):
-                    tidy_id = consolidate.draft(ctx, one["id"], one["home"], tidy_draft)
-                    state = consolidate.apply(ctx, tidy_id, one["home"])
-                    _log(ctx, row["id"], None, "quiet", f"tidy-up {tidy_id} {state}")
+                    run_id = tidy_run.start(ctx, one["id"], one["home"])
+                    _log(ctx, row["id"], None, "quiet", f"the tidy-up is run {run_id}")
             elif row["kind"] == "once":
                 _wake(ctx, row, f"The wait '{row['title']}' reached its deadline and nothing came.", "deadline")
                 woke.append(row["id"])

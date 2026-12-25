@@ -24,5 +24,5 @@ OF_EVENT = {
     "bot.update_told": "receipt", "receipts.cleared": "receipt", "reply.silent": "silence", "reply.accepted": "send",
     "reply.unknown": "send", "mail.handed": "mailbox", "mail.replayed": "mailbox", "mail.held": "router",
     "dispatch.started": "dispatch", "item.asked": "item", "item.status": "item", "trigger.set": "trigger",
-    "memory.write": "trust", "memory.put_back": "putback",
+    "memory.write": "trust", "memory.put_back": "putback", "tidy.drafted": "tidy",
 }  # fmt: skip

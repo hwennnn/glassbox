@@ -209,6 +209,8 @@ class Worker:
             if "question" in then:
                 self._ask(then["question"], then["op_id"])
             self.next_step("needs_you", counts, "Waiting for a person. No worker, no tokens")
+        elif not self.agent.tools:
+            self.next_step("done", counts, "Answered. It has no tools, so there is nothing more it could do")
         elif self.run.step >= self.cfg["max_steps"]:
             self.next_step("failed", counts, f"Step limit of {self.cfg['max_steps']} reached", "fail")
         else:

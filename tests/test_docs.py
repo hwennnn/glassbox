@@ -20,7 +20,8 @@ from lab.paths import ROOT
 from tests.lesson_runs import run
 
 LESSONS = sorted((ROOT / "docs" / "lessons").glob("*.md"))
-PAGES = [ROOT / "README.md", ROOT / "docs" / "README.md", ROOT / "docs" / "ONE-STEP.md", *LESSONS]
+PAGES = [ROOT / "README.md", *(ROOT / "docs" / name for name in ("README.md", "ONE-STEP.md", "ORCA-BOTS.md")), *LESSONS]
+LONGEST = {16: 1100}  # words. The statistics of lesson 16 need an example in full; the others stay under 600
 BLOCK = re.compile(r"^(?:<!-- (?P<marker>.+?) -->\n)?```(?P<language>\w*)\n(?P<body>.*?)^```$", re.M | re.S)
 
 each_page = pytest.mark.parametrize("page", PAGES, ids=lambda p: f"{p.parent.name}/{p.name}")
@@ -140,7 +141,7 @@ def test_a_lesson_page_has_its_shape(page):
     assert text.startswith(f"# {lesson.number}. {lesson.title}\n")
     assert text.count("<details>") == text.count("</details>") == 3
     words = len(re.sub(r"<!--.*?-->|<[^>]+>|\]\([^)]+\)", " ", BLOCK.sub("", text)).split())
-    assert 300 <= words <= 600, f"{words} words"
+    assert 300 <= words <= LONGEST.get(lesson.number, 600), f"{words} words"
 
 
 def test_every_lesson_has_one_page():

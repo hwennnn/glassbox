@@ -62,11 +62,19 @@ def _without_the_gate(play: Any, ctx: Ctx) -> None:
     play.run_ids += jobs.more(ctx)
 
 
+def _with_noise(play: Any, ctx: Ctx) -> None:
+    """The same gate, and a model that slips now and then. First a copy against the original: any difference is luck."""
+    for name in ("same_again", "read_back"):
+        _propose(ctx, name)
+
+
 def _person(play: Any) -> bool:
     ctx = Ctx(play.conn, runs.get_session(play.conn, play.session_id))
     acts = [_find_and_freeze, _with_the_gate, _there_and_back]
     if not ctx.guard("release_gate"):
         acts = [_find_and_freeze, _without_the_gate]
+    elif ctx.session.settings.get("gate_noise"):
+        acts = [_find_and_freeze, _with_noise]
     for act in acts:
         if not play.did(act.__name__):
             act(play, ctx)
@@ -85,6 +93,8 @@ LESSON = Lesson(
         '"Say done sooner" wins on its own score, and another number gives it away.',
         '"Ask before every payment" has the same average as before. It fixes one case and breaks another.',
         '"Look at four orders" fixes every one of its cases, and that is still too few to tell from luck.',
+        "The trials: the simulated model never varies, so three trials are one answer read three times. The report"
+        " says so. The third variant adds noise, in the gate only, and then the trials disagree.",
         "After the way back: the list of what the retired version did, which no pointer can undo.",
     ),
     concepts=("cluster", "gate", "canary"),
@@ -99,6 +109,13 @@ LESSON = Lesson(
             "Release gate on",
             off=("provenance",),
             expect="Two are rejected, one lacks evidence, one passes and goes to half of the new runs.",
+        ),
+        Variant(
+            "Release gate on, and a model that varies",
+            off=("provenance",),
+            settings={"gate_noise": 0.2},
+            expect="Trials of one case disagree now. A copy of the old version does not pass. The good change"
+            " still does, with 7 fixed cases where a steady model shows 12.",
         ),
     ),
     world={"suppliers": shop.SUPPLIERS, "orders": jobs.orders()},

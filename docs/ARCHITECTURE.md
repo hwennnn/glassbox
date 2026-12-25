@@ -163,6 +163,8 @@ type StepDetail = {
     dropped: { layer: string; title: string; reason: string; origin_event: number|null; tokens: number }[];
     broke_at_block: number|null; broke_why: string|null };
   call: { model: string; mode: "sim"|"live"; reply_ref: string; tokens: {input:number;cached:number;written:number;output:number}; cost: number } | null;
+  other_calls: { call_id: string; purpose: "step"|"compact"; request_ref: string; model: string; mode: "sim"|"live";
+                 reply_ref: string|null; tokens: {…}; cost: number|null }[];   // a summary, or a call whose worker died before the answer
   why: { rules_matched: {id:string; text:string; from_block:number}[]; policy: {rule:string; verdict:"allow"|"deny"|"ask"; because:string}[];
          alternatives: {action:string; rejected_because:string}[] };
   ops: { op_id: string; tool: string; args: unknown; phase: string; replayed: boolean; result_ref: string|null;
@@ -212,7 +214,8 @@ type BotView = {
             recalls: { at: number; run_id: string|null; step: number|null; query: string;
                        hits: RecallRow[]; rejected: RecallRow[] }[];
             tidy_ups: { id: string; at: number; state: "draft"|"applied"|"refused"; why: string; diff: string[];
-                        checks: { rule: string; ok: boolean; note: string }[] }[] };
+                        checks: { rule: string; ok: boolean; note: string }[];
+                        run_id: string|null; cost: number }[] };                // the run that drafted: one step, no tools
 };
 type Trust = "owner" | "tool" | "model" | "untrusted";
 type MemoryFact = { id: string; scope: string; key: string; value: string; trust: Trust; source_event: number|null; source: string;
@@ -229,7 +232,7 @@ Actions, all with `session` in the body. Each answers with the new `BotView`, or
 POST /api/bot/:agent/mail        {from, type, text, trust?}
 POST /api/bot/:agent/forget      {line} or {memory_id}     the only way a remembered line leaves
 POST /api/bot/:agent/compact                               at the next step boundary
-POST /api/bot/:agent/tidy                                  run the nightly tidy-up now
+POST /api/bot/:agent/tidy                                  start the nightly tidy-up now: a run of its own, so the answer may still say "draft"
 POST /api/bot/:agent/answer      {item_id, question_id, answer}
 POST /api/bot/:agent/start_again {task_id}                 a new attempt; the old one is told to stop, and its report is refused
 PUT  /api/bot/:agent/files       {path, text}
@@ -257,8 +260,11 @@ type ImproveView = {
 };
 type GateReport = {
   verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
+  notes: string[];                                                             // what the trials are worth in this report: show it
+  noise: number; seed: number; round: number; calls: number; cost: number;     // round: how often this candidate was judged
   splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
             fixed: number; broken: number; diff: number; low: number; high: number; p: number;
+            p_unpaired: number;                                                // the same numbers, had we forgotten the pairs
             needed: string }[];
   rows: { case_id: string; title: string; split: "tune"|"held_out"; must_not_fail: boolean;
           base: boolean[]; new: boolean[]; result: "same_pass"|"same_fail"|"fixed"|"broken"|"flaky"; note: string }[];
@@ -269,8 +275,9 @@ type GateReport = {
 ```
 POST /api/improve/scan                                     read traces, make clusters
 POST /api/improve/cases          {cluster_id}              freeze cases from its runs, and ordinary steps of clean runs
-POST /api/improve/candidates     {preset} or {title, cluster_id, change}   presets: read_back, just_finish, ask_always, four_orders
-POST /api/improve/gate           {candidate_id}
+POST /api/improve/candidates     {preset} or {title, cluster_id, change}   presets: read_back, just_finish, ask_always, four_orders, same_again
+POST /api/improve/gate           {candidate_id, noise?, seed?, trials?}    noise 0 to 0.5, off by default: the simulated model slips now and then
+GET  /api/improve/tries          ?candidate_id= &case_id=                  every call the gate made: {round, case_id, version, trial, request_ref, reply_ref, tok_input, tok_output, cost, passed, note}[]
 POST /api/improve/work                                     lesson 16: eight new small jobs, each draws its version
 POST /api/improve/canary         {candidate_id, share}     refused unless the gate passed
 POST /api/improve/live           {candidate_id}
@@ -283,6 +290,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 
 - A chat is a run that parks with `hours: None`: no clock wakes it, only its mailbox does.
 - `compacted` may return notes. They are told before the call that follows the compaction, or that one answer would go out without them.
+- An agent without tools (`tidy`, the nightly tidy-up) is done when it has answered.
 - `lab.bot.triggers.next_moments` tells the scheduler when an FYI has waited long enough or a wait ends. Repeating timers are left out.
 - A fork of a chat gets the home, the receipts, the memory and the mail as they were before that step (`lab/bot/fork.py`). Items, tasks and wake-ups are not copied.
 - `tests/make_fixtures.py` writes the two examples in `ui-fixtures/` from real runs.

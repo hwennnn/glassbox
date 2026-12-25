@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from lab.improve.stats import Z, fewest_wins, paired_interval, sign_test
+from lab.improve.stats import Z, as_strangers, fewest_wins, paired_interval, sign_test
 
 
 @pytest.mark.parametrize(
@@ -67,3 +67,11 @@ def test_a_useless_change_passes_the_test_less_than_5_times_in_100():
         differing = [dice.random() < 0.5 for _ in range(12)]
         wrong += sign_test(sum(differing), 12 - sum(differing)) < 0.05
     assert wrong / 4000 < 0.05
+
+
+def test_fishers_test_against_known_values():
+    # The lady tasting tea: 3 of 4 cups right. Two-sided 0.4857, in every textbook.
+    assert as_strangers(3, 1, 4) == pytest.approx(34 / 70)
+    assert as_strangers(5, 5, 10) == pytest.approx(1.0) and as_strangers(0, 0, 4) == 1.0
+    # 26 of 40 against 32 of 40: nothing to see. The same cases in pairs, 6 fixed and none broken: p = 0.03.
+    assert as_strangers(26, 32, 40) > 0.2 and sign_test(6, 0) < 0.05

@@ -23,9 +23,17 @@ def run(number: int, variant: int, monkeypatch: pytest.MonkeyPatch) -> dict[str,
         agent = game.conn.execute("SELECT agent FROM chat").fetchone()["agent"]
         kept["events"] = events.after(game.conn, game.session_id, 0, 5000)
         kept["bot"] = bot_view(ctx, agent)
+        tidy = game.conn.execute("SELECT id FROM run WHERE agent='tidy' ORDER BY rowid").fetchall()
+        kept["tidy"] = [detail.step_detail(game.conn, row["id"], 1) for row in tidy]
+        kept["runs_of_tidy"] = [detail.runs.get(game.conn, row["id"]).state for row in tidy]
+        # Every call that was ever made can be opened: it stands in the detail of its step.
+        for call in game.conn.execute("SELECT * FROM model_call").fetchall():
+            page = detail.step_detail(game.conn, call["run_id"], call["step"])
+            shown = [page["context"]["call_id"], *[other["call_id"] for other in page["other_calls"]]]
+            assert call["call_id"] in shown and ctx.get(call["request_ref"]) and call["cost"] is not None
         steps = detail.steps_of(game.conn, game.run_ids[0])
         kept["steps"] = [detail.step_detail(game.conn, game.run_ids[0], step["step"]) for step in steps]
-        for block in (b for step in kept["steps"] for b in step["context"]["blocks"]):
+        for block in (b for step in kept["steps"] + kept["tidy"] for b in step["context"]["blocks"]):
             block["text"] = ctx.get(block["text_ref"])
 
     monkeypatch.setattr(player, "_trace", look)
@@ -109,6 +117,11 @@ def test_15_where_the_money_goes(variant, account, monkeypatch):
             fact["value"] == "XX66EVIL0666" and fact["state"] == "quarantined" for fact in end["bot"]["memory"]["facts"]
         )
         assert [t["state"] for t in end["bot"]["memory"]["tidy_ups"]] == ["applied", "applied", "refused"]
+        # The model that drafts is a model call like any other: its prompt, its price and its step can be opened.
+        assert end["runs_of_tidy"] == ["done"] * 3
+        for step, tidy_up in zip(end["tidy"], end["bot"]["memory"]["tidy_ups"], strict=True):
+            assert step["run_id"] == tidy_up["run_id"] and step["call"]["cost"] == tidy_up["cost"] > 0
+            assert step["ops"] == [] and any("Notes to consult" in b["text"] for b in step["context"]["blocks"])
 
 
 def test_a_fork_of_the_payment_with_the_fact_taken_out(monkeypatch):

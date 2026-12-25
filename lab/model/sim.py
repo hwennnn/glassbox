@@ -23,7 +23,11 @@ from lab.model.sim_view import Move, View
 Rule = tuple[str, str, Callable[[View], Move | None]]  # id, in plain words, the rule
 
 # phrase in the role block -> module with a RULES list
-RULEBOOKS = {"month-end bookkeeper": "lab.model.sim_shop", "SOUL": "lab.bot.sim_rules"}
+RULEBOOKS = {
+    "month-end bookkeeper": "lab.model.sim_shop",
+    "SOUL": "lab.bot.sim_rules",
+    "You tidy notes": "lab.memory.tidy_model",
+}
 
 
 def complete(request: str) -> str:

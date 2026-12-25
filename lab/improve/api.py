@@ -23,14 +23,10 @@ def _open(request: Request) -> Ctx:
     return Ctx(request.conn, runs.get_session(request.conn, session_id))
 
 
-def simulated(request: str, trial: int) -> dict[str, Any]:
-    """Always the free, simulated model: a gate with live calls would cost money at every press of a button.
-
-    The simulated model gives the same answer in every trial, so no case is ever
-    shaky here. With a real model the trials are what shows it.
-    """
+def simulated(request: str) -> dict[str, Any]:
+    """Always the free, simulated model: a gate with live calls would cost money at every press of a button."""
     reply = model.complete("sim", request)
-    return {"text": reply.text, "calls": reply.calls}
+    return {"raw": reply.raw, "text": reply.text, "calls": reply.calls}
 
 
 def _act(request: Request, action: Callable[[Ctx], Any]) -> dict[str, Any]:
@@ -85,7 +81,15 @@ def propose(request: Request) -> dict[str, Any]:
 
 @router.post("/api/improve/gate")
 def judge(request: Request) -> dict[str, Any]:
-    return _act(request, lambda ctx: candidate.judge(ctx, request.body["candidate_id"], simulated))
+    """`noise`, `seed` and `trials` are optional. Without them the session's settings count, and then: no noise."""
+    asked = {name: request.body[name] for name in ("noise", "seed", "trials") if name in request.body}
+    return _act(request, lambda ctx: candidate.judge(ctx, request.body["candidate_id"], simulated, **asked))
+
+
+@router.get("/api/improve/tries")
+def tries(request: Request) -> list[dict[str, Any]]:
+    """Every call the gate made for one candidate, or for one case of it. The refs open as blobs."""
+    return candidate.tries(_open(request), request.query["candidate_id"], request.query.get("case_id"))
 
 
 @router.post("/api/improve/work")

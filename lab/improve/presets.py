@@ -1,4 +1,4 @@
-"""Four changes worth trying, for the lesson. Two of them are traps.
+"""Changes worth trying, for the lesson. Two of them are traps, and one changes nothing.
 
 The sentences are what the simulated model reacts to (lab/improve/sim_rules.py),
 because it cannot understand any other one. A real model would react to any.
@@ -40,6 +40,13 @@ PRESETS: dict[str, dict[str, Any]] = {
         "level": "rule_text",
         "change": {"extra_rules": READ_BACK_FOUR},
         "predicts": "Fixes the four runs somebody complained about.",
+    },
+    "same_again": {
+        "title": "Change nothing (a copy of the old version)",
+        "cluster_id": None,
+        "level": "rule_text",
+        "change": {},
+        "predicts": "Nothing. With a model that varies it shows how far luck alone moves the average.",
     },
 }
 PRESETS["one_order"] = PRESETS["four_orders"]  # its first name; the screen still asks for it

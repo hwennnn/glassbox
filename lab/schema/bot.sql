@@ -242,6 +242,23 @@ CREATE TABLE IF NOT EXISTS candidate (
   report_ref  TEXT
 );
 
+-- One call of the gate: one case, one version, one trial. Not a run, but it can be opened like one.
+CREATE TABLE IF NOT EXISTS eval_try (
+  candidate_id TEXT NOT NULL,
+  round        INTEGER NOT NULL,           -- 1 = the first time this candidate was judged
+  case_id      TEXT NOT NULL,
+  version      TEXT NOT NULL,
+  trial        INTEGER NOT NULL,
+  request_ref  TEXT NOT NULL,              -- the exact bytes, with the seed and the noise in them
+  reply_ref    TEXT NOT NULL,
+  tok_input    INTEGER NOT NULL,
+  tok_output   INTEGER NOT NULL,
+  cost         REAL NOT NULL,
+  passed       INTEGER NOT NULL,
+  note         TEXT NOT NULL,
+  PRIMARY KEY (candidate_id, round, case_id, version, trial)
+);
+
 CREATE TABLE IF NOT EXISTS rollout (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   action          TEXT NOT NULL CHECK (action IN ('canary','live','rollback')),

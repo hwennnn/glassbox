@@ -220,7 +220,12 @@ def _tidy(ctx: Ctx, chat: dict) -> list[dict]:
         draft = json.loads(row["draft_json"])
         diff = [f"- {line}" for line in draft["remove"]] + [f"+ {new['line']}" for new in draft["add"]]
         checks = json.loads(row["checks_json"])
+        run = ctx.row(
+            "SELECT id, budget_used FROM run WHERE json_extract(settings_json, '$.tidy')=? ORDER BY rowid", row["id"]
+        )
         found.append(
-            {"id": row["id"], "at": row["at"], "state": row["state"], "why": row["why"], "diff": diff, "checks": checks}
+            {name: row[name] for name in ("id", "at", "state", "why")}
+            | {"diff": diff, "checks": checks}
+            | {"run_id": run["id"] if run else None, "cost": round(run["budget_used"], 6) if run else 0.0}
         )
     return found

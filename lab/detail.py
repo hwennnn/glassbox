@@ -77,6 +77,7 @@ def step_detail(conn: sqlite3.Connection, run_id: str, step: int) -> Row:
         "phases": _phases(events),
         "context": _context(conn, call) if call else None,
         "call": _call(call) if call and call["reply_ref"] else None,
+        "other_calls": _other_calls(conn, run_id, step, call["call_id"] if call else ""),
         "why": _why(conn, run_id, step, events),
         "ops": _ops(conn, run_id, step, events),
         "saved": _saved(conn, run_id, step, events),
@@ -192,6 +193,17 @@ def _call(call: sqlite3.Row) -> Row:
         },
         "cost": call["cost"],
     }
+
+
+def _other_calls(conn: sqlite3.Connection, run_id: str, step: int, shown: str) -> list[Row]:
+    """Calls of this step besides the one that decided: a summary, or a call whose worker died before the answer."""
+    rows = conn.execute(
+        "SELECT * FROM model_call WHERE run_id = ? AND step = ? AND call_id != ? ORDER BY rowid", (run_id, step, shown)
+    )
+    return [
+        {"call_id": row["call_id"], "purpose": row["purpose"], "request_ref": row["request_ref"], **_call(row)}
+        for row in rows
+    ]
 
 
 def _why(conn: sqlite3.Connection, run_id: str, step: int, events: list[sqlite3.Row]) -> Row:

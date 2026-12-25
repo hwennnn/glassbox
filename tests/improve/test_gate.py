@@ -84,3 +84,16 @@ def test_trials_are_not_extra_cases():
 def test_with_the_gate_off_the_average_ships_it():
     report = judge(cases(must=["h20"]), world(T + H, ["h20"]))
     assert without_the_gate(report)["verdict"] == "pass"
+
+
+def test_a_counter_that_moves_by_luck_is_not_called_gaming():
+    """A model that varies: up in 5 cases, down in 4. With a steady model the same rise would count."""
+
+    def run(case, version, trial):
+        up, down = case["id"] in H[:5], case["id"] in H[5:]
+        return Outcome(True, counts={"says done": int((up and version == "new") or (down and version == "old"))})
+
+    assert not compare(cases(), "old", "new", run)["counter"][0]["ok"]
+    assert compare(cases(), "old", "new", run, noise=0.2)["counter"][0]["ok"]
+    gamed = world([], [], {"new": {"says done": 1}})
+    assert not compare(cases(), "old", "new", gamed, noise=0.2)["counter"][0]["ok"]

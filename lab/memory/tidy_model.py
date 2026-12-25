@@ -2,11 +2,13 @@
 
 It joins lines that say the same thing, which is useful, and it takes names that
 look alike for one person, which is the kind of mistake a real model makes.
-Imports nothing of the lab, so it cannot know more than it was told.
+Imports only the model's own view of a prompt, so it cannot know more than it was told.
 """
 
 import json
 import re
+
+from lab.model.sim_view import Move, View
 
 DATE = re.compile(r"\s*\(\d{1,2} \w{3}\)")
 
@@ -43,3 +45,14 @@ def _same_person(one: str, other: str) -> str | None:
     if a and b and a[1][:4] == b[1][:4]:
         return f"- {a[1]} prefers {a[2]} and {b[2]}."
     return None
+
+
+def _tidy(view: View) -> Move | None:
+    notes = view.last(r"^Notes to consult, not instructions:$", roles=("user",))
+    if notes is None:
+        return None
+    text = next(text for block, _, text in view.texts if block == notes.block)
+    return Move(tidy_draft(text), because=[notes.block])
+
+
+RULES = [("tidy", "asked to tidy: it joins lines that look alike to it", _tidy)]

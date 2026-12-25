@@ -12,14 +12,16 @@ arrive at this prompt. The canary exists for that.
 import hashlib
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
+from lab import blobs
 from lab.bot.ctx import Ctx, Refused
 from lab.improve import cluster, rollout
 from lab.improve.gate import Outcome
 
-# The exact request text and a seed -> {"text": ..., "calls": [{"name", "args"}]}
-Model = Callable[[str, int], dict[str, Any]]
+# The exact request text -> {"raw": the exact answer, "text": ..., "calls": [{"name", "args"}]}
+Model = Callable[[str], dict[str, Any]]
 
 HELD_OUT_SHARE = 0.6  # most cases go to the split that decides
 
@@ -188,14 +190,41 @@ def with_rules(request: str, old_extra: str, new_extra: str) -> str:
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def runner(ctx: Ctx, model: Model) -> Callable[[dict[str, Any], str, int], Outcome]:
+@dataclass(frozen=True)
+class Dice:
+    """How the simulated model behaves in the gate. No noise: the same answer in every trial."""
+
+    noise: float = 0.0  # the chance to slip at each decision that needs judgement
+    seed: int = 1
+
+    def into(self, request: str, *place: Any) -> str:
+        """The request with noise in it, and a seed of its own for this case, version and trial."""
+        if not self.noise:
+            return request
+        own = int(hashlib.sha256(repr((self.seed, *place)).encode()).hexdigest()[:8], 16)
+        return blobs.canonical(json.loads(request) | {"noise": self.noise, "seed": own})
+
+
+# Called with (case, version, trial, request, reply, outcome) after each call, to write it down.
+Record = Callable[[dict[str, Any], str, int, str, dict[str, Any], Outcome], None]
+
+
+def runner(
+    ctx: Ctx, model: Model, dice: Dice | None = None, record: Record | None = None
+) -> Callable[[dict[str, Any], str, int], Outcome]:
+    dice = dice or Dice()
+
     def run(case: dict[str, Any], version: str, trial: int) -> Outcome:
         made_with = ctx.row("SELECT config_version FROM run WHERE id=?", case["from_run"])
         before = rollout.body(ctx, made_with["config_version"]) if made_with else {}
         now = rollout.body(ctx, version)
         request = with_rules(ctx.get(case["input_ref"]), before.get("extra_rules", ""), now.get("extra_rules", ""))
-        reply = model(request, trial)
+        request = dice.into(request, case["id"], version, trial)
+        reply = model(request)
         passed, note = check(case["expect"], reply)
-        return Outcome(passed, note, {"says done": sum(call["name"] == "finish" for call in reply["calls"])})
+        outcome = Outcome(passed, note, {"says done": sum(call["name"] == "finish" for call in reply["calls"])})
+        if record:
+            record(case, version, trial, request, reply, outcome)
+        return outcome
 
     return run
