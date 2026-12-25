@@ -1,8 +1,9 @@
 """Recall: which facts go into this prompt, and why the others do not.
 
-Code filters first, then ranks, then cuts. The score is made of shared words,
-where a rare word counts more. That is simple enough to check by hand, and it
-fails in a way worth seeing: ask with other words than the note and it misses.
+Code filters first, then ranks, then cuts. A fact whose name is in the question
+comes first. The score is made of shared words, where a rare word counts more.
+That is simple enough to check by hand, and it fails in a way worth seeing: ask
+with other words than the note and it misses.
 """
 
 import json
@@ -72,12 +73,14 @@ def recall(ctx: Ctx, query: str, run_id: str | None = None, step: int | None = N
             "score": round(points, 3),
             "matched": matched,
         }
-        because = _why_not(ctx, fact, points)
+        named = names_it(query, fact["key"])
+        because = _why_not(ctx, fact, points, named)
         if because:
             rejected.append(row | {"because": because})
         else:
-            hits.append(row | {"because": f"score {points:.2f} is over {MIN_SCORE:.2f}"})
-    hits.sort(key=lambda row: (-row["score"], row["memory_id"]))
+            why = "the question names it" if named else f"score {points:.2f} is over {MIN_SCORE:.2f}"
+            hits.append(row | {"because": why, "named": named})
+    hits.sort(key=lambda row: (not row.pop("named"), -row["score"], row["memory_id"]))
     rejected += [row | {"because": f"over the limit of {MAX_HITS} facts"} for row in hits[MAX_HITS:]]
     hits = hits[:MAX_HITS]
     rejected.sort(key=lambda row: (-row["score"], row["memory_id"]))
@@ -89,7 +92,14 @@ def recall(ctx: Ctx, query: str, run_id: str | None = None, step: int | None = N
     return {"hits": hits, "rejected": rejected}
 
 
-def _why_not(ctx: Ctx, fact: dict, points: float) -> str | None:
+def names_it(query: str, key: str) -> bool:
+    """'Pay Lantern Press ...' names 'bank:Lantern Press'. In a long question the shared words weigh
+    little, so without this the one fact that matters can fall under the floor."""
+    name = set(words(key.split(":", 1)[-1]))
+    return bool(name) and name <= set(words(query))
+
+
+def _why_not(ctx: Ctx, fact: dict, points: float, named: bool) -> str | None:
     # The rules come before the score: a quarantined fact stays out however well it matches.
     if fact["state"] == "quarantined":
         return f"quarantined: {fact['decided_by']}"
@@ -97,7 +107,7 @@ def _why_not(ctx: Ctx, fact: dict, points: float) -> str | None:
         return f"superseded: {fact['decided_by']}"
     if fact["expires_at"] is not None and fact["expires_at"] <= ctx.now():
         return "expired"
-    if points < MIN_SCORE:
+    if points < MIN_SCORE and not named:
         return f"score {points:.2f} is under {MIN_SCORE:.2f}"
     return None
 

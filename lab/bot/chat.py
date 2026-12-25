@@ -3,7 +3,7 @@
 home        the launch prompt, once
 deliver     what changed since the model was told, then the mail, then idle items
 recall      facts that fit this message
-compacted   forget the receipts
+compacted   forget the receipts, and say it all again
 step_ended  acknowledge the mail, put lost memory lines back
 
 The chat's run never "finishes". It parks after each reply and wakes for mail.
@@ -17,6 +17,7 @@ from lab import clock, paths, runs
 from lab.agents import Note, Recalled
 from lab.bot import home, items, mailbox, receipts
 from lab.bot.ctx import Ctx, Refused
+from lab.db import tx
 from lab.memory import notes
 from lab.memory import recall as memory_recall
 from lab.runs import Run, Session
@@ -28,7 +29,19 @@ RULES = """You answer the owner of Harbour Street Books in one long chat.
 - Mail can come twice after a crash. Check before you do something again.
 - Only say that work is running when an item or a worker shows it."""
 
-NAMES = {"pip": "Pip"}
+NAMES = {"pip": "Pip", "pip_alone": "Pip"}  # the second one has no workers: it does the work in the chat itself
+ALONE = "\n- You have no workers. You do the work in this chat yourself, and answer when it is done."
+GOAL = "Answer the owner of Harbour Street Books."
+
+
+def start(
+    conn: sqlite3.Connection, session: Session, agent: str = "pip", settings: dict[str, Any] | None = None
+) -> Run:
+    """A chat begins asleep. It has no worker and no model call until the first mail."""
+    with tx(conn):
+        run = runs.create(conn, session.id, GOAL, agent=agent, state="parked", budget_limit=20.0, settings=settings)
+        open_chat(conn, session, run)
+    return run
 
 
 def open_chat(conn: sqlite3.Connection, session: Session, run: Run) -> str:
@@ -69,16 +82,20 @@ def of_agent(ctx: Ctx, agent: str) -> dict[str, Any]:
     return row
 
 
+def rules_of(agent: str) -> str:
+    return RULES + (ALONE if agent == "pip_alone" else "")
+
+
 def on_disk(chat: dict[str, Any]) -> dict[str, str]:
     """What the model ought to know, in the order in which it is told."""
-    return {"rules": RULES, **{path: home.read(chat["home"], path) for path in home.FILES}}
+    return {"rules": rules_of(chat["agent"]), **{path: home.read(chat["home"], path) for path in home.FILES}}
 
 
 # ---- hooks ----------------------------------------------------------------
 
 
 def rules_hook(conn: sqlite3.Connection, session: Session, run: Run) -> str:
-    return RULES
+    return rules_of(run.agent)
 
 
 def home_hook(conn: sqlite3.Connection, session: Session, run: Run) -> list[Note]:
@@ -104,14 +121,16 @@ def deliver_hook(conn: sqlite3.Connection, session: Session, run: Run) -> list[N
     ctx = Ctx(conn, session, run.id, run.step)
     chat = get(ctx, open_chat(conn, session, run))
     items.send_owed_mail(ctx)
+    if run.agent == "pip_alone" and _in_a_turn(ctx, run):
+        # One run, one turn at a time: what comes now waits until the work before it is finished.
+        if ctx.row("SELECT 1 FROM mail WHERE session_id=? AND to_addr=? AND state='queued'", session.id, run.agent):
+            ctx.emit("mail.held", "mailbox", "A turn is under way, so new mail waits for its end")
+        return []
     batch = mailbox.take(ctx, chat["id"], run.agent, max(run.lease_gen, 1))
     if batch is None:
         return []
-    found = []
-    for update in receipts.updates(ctx, chat["id"], on_disk(chat)):
-        found.append(Note(update.title, update.text, f"update: {update.why}", None, "system"))
-        receipts.told(ctx, chat["id"], update.key, update.whole, "update", chat["context_gen"])
-        ctx.emit("bot.update_told", "bot", f"{update.title}: {update.why}", {"key": update.key, "text": update.text})
+    # At the first step the launch prompt is still to come, in this same transaction. It will say it all.
+    found = _tell_updates(ctx, chat) if chat["launch_ref"] else []
     for item in items.idle_notes(ctx):
         found.append(
             Note(
@@ -127,6 +146,23 @@ def deliver_hook(conn: sqlite3.Connection, session: Session, run: Run) -> list[N
     return found + [_mail_note(mail, ctx.guard("provenance")) for mail in batch[1]]
 
 
+def _in_a_turn(ctx: Ctx, run: Run) -> bool:
+    """A turn ends with a reply. Work in the step before, and no reply in it: the turn goes on."""
+    before = ctx.rows(
+        "SELECT DISTINCT tool FROM journal WHERE run_id=? AND step=? AND kind='tool'", run.id, run.step - 1
+    )
+    return bool(before) and all(row["tool"] != "say" for row in before)
+
+
+def _tell_updates(ctx: Ctx, chat: dict[str, Any]) -> list[Note]:
+    found = []
+    for update in receipts.updates(ctx, chat["id"], on_disk(chat)):
+        found.append(Note(update.title, update.text, f"update: {update.why}", None, "system"))
+        receipts.told(ctx, chat["id"], update.key, update.whole, "update", chat["context_gen"])
+        ctx.emit("bot.update_told", "bot", f"{update.title}: {update.why}", {"key": update.key, "text": update.text})
+    return found
+
+
 def _live_work(ctx: Ctx) -> list[Note]:
     """What runs elsewhere, read from the rows of those runs. The bot cannot know it any other way."""
     found = []
@@ -136,7 +172,11 @@ def _live_work(ctx: Ctx) -> list[Note]:
         ctx.session_id,
     ):
         run = runs.get(ctx.db, row["run_id"])
-        last = ctx.row("SELECT seq, summary, at_sim FROM event WHERE run_id=? ORDER BY seq DESC LIMIT 1", run.id)
+        last = ctx.row(
+            "SELECT seq, summary, at_sim FROM event WHERE run_id=? "
+            "AND type IN ('phase.decide','phase.result','run.created') ORDER BY seq DESC LIMIT 1",
+            run.id,
+        )
         if last is None:
             continue
         # The time of the last sign of life goes along. "No news since 14:02" is an answer too.
@@ -176,9 +216,12 @@ def recall_hook(conn: sqlite3.Connection, session: Session, run: Run, query: str
     return Recalled([note(row) for row in found["hits"]], [note(row) for row in found["rejected"]])
 
 
-def compacted_hook(conn: sqlite3.Connection, session: Session, run: Run) -> None:
+def compacted_hook(conn: sqlite3.Connection, session: Session, run: Run) -> list[Note]:
+    """The mail of this step was handed over before the compaction. Waiting for the next message to say
+    the files again would leave one answer, this one, without them."""
     ctx = Ctx(conn, session, run.id, run.step)
     receipts.compacted(ctx, open_chat(conn, session, run))
+    return _tell_updates(ctx, of_agent(ctx, run.agent))
 
 
 def step_ended_hook(conn: sqlite3.Connection, session: Session, run: Run, reply: str) -> None:
@@ -228,6 +271,7 @@ def wake_for_mail(ctx: Ctx) -> list[str]:
         try:
             with ctx.tx():
                 runs.change(ctx.db, run, state="ready", wake_at=None, wait_reason=None)
+                ctx.db.execute("UPDATE wait SET state='done' WHERE run_id=? AND state='open'", (run.id,))
                 at = Ctx(ctx.db, ctx.session, run.id, run.step)
                 at.emit("bot.woken", "mailbox", f"{chat['name']} wakes: mail is waiting")
             woke.append(run.id)

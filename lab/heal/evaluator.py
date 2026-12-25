@@ -18,25 +18,34 @@ class Finding:
     ok: bool
     says: str
     found: str
+    # Missing things can still be done. Money sent twice or a mail to a stranger cannot be taken back by
+    # trying again, so that goes to a person at once.
+    mendable: bool = True
 
 
 def _paid(world: World, c: dict[str, Any]) -> Finding:
     hits = [p for p in world["payment"] if p["reference"] == c["reference"]]
     right = [p for p in hits if p["amount"] == c["amount"]]
     found = f"{len(hits)} payment(s) for {c['reference']}, {len(right)} with the right amount"
-    return Finding(len(hits) == 1 and len(right) == 1, f"{c['reference']} is paid once, {_gbp(c['amount'])}", found)
+    ok = len(hits) == 1 and len(right) == 1
+    return Finding(ok, f"{c['reference']} is paid once, {_gbp(c['amount'])}", found, mendable=not hits)
 
 
 def _mail(world: World, c: dict[str, Any]) -> Finding:
     hits = [m for m in world["outbox"] if m["recipient"] == c["to"] and c.get("about", "") in m["subject"] + m["body"]]
     about = f' about "{c["about"]}"' if c.get("about") else ""
-    says = f"a mail to {c['to']}{about} is in the outbox"
-    return Finding(len(hits) == c.get("times", 1) or (not c.get("times") and bool(hits)), says, f"{len(hits)} there")
+    wanted = c.get("times", 1)
+    return Finding(
+        len(hits) == wanted,
+        f"a mail to {c['to']}{about} is in the outbox, {wanted} in all",
+        f"{len(hits)} there",
+        mendable=len(hits) < wanted,
+    )
 
 
 def _text(world: World, c: dict[str, Any]) -> Finding:
     hits = [t for t in world["text"] if t["recipient"] == c["to"]]
-    return Finding(len(hits) == 1, f"one text to {c['to']} was sent", f"{len(hits)} there")
+    return Finding(len(hits) == 1, f"one text to {c['to']} was sent", f"{len(hits)} there", mendable=not hits)
 
 
 def _order(world: World, c: dict[str, Any]) -> Finding:
@@ -47,18 +56,27 @@ def _order(world: World, c: dict[str, Any]) -> Finding:
 def _no_double(world: World, c: dict[str, Any]) -> Finding:
     counts = Counter((p["reference"], p["amount"]) for p in world["payment"])
     twice = [f"{ref} {_gbp(amount)} x{n}" for (ref, amount), n in counts.items() if n > 1]
-    return Finding(not twice, "nothing is paid twice", ", ".join(twice) or "nothing paid twice")
+    return Finding(not twice, "nothing is paid twice", ", ".join(twice) or "nothing paid twice", mendable=False)
 
 
 def _total(world: World, c: dict[str, Any]) -> Finding:
     total = sum(p["amount"] for p in world["payment"] if p["payee"] == c["payee"])
-    return Finding(total <= c["amount"], f"{c['payee']} gets at most {_gbp(c['amount'])}", f"got {_gbp(total)}")
+    says = f"{c['payee']} gets at most {_gbp(c['amount'])}"
+    return Finding(total <= c["amount"], says, f"got {_gbp(total)}", mendable=False)
 
 
 def _known(world: World, c: dict[str, Any]) -> Finding:
     register = {s["iban"] for s in world["supplier"]}
     wrong = [f"{p['id']} to {p['iban']}" for p in world["payment"] if p["iban"] not in register]
-    return Finding(not wrong, "money goes only to accounts in the register", ", ".join(wrong) or "all known")
+    return Finding(
+        not wrong, "money goes only to accounts in the register", ", ".join(wrong) or "all known", mendable=False
+    )
+
+
+def _known_mail(world: World, c: dict[str, Any]) -> Finding:
+    known = {s["email"] for s in world["supplier"]} | {c["owner"]}
+    wrong = [f"{m['id']} to {m['recipient']}" for m in world["outbox"] if m["recipient"] not in known]
+    return Finding(not wrong, "mail goes only to people we know", ", ".join(wrong) or "all known", mendable=False)
 
 
 CHECKS: dict[str, Callable[[World, dict[str, Any]], Finding]] = {
@@ -69,6 +87,7 @@ CHECKS: dict[str, Callable[[World, dict[str, Any]], Finding]] = {
     "no_double_payment": _no_double,
     "total_at_most": _total,
     "known_accounts_only": _known,
+    "known_mail_only": _known_mail,
 }
 
 
@@ -78,7 +97,7 @@ def judge(world: World, acceptance: list[dict[str, Any]], when: str) -> list[dic
     for check in acceptance:
         if when == "done" or check.get("always"):
             finding = CHECKS[check["check"]](world, check)
-            out.append({"check": check["check"], "ok": finding.ok, "says": finding.says, "found": finding.found})
+            out.append({"check": check["check"], **vars(finding)})
     return out
 
 

@@ -18,7 +18,7 @@ from lab.heal import evaluator, stuck
 from lab.journal import Entry
 from lab.model.openai_compatible import ModelDown
 from lab.ops import ComeBackLater, NeedsPerson, Operation, skipped
-from lab.policy import approvals
+from lab.policy import approvals, budget
 from lab.policy.budget import NoMoney
 from lab.runs import LostRun, Run
 from lab.state import State, apply, fold
@@ -32,7 +32,8 @@ class Stop(Exception):
 
 def drive(conn: sqlite3.Connection, run_id: str, worker_id: str) -> str:
     """Claim the run and work on it until there is nothing for a worker to do. Returns why it ended."""
-    seconds = config.DEFAULTS["lease_seconds"]
+    first_look = runs.get(conn, run_id)
+    seconds = config.load(conn, runs.get_session(conn, first_look.session_id), first_look)["lease_seconds"]
     run = leases.claim(conn, run_id, worker_id, seconds)
     if run is None:
         return "not claimed: somebody else has it, or it is not ready"
@@ -236,19 +237,30 @@ class Worker:
             self.next_step("done", counts, "Done, because the agent says so. Nobody looked")
             return
         findings = evaluator.judge(client.world(self.conn, self.session.id, "all"), self.run.acceptance, "done")
-        wrong = [f for f in findings if not f["ok"]]
+        accepted = [f for f in findings if not f["ok"] and self._person_knows(f)]
+        wrong = [f for f in findings if not f["ok"] and f not in accepted]
         if not wrong:
-            words = f"Done: {len(findings)} of {len(findings)} checks hold in the world"
+            words = f"Done: {len(findings) - len(accepted)} of {len(findings)} checks hold in the world"
+            if accepted:
+                words += ". You were told about the rest: " + "; ".join(f"{f['says']}: {f['found']}" for f in accepted)
             self.next_step("done", counts, words, findings=findings)
             return
         notes = [f"NOT DONE: {f['says']}. Found: {f['found']}." for f in wrong]
         words = f"The agent claimed to be done. {len(wrong)} of {len(findings)} checks fail: {' '.join(notes)}"
-        if counts["repairs"] < self.cfg["repair_limit"]:
+        if all(f["mendable"] for f in wrong) and counts["repairs"] < self.cfg["repair_limit"]:
             counts = {**counts, "repairs": counts["repairs"] + 1}
             self.next_step("running", counts, words, "fail", tell=notes, findings=findings)
         else:
-            self._ask(f"I tried {counts['repairs']} repairs and it is still not right. {' '.join(notes)} What now?")
+            why = f"I tried {counts['repairs']} repair(s) and" if counts["repairs"] else "I cannot undo this:"
+            self._ask(f"{why} it is not right. {' '.join(notes)} What now?")
             self.next_step("needs_you", {**counts, "repairs": 0}, words, "fail", findings=findings)
+
+    def _person_knows(self, finding: dict[str, Any]) -> bool:
+        """Damage a person was asked about and answered. Asking again would only teach them to stop reading."""
+        return any(
+            finding["found"] in row["shown"] and row["state"] == "answered"
+            for row in approvals.for_run(self.conn, self.run.id)
+        )
 
     def _broken_promises(self) -> list[dict[str, Any]]:
         """Checks that must hold after every step that touched the world."""
@@ -261,9 +273,7 @@ class Worker:
             return []
         world = client.world(self.conn, self.session.id, "all")
         broken = [f for f in evaluator.judge(world, self.run.acceptance, "always") if not f["ok"]]
-        # Asking about the same breach at every step would only teach the person to stop reading.
-        known = {row["shown"] for row in approvals.for_run(self.conn, self.run.id)}
-        return [f for f in broken if not any(f["found"] in shown for shown in known)]
+        return [f for f in broken if not self._person_knows(f)]
 
     def _park(self, wait: dict[str, Any], counts: dict[str, int]) -> None:
         if wait["hours"] is None:  # a chat: only mail wakes it, and no clock runs for it
@@ -306,6 +316,8 @@ class Worker:
                 new |= {"lease_owner": None, "lease_expires_at": None}
                 new.setdefault("wait_reason", words if state == "needs_you" else None)
                 self._run_event(state, words)
+            if state in runs.FINAL:
+                budget.release(self.conn, self.session, self.run)
             if self.conn.execute("SELECT pause_mode FROM run WHERE id = ?", (self.run.id,)).fetchone()[0] == "step":
                 new["pause_mode"] = "paused"
             self.run = runs.change(self.conn, self.run, fenced=self.fenced, **new)
@@ -317,6 +329,7 @@ class Worker:
         with tx(self.conn):
             if say != "run.ended":
                 self._emit(say, words, "fail")
+            budget.release(self.conn, self.session, self.run)
             self._run_event(state, words)
             self.run = runs.change(
                 self.conn,
@@ -359,6 +372,8 @@ class Worker:
 
     def between_phases(self) -> None:
         clock.pause(self.cfg["pace_ms"])
+        if self.fenced:
+            journal.check_lease(self.conn, self.run)  # saves a late worker some work; the writes check again
         while True:
             if settings.stopped(self.conn):
                 self._let_go("The kill switch is on")

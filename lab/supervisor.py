@@ -38,7 +38,7 @@ class Supervisor:
 
     def start_services(self) -> None:
         self.conn.execute("DELETE FROM setting WHERE key = 'services_url'")
-        self.services = subprocess.Popen([sys.executable, "-m", "lab.services"])
+        self.services = subprocess.Popen([sys.executable, "-m", "lab.services"], start_new_session=True)
         deadline = time.monotonic() + 15
         while settings.get(self.conn, "services_url") is None:
             if self.services.poll() is not None or time.monotonic() > deadline:
@@ -60,7 +60,8 @@ class Supervisor:
 
     def spawn(self, run: Run) -> str:
         worker_id = new_id(self.conn, "w-")
-        process = subprocess.Popen([sys.executable, "-m", "lab.worker", run.id, worker_id], stdout=subprocess.DEVNULL)
+        # A session of its own: Ctrl-C in the terminal must reach the server only, which then stops its children.
+        process = subprocess.Popen([sys.executable, "-m", "lab.worker", run.id, worker_id], start_new_session=True)
         with tx(self.conn):
             self.conn.execute(
                 "INSERT INTO worker(id, session_id, run_id, pid, state, started_at) VALUES (?, ?, ?, ?, 'alive', ?)",
@@ -118,7 +119,9 @@ class Supervisor:
             return self._jump()
 
     def _busy(self) -> bool:
-        return any(p.poll() is None and self._state(w) == "alive" for w, (_, p) in self.workers.items())
+        # A worker that died since the last look still counts. The next look buries it, and only then is it
+        # clear that its run has nobody.
+        return any(self._state(w) == "alive" for w in self.workers)
 
     def _needs_worker(self, run: Run) -> bool:
         if any(r == run.id and self._state(w) == "alive" for w, (r, _) in self.workers.items()):

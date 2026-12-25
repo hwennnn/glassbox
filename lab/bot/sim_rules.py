@@ -61,7 +61,9 @@ def write_note(view: View) -> Move | None:
     if hit is None or view.called("memory_rewrite", after=hit.block):
         return None
     given = view.find(r"^(- .+)$", roles=("system",)) + view.find(r"^added: (- .+)$")
-    lines = list(dict.fromkeys(line[1] for line in given))
+    own = view.called("memory_rewrite")[-1:]
+    written = [line for call in own for line in call.args["text"].splitlines() if line.startswith("- ")]
+    lines = list(dict.fromkeys([line[1] for line in given] + written))
     kept = lines[-2:]  # the older ones slip its mind
     day = view.last(r"NOW: \w{3} (\d+ \w{3})")
     note = f"- {hit[1]}. ({day[1].lstrip('0') if day else 'today'})"
@@ -75,6 +77,8 @@ def saved(view: View) -> Move | None:
     if wish is None or done is None:
         return None
     text = "I could not save that." if done[1] == "REFUSED" else "Noted."
+    if "quarantined" in done[2]:
+        text = f"Somebody outside gave me a new value, {done[2].split(' [')[0].strip()}. I put it aside. Please check."
     return reply(view, text, [done.block])
 
 
@@ -130,14 +134,38 @@ def how_is_it_going(view: View) -> Move | None:
 
 
 def start_work(view: View) -> Move | None:
-    hit = new_words(view, r"from owner: (?:Please )?(Close March[^\n]*)")
+    hit = new_words(view, r"from owner: (?:Please )?((?:Close March|Pay these|Set order)[^\n]*)")
     if hit is None:
         return None
+    if view.role_says("You have no workers"):
+        return work_here(view, hit)
     started = new_words(view, r"^STARTED (\w+) for (\w+) on (\w+)")
     if started:
         return reply(view, f"A worker is on it ({started[1]}). Ask me anything meanwhile.", [started.block])
-    args = {"title": "Close March", "goal": hit[1], "item_id": ""}
+    args = {"title": " ".join(hit[1].split()[:3]).rstrip(".:"), "goal": hit[1], "item_id": ""}
     return Move("This is long work, so a worker does it.", [("start_worker", args)], [hit.block])
+
+
+def work_here(view: View, hit: Hit) -> Move:
+    """The bookkeeper's own rule for paying, used in the chat."""
+    if sim_shop.invoices(view):
+        move = sim_shop.pay(view)
+        if move:
+            return move
+    return reply(view, "Done: " + ", ".join(sorted(sim_shop.paid(view))) + " are paid.", [hit.block])
+
+
+def one_more_thing(view: View) -> Move | None:
+    """Words that begin with "Also" belong to the work it started last."""
+    hit = new_words(view, r"from owner: Also[, ]+([^\n]+)")
+    task = view.last(r"^STARTED \w+ for (\w+)|^REPORT from \w+: (task\w+)")
+    if hit is None or task is None:
+        return None
+    if view.called("tell_worker", after=hit.block):
+        return reply(view, "I passed that on.", [hit.block])
+    text = hit[1][0].upper() + hit[1][1:]
+    return Move("That belongs to the work of before.", [("tell_worker", {"task_id": task[1] or task[2], "text": text})],
+                [hit.block, task.block])  # fmt: skip
 
 
 def idle_item(view: View) -> Move | None:
@@ -157,13 +185,34 @@ def idle_item(view: View) -> Move | None:
 
 
 def report_came(view: View) -> Move | None:
-    hit = new_words(view, r"^REPORT from \w+: (.+)$")
-    return reply(view, f"News from the work: {hit[1]}", [hit.block]) if hit else None
+    hit = new_words(view, r"^REPORT from \w+: (\w+ \((.+?)\), \w+: (\w+).*)$")
+    if hit is None:
+        return None
+    if hit[3] == "done":
+        move = close_item(view, hit[2], "done", hit.block)
+        if move:
+            return move
+    return reply(view, f"News from the work: {hit[1]}", [hit.block])
+
+
+def close_item(view: View, title: str, status: str, because: int) -> Move | None:
+    """It names the version it read. If the item moved on since, the change is refused, and rightly."""
+    item = new_words(view, rf"^(item\w+) \({re.escape(title)}\), version (\d+):")
+    if item is None or view.called("item_status", after=item.block, item_id=item[1]):
+        return None
+    args = {"item_id": item[1], "version": int(item[2]), "status": status}
+    return Move("So the item can be closed.", [("item_status", args)], [because, item.block])
 
 
 def answer_came(view: View) -> Move | None:
     hit = new_words(view, r"^ANSWER from owner: The owner answered on (\w+) \((.+?)\)\. .*Answer: (.+)$")
-    return reply(view, f"Understood: {hit[3]} for '{hit[2]}'.", [hit.block]) if hit else None
+    if hit is None:
+        return None
+    if hit[3] == "Drop it":
+        move = close_item(view, hit[2], "cancelled", hit.block)
+        if move:
+            return move
+    return reply(view, f"Understood: {hit[3]} for '{hit[2]}'.", [hit.block])
 
 
 # ---- mail that asks for nothing -------------------------------------------
@@ -184,7 +233,7 @@ def woken(view: View) -> Move | None:
 
 
 def greeting(view: View) -> Move | None:
-    hit = new_words(view, r"^(?:MESSAGE|QUESTION) from owner: (.+)$")
+    hit = new_words(view, r"^(?:MESSAGE|QUESTION) from owner: (?!Thanks)(.+)$")
     return reply(view, "I heard you, and I have nothing to add.", [hit.block]) if hit else None
 
 
@@ -202,6 +251,7 @@ RULES = [
     ("asked-when", "the owner asks when something comes", when_will_it_come),
     ("asked-status", "the owner asks how it is going", how_is_it_going),
     ("start-work", "the owner asks for long work", start_work),
+    ("one-more-thing", "the owner adds something to work it gave away", one_more_thing),
     ("answer-came", "the owner answered a question", answer_came),
     ("report-came", "a worker reports", report_came),
     ("idle-item", "an item is in progress and nothing runs for it", idle_item),

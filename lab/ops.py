@@ -85,7 +85,7 @@ class Operation:
             hours = self.cfg["approval_hours"]
             approval = approvals.ask(self.ctx, "action", self.name, self.args, shown, hours)
             rules.append(permissions.Rule("approval", "ask", why))
-            self._gate_said(rules, decided)
+            self._gate_said(rules, permissions.Rule(decided.rule, "ask", f"{decided.because}. {why}"))
             text = f"WAITING FOR APPROVAL {approval}: {shown} The owner was asked. Nothing was done yet."
             return Result(text, {"approval": approval}, ok=False, error="needs_approval", then="needs_you")
         self._gate_said(rules, decided)
@@ -126,6 +126,12 @@ class Operation:
             result = Result(f"200 OK. {self._in_words()} The owner says it arrived.", {"world": [f"by {ctx.op_id}"]})
             return self._close("reconciled", result, {"how": "a person said it happened"})
         if said == "not_landed":
+            # The answer was about the last try. This is a new one with its own intent, so if we die again
+            # the old answer cannot be used for it.
+            with tx(ctx.conn):
+                approvals.spend_outcome(ctx.conn, ctx.run.id, ctx.op_id)
+                again = {"args": self.args, "why": "a person said it did not happen"}
+                self._write("intent", again, "phase.intent", f"About to call {self.name} once more")
             result = attempts.run(ctx, self.tool, self._perform, self.cfg)
             if result.error != "ambiguous":
                 how = {"how": "a person said it did not happen, so it was done now"}

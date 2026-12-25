@@ -21,6 +21,8 @@ class Variant:
     off: tuple[str, ...] = ()
     expect: str = ""
     settings: dict[str, Any] = field(default_factory=dict)
+    # Instead of the lesson's own faults, when this variant needs others.
+    faults: tuple[tuple[str, dict[str, Any], int], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -58,13 +60,23 @@ class Lesson:
             "question": self.question,
             "look_at": list(self.look_at),
             "variants": [
-                {"name": v.name, "guards_off": list(v.off), "expect": v.expect, "settings": v.settings}
+                {
+                    "name": v.name,
+                    "guards_off": list(v.off),
+                    "expect": v.expect,
+                    "settings": v.settings,
+                    "faults": _faults(self.faults if v.faults is None else v.faults),
+                }
                 for v in self.variants
             ],
-            "faults": [{"point": p, "match": m, "times": n} for p, m, n in self.faults],
+            "faults": _faults(self.faults),
             "goals": [task.goal for task in self.tasks],
             "concepts": list(self.concepts),
         }
+
+
+def _faults(faults: tuple[tuple[str, dict[str, Any], int], ...]) -> list[dict[str, Any]]:
+    return [{"point": p, "match": m, "times": n} for p, m, n in faults]
 
 
 def every() -> list[Lesson]:
@@ -87,14 +99,19 @@ def start(
     settings: dict[str, Any] | None = None,
     pause_mode: str = "play",
     cap: float | None = None,
+    variant: Variant | None = None,
 ) -> tuple[str, list[str]]:
     """Make the session, its world, its faults and its runs. The supervisor does the rest."""
+    if variant is not None:
+        guards = {**{name: False for name in variant.off}, **(guards or {})}
+        settings = {**variant.settings, **(settings or {})}
     limits = [limit for limit in (lesson.session_budget, cap) if limit is not None]
     session = runs.create_session(
         conn, lesson.number, guards, model, {**lesson.settings, **(settings or {})}, min(limits, default=None)
     )
     client.world(conn, session.id, "seed", lesson.world)
-    for point, match, times in lesson.faults:
+    chosen = lesson.faults if variant is None or variant.faults is None else variant.faults
+    for point, match, times in chosen:
         faults.add(conn, session.id, point, match, times)
     if lesson.setup:
         return session.id, lesson.setup(conn, session)
@@ -106,7 +123,7 @@ def start(
             session.id,
             task.goal,
             acceptance=task.acceptance,
-            budget_limit=task.budget_limit,
+            budget_limit=min(task.budget_limit, cap / len(lesson.tasks)) if cap else task.budget_limit,
             pause_mode="paused",
         )
         for words in task.owner_says:

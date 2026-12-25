@@ -30,7 +30,11 @@ def improve_view(ctx: Ctx) -> dict[str, Any]:
 
 def _cluster(row: dict[str, Any]) -> dict[str, Any]:
     examples = [{name: one[name] for name in ("run_id", "step", "event_seq", "note")} for one in row["examples"]]
-    return {**{name: row[name] for name in ("id", "title", "rule", "severity")}, "count": len(examples), "examples": examples}
+    return {
+        **{name: row[name] for name in ("id", "title", "rule", "severity")},
+        "count": len(examples),
+        "examples": examples,
+    }
 
 
 def _case(row: dict[str, Any]) -> dict[str, Any]:
@@ -44,7 +48,10 @@ def _candidate(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _version(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
-    share = ctx.row("SELECT * FROM config_share WHERE version=?", row["version"]) or {"share": 0, "from_candidate": None}
+    share = ctx.row("SELECT * FROM config_share WHERE version=?", row["version"]) or {
+        "share": 0,
+        "from_candidate": None,
+    }
     of_version = {one["id"] for one in ctx.rows("SELECT id FROM run WHERE config_version=?", row["version"])}
     bad = {example["run_id"] for group in cluster.clusters(ctx) for example in group["examples"]}
     return {

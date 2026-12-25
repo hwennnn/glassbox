@@ -46,7 +46,7 @@ export function ContextTab({ d }: { d: StepDetail }) {
       </p>
       <p className="changes">{before ? <>Since step {d.step - 1}: {plural(fresh, "new block")}, {edited} edited, {gone.length} gone.</> : d.step === 1 ? "The first call of the run, so everything is new." : null}
         <span className="grow" /><button className="textb" aria-pressed={whole} onClick={() => setWhole(!whole)}>{whole ? "Show the blocks" : "Show the raw prompt"}</button></p>
-      {whole ? <><p className="dim">The exact bytes that were sent, saved before sending.</p><BlobText sha={c.request_ref} /></> : (
+      {whole ? <div className="whole"><p className="dim">The exact bytes that were sent, saved before sending.</p><BlobText sha={c.request_ref} /></div> : (
         <div className="stack-and-list">
           <div className="stack" aria-hidden="true">
             {c.blocks.map((b) => <button key={b.no} tabIndex={-1} title={`${b.title}, ${num(b.tokens)} tokens, ${CACHE[b.cache].word}`} className={`l-${look(b.layer).key} c-${b.cache} ${open === b.no ? "on" : ""} ${c.broke_at_block === b.no ? "broke" : ""}`} style={{ flexGrow: b.tokens }} onClick={() => setOpen(open === b.no ? null : b.no)}>{b.tokens / total > 0.045 && look(b.layer).code}</button>)}

@@ -63,6 +63,11 @@ def ask(ctx: Context, kind: str, tool: str | None, args: Args, shown: str, hours
 
 def use(ctx: Context, tool: str, args: Args) -> tuple[bool, str]:
     """Is there a yes for this call? If so it is used up. Returns the words for the trace."""
+    mine = ctx.conn.execute(
+        "SELECT id FROM approval WHERE run_id = ? AND used_by = ?", (ctx.run.id, ctx.op_id)
+    ).fetchone()
+    if mine:  # this same call used it already, and the worker died before the intent
+        return True, f"{mine['id']} was approved, and is already spent on this very call"
     rows = ctx.conn.execute(
         "SELECT * FROM approval WHERE run_id = ? AND kind = 'action' AND tool = ? AND state = 'approved'"
         " ORDER BY rowid",
@@ -83,7 +88,10 @@ def use(ctx: Context, tool: str, args: Args) -> tuple[bool, str]:
         elif asked.get("payee") != args.get("payee"):
             continue  # the mistake: a yes to one payment to this payee is a yes to any
         # Used up in one statement, so two calls cannot spend the same yes.
-        used = ctx.conn.execute("UPDATE approval SET state = 'used' WHERE id = ? AND state = 'approved'", (row["id"],))
+        used = ctx.conn.execute(
+            "UPDATE approval SET state = 'used', used_by = ? WHERE id = ? AND state = 'approved'",
+            (ctx.op_id, row["id"]),
+        )
         if used.rowcount:
             exact = row["args_hash"] == blobs.hash_of(args)
             return True, f"{row['id']} was approved" + (", same arguments" if exact else ", FOR OTHER ARGUMENTS")
@@ -158,6 +166,12 @@ def tell(conn: sqlite3.Connection, run_id: str, kind: str, text: str, trust: str
 def for_run(conn: sqlite3.Connection, run_id: str) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT * FROM approval WHERE run_id = ? ORDER BY rowid", (run_id,))
     return [{**dict(row), "args": blobs.get_json(conn, row["args_ref"])} for row in rows]
+
+
+def spend_outcome(conn: sqlite3.Connection, run_id: str, op_id: str) -> None:
+    conn.execute(
+        "UPDATE approval SET state = 'used' WHERE run_id = ? AND op_id = ? AND state = 'not_landed'", (run_id, op_id)
+    )
 
 
 def outcome_answer(conn: sqlite3.Connection, run_id: str, op_id: str) -> str | None:

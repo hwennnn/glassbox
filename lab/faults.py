@@ -10,7 +10,7 @@ import signal
 import sqlite3
 from typing import Any
 
-from lab import events
+from lab import clock, events
 from lab.db import new_id, tx
 
 # Where a worker can be killed or frozen. See the step in docs/ARCHITECTURE.md.
@@ -35,16 +35,23 @@ SERVICE_FAULTS = {
 }
 
 
+# Parts of a match that say how, not when: kill or freeze, how slow, how long the outage lasts.
+INSTRUCTIONS = ("do", "seconds", "until")
+
+
 def add(
     conn: sqlite3.Connection, session_id: str, point: str, match: dict[str, Any] | None = None, times: int = 1
 ) -> str:
     if point not in CRASH_POINTS and point not in SERVICE_FAULTS:
         raise ValueError(f"no fault point called {point}")
+    match = dict(match or {})
+    if "for_seconds" in match:  # an outage: it lasts for a while, however often it is met
+        match["until"] = clock.now(conn) + match.pop("for_seconds")
     with tx(conn):
         fault_id = new_id(conn, "f")
         conn.execute(
             "INSERT INTO fault(id, session_id, point, match_json, times_left) VALUES (?, ?, ?, ?, ?)",
-            (fault_id, session_id, point, json.dumps(match or {}), times),
+            (fault_id, session_id, point, json.dumps(match), times),
         )
         events.emit(
             conn,
@@ -53,20 +60,22 @@ def add(
             f"Armed: {point} x{times}",
             actor="you",
             status="info",
-            payload={"point": point, "match": match or {}, "times": times},
+            payload={"point": point, "match": match, "times": times},
         )
     return fault_id
 
 
 def take(conn: sqlite3.Connection, session_id: str, point: str, facts: dict[str, Any]) -> dict[str, Any] | None:
-    """Use up one matching fault. `do` in the match is an instruction (kill or freeze), not a condition."""
+    """Use up one matching fault."""
     rows = conn.execute(
         "SELECT id, match_json FROM fault WHERE session_id = ? AND point = ? AND times_left > 0 ORDER BY rowid",
         (session_id, point),
     ).fetchall()
     for row in rows:
         match = json.loads(row["match_json"])
-        if all(facts.get(key) == wanted for key, wanted in match.items() if key not in ("do", "seconds")):
+        if match.get("until", float("inf")) < clock.now(conn):
+            continue
+        if all(facts.get(key) == wanted for key, wanted in match.items() if key not in INSTRUCTIONS):
             taken = conn.execute(
                 "UPDATE fault SET times_left = times_left - 1 WHERE id = ? AND times_left > 0", (row["id"],)
             )

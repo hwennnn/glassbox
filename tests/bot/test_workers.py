@@ -1,5 +1,6 @@
 import pytest
 
+from lab import runs
 from lab.bot import workers
 from lab.bot.ctx import Refused
 
@@ -35,9 +36,10 @@ def test_the_third_failure_fails_the_task(ctx):
 
 def test_a_message_to_a_finished_worker_opens_it_again(ctx):
     task = workers.create_task(ctx, "Pay", "", "pip")
-    dispatch = workers.start(ctx, task, "w1", "run1")
+    run = runs.create(ctx.db, ctx.session_id, "Pay").id
+    dispatch = workers.start(ctx, task, "w1", run)
     assert workers.follow_up(ctx, task, "also pay Kite", "m1") == dispatch  # still running: steer it
     workers.finish(ctx, task, dispatch, "w1", True, "")
     again = workers.follow_up(ctx, task, "and send me the list", "m2")
     row = ctx.row("SELECT * FROM dispatch WHERE id=?", again)
-    assert (row["worker"], row["run_id"], row["attempt"], row["state"]) == ("w1", "run1", 2, "running")
+    assert (row["worker"], row["run_id"], row["attempt"], row["state"]) == ("w1", run, 2, "running")

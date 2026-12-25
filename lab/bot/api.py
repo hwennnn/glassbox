@@ -1,11 +1,12 @@
 """The bot's part of the HTTP API. See "The bot's view" in docs/ARCHITECTURE.md."""
 
 import json
+import sqlite3
 from typing import Any
 
 from lab import runs
 from lab.bot import chat as chats
-from lab.bot import home, items, mailbox
+from lab.bot import home, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
 from lab.bot.view import bot_view
 from lab.db import new_id
@@ -14,6 +15,25 @@ from lab.memory.tidy_model import tidy_draft
 from lab.web import HttpError, Request, Router
 
 router = Router()
+AGENTS = tuple(chats.NAMES)  # who has a mailbox
+
+
+def message(conn: sqlite3.Connection, session_id: str, to: str, text: str) -> dict[str, Any]:
+    """The owner writes in the chat. The server sends us here for every agent in AGENTS."""
+    ctx = Ctx(conn, runs.get_session(conn, session_id))
+    chat = ctx.row("SELECT * FROM chat WHERE session_id=? AND ? IN (agent, run_id)", session_id, to)
+    if chat is None:
+        raise HttpError(404, f"no chat with {to} in this session")
+    say(ctx, chat, text)
+    return {"ok": True, "run_id": chat["run_id"]}
+
+
+def say(ctx: Ctx, chat: dict[str, Any], text: str) -> str:
+    mail_id = new_id(ctx.db, "mail")
+    ctx.emit("message", "owner", text, {"text": text, "to": chat["agent"], "mail": mail_id})
+    mailbox.post(ctx, mail_id, chat["agent"], "owner", "message", text)
+    chats.wake_for_mail(ctx)
+    return mail_id
 
 
 def _open(request: Request) -> tuple[Ctx, dict[str, Any], str]:
@@ -97,6 +117,12 @@ def answer(request: Request) -> dict[str, Any]:
     return _act(request, action)
 
 
+@router.post("/api/bot/:agent/start_again")
+def start_again(request: Request) -> dict[str, Any]:
+    """A new attempt at a task. The old one is replaced, and its late report will be refused."""
+    return _act(request, lambda ctx, chat, agent: workers.launch(ctx, request.body["task_id"]))
+
+
 @router.post("/api/bot/:agent/tidy")
 def tidy(request: Request) -> dict[str, Any]:
     def action(ctx: Ctx, chat: dict, agent: str) -> None:
@@ -110,11 +136,12 @@ def tidy(request: Request) -> dict[str, Any]:
 def compact(request: Request) -> dict[str, Any]:
     """Ask for a real compaction. The engine does it at a step boundary; then our hook forgets the receipts."""
 
-    def action(ctx: Ctx, chat: dict, agent: str) -> None:
-        run = runs.get(ctx.db, chat["run_id"])
-        settings = run.settings | {"compact_at_step": run.step + 1 if run.state == "running" else run.step}
-        # No new version: this is a wish, not a claim on the run, and must not make its worker stop.
-        ctx.db.execute("UPDATE run SET settings_json=? WHERE id=?", (json.dumps(settings), run.id))
-        ctx.emit("bot.compaction_asked", "owner", "Compact at the next step boundary")
+    return _act(request, lambda ctx, chat, agent: ask_compaction(ctx, chat))
 
-    return _act(request, action)
+
+def ask_compaction(ctx: Ctx, chat: dict[str, Any]) -> None:
+    run = runs.get(ctx.db, chat["run_id"])
+    settings = run.settings | {"compact_at_step": run.step + 1 if run.state == "running" else run.step}
+    # No new version: this is a wish, not a claim on the run, and must not make its worker stop.
+    ctx.db.execute("UPDATE run SET settings_json=? WHERE id=?", (json.dumps(settings), run.id))
+    ctx.emit("bot.compaction_asked", "owner", "Compact at the next step boundary")

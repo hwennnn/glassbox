@@ -9,6 +9,7 @@ import importlib
 import importlib.util
 import json
 import mimetypes
+import signal
 import sys
 import threading
 import time
@@ -58,6 +59,7 @@ def new_session(r: Request) -> Any:
         extra,
         "paused" if r.body.get("paused") else "play",
         cap=None if chosen == "sim" else model.spend_cap(),
+        variant=lesson.variants[int(r.body["variant"])] if "variant" in r.body else None,
     )
     return {"session_id": session_id, "run_ids": run_ids}
 
@@ -397,6 +399,12 @@ def main() -> None:
     supervisor = Supervisor(jump_after=3.0)
     supervisor.start_services()
     threading.Thread(target=http.serve_forever, daemon=True).start()
+
+    def stop(signum: int, frame: Any) -> None:
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)  # a shell may start us with Ctrl-C ignored
     print(f"Glassbox: http://127.0.0.1:{http.server_address[1]}", flush=True)
     try:
         while True:

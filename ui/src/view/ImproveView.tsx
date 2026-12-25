@@ -54,13 +54,21 @@ function Cases({ v }: { v: Improve }) {
   );
 }
 
+// Ready-made changes, by the names the lab knows them by. Only one of them should reach full use.
+const PRESETS = [
+  ["read_back", "Look before saying done", "The rule that should help: read the row back before the run says it is done."],
+  ["just_finish", "Say done sooner", "It games the score: no run goes in circles, because every run stops at once."],
+  ["ask_always", "Ask before every payment", "The average stays the same, but ordinary payments break."],
+  ["one_order", "Look at one order only", "It fixes one case. That is too little to tell help from luck."],
+] as const;
 const DONE: Record<string, string> = { rejected: "bad", not_enough_evidence: "warn", rolled_back: "warn" };
 function Candidate({ v, go }: { v: Improve; go: Go }) {
   const [pick, setPick] = useState<string | null>(null);
   const c = v.candidates.find((x) => x.id === pick) ?? v.candidates.at(-1);
   return (
     <Section title="Candidate change" count={v.candidates.length} aside={v.candidates.length > 1 && <select aria-label="Candidate" value={c?.id} onChange={(e) => setPick(e.target.value)}>{v.candidates.map((x) => <option key={x.id} value={x.id}>{x.title}, {words(x.state)}</option>)}</select>}>
-      {!c ? <Empty title="No change is proposed yet.">One change at a time, or nobody can tell which one helped.</Empty> : (
+      <div className="row"><span className="dim">Propose:</span>{PRESETS.map(([preset, name, say]) => <button key={preset} title={say} onClick={() => { setPick(null); go("The proposal", "candidates", { preset })(); }}>{name}</button>)}</div>
+      {!c ? <Empty title="No change is proposed yet.">Pick one above. One change at a time, or nobody can tell which one helped.</Empty> : (
         <div className="cand">
           <p><b>{c.title}</b> <span className={`tag ${DONE[c.state] ?? ""}`}>{words(c.state)}</span> <span className="dim">{words(c.level)}, {c.base} becomes {c.version}</span></p>
           <PatchLines lines={c.diff} />

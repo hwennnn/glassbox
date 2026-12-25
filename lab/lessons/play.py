@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from lab import clock, events, runs
+from lab import clock, events, runs, volume
 from lab.lessons.base import Lesson, Variant, start
 from lab.policy import approvals
 from lab.supervisor import Supervisor
@@ -56,8 +56,21 @@ class Play:
                 landed = any(t["op_id"] == q["op_id"] for table in ("text",) for t in self.world()[table])
                 approvals.decide(self.conn, q["id"], "landed" if landed else "not_landed", q["args_hash"])
             else:
+                asked = sum(a["kind"] == "question" for a in approvals.for_run(self.conn, q["run_id"]))
+                if asked > 2:
+                    return False  # it keeps asking and we have no better answer: leave it to rest
                 approvals.decide(self.conn, q["id"], "answer", q["args_hash"], answer=answer)
         return bool(questions)
+
+    def advance(self, seconds: float) -> None:
+        clock.advance(self.conn, seconds)
+
+    def thaw(self) -> bool:
+        """Wake every frozen worker, as if the paused machine came back."""
+        frozen = self.conn.execute("SELECT DISTINCT run_id FROM worker WHERE state = 'frozen'").fetchall()
+        for row in frozen:
+            self.supervisor.signal_worker(row["run_id"], "thaw")
+        return bool(frozen)
 
     def say(self, words: str, run_id: str | None = None) -> None:
         approvals.tell(self.conn, run_id or self.run_ids[0], "owner", f"OWNER: {words}", "owner")
@@ -96,14 +109,17 @@ def play(lesson: Lesson, variant: Variant, out: Callable[[str], None] = print, f
         supervisor = Supervisor()
         try:
             supervisor.start_services()
-            guards = {name: False for name in variant.off}
-            session_id, run_ids = start(supervisor.conn, lesson, guards, settings=variant.settings)
+            session_id, run_ids = start(supervisor.conn, lesson, variant=variant)
             game = Play(supervisor, lesson, session_id, run_ids)
             try:
                 game.run()
             finally:
                 _trace(game, out, full)
-            return {"states": game.states(), "world": game.world(), "runs": [runs.get(game.conn, r) for r in run_ids]}
+            return {
+                "world": game.world(),
+                "runs": [runs.get(game.conn, r) for r in run_ids],
+                "files": {f["path"]: volume.read(r, f["path"]) for r in run_ids for f in volume.listing(r)},
+            }
         finally:
             supervisor.stop()
             if before is None:

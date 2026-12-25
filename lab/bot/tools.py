@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from lab import runs
 from lab.bot import chat as chats
 from lab.bot import home, items, sends, triggers, workers
 from lab.bot.ctx import Ctx, Refused
@@ -29,6 +28,7 @@ def _refusable(perform: Any) -> Any:
 
 # ---- talking --------------------------------------------------------------
 
+# No hours: only mail wakes a chat.
 PARK = {"wait": {"mail_from": "", "hours": None, "reason": "the next message"}}
 
 
@@ -41,7 +41,7 @@ def say(ctx: Context, args: Args) -> Result:
     chat_id = chats.open_chat(ctx.conn, ctx.session, ctx.run)
 
     def deliver(_: str, text: str) -> str:
-        reply = call(ctx, "text", "send", {"to": args["to"], "body": text}, effect=True)
+        reply = call(ctx, "texts", "send", {"to": args["to"], "body": text}, effect=True)
         if reply.ok:
             return "the chat app took it"
         if not reply.sent or 400 <= reply.status < 500:
@@ -123,12 +123,16 @@ def start_worker(ctx: Context, args: Args) -> Result:
     bot = _ctx(ctx)
     item = args["item_id"] or items.create(bot, args["title"], args["goal"], ctx.run.agent)
     task = workers.create_task(bot, args["title"], args["goal"], ctx.run.agent, item)
-    run = runs.create(ctx.conn, ctx.session.id, args["goal"], agent="closer", config_version=ctx.run.config_version)
-    dispatch = workers.start(bot, task, run.id, run.id)
+    dispatch = workers.launch(bot, task, ctx.run.config_version)
     row = items.get(bot, item)
     if row and row["status"] == "planned":
         items.set_status(bot, item, row["version"], "working", ctx.run.agent)
-    return Result(f"STARTED {dispatch} for {task} on {item}: worker {run.id}. Its report will come as mail.")
+    return Result(f"STARTED {dispatch} for {task} on {item}. Its report will come as mail.")
+
+
+def tell_worker(ctx: Context, args: Args) -> Result:
+    dispatch = workers.follow_up(_ctx(ctx), args["task_id"], args["text"], ctx.op_id)
+    return Result(f"TOLD {args['task_id']}, attempt {dispatch}.")
 
 
 def wait_for(ctx: Context, args: Args) -> Result:
@@ -149,7 +153,7 @@ SAY = Tool(
     params(to="owner", text="The reply"),
     "effect",
     say,
-    service="text",
+    service="texts",
     reconcile=settle_say,
 )
 TOOLS = [
@@ -187,6 +191,13 @@ TOOLS = [
         title="Short title",
         goal="The whole job, in words",
         item_id="Item it belongs to, or empty",
+    ),
+    _tool(
+        "tell_worker",
+        "Say something more to the worker of a task. A finished one is opened again.",
+        tell_worker,
+        task_id="Task",
+        text="What to add",
     ),
     _tool(
         "wait_for",

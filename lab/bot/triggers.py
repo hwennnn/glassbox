@@ -16,6 +16,9 @@ from typing import Any
 from lab import runs
 from lab.bot import chat, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
+from lab.memory import consolidate
+from lab.memory.tidy_model import tidy_draft
+from lab.tools import client
 
 MAX_PENDING = 20  # a bot that books a new check at every wake must hit a wall
 MIN_EVERY = 60.0
@@ -81,6 +84,12 @@ def fire_due(ctx: Ctx, look: Callable[[], list[str]] = list) -> list[str]:
                 else:
                     # The usual case. No model call, no cost, and a row that shows it did look.
                     _log(ctx, row["id"], None, "quiet", "looked, nothing to do, no model call")
+            elif spec.get("do") == "tidy":
+                # The nightly tidy-up. It wakes nobody: a draft, checks in code, and all of it or none of it.
+                for one in ctx.rows("SELECT * FROM chat WHERE session_id=? AND agent=?", ctx.session_id, row["agent"]):
+                    tidy_id = consolidate.draft(ctx, one["id"], one["home"], tidy_draft)
+                    state = consolidate.apply(ctx, tidy_id, one["home"])
+                    _log(ctx, row["id"], None, "quiet", f"tidy-up {tidy_id} {state}")
             elif row["kind"] == "once":
                 _wake(ctx, row, f"The wait '{row['title']}' reached its deadline and nothing came.", "deadline")
                 woke.append(row["id"])
@@ -154,7 +163,46 @@ def tick(conn: sqlite3.Connection) -> None:
         tick_session(Ctx(conn, runs.get_session(conn, row["session_id"])))
 
 
+def next_moments(conn: sqlite3.Connection) -> list[float]:
+    """When something of ours will happen by itself: an FYI has waited long enough, or a wait ends.
+
+    Repeating timers are left out. They never end, so a clock that jumps to them would run away.
+    """
+    moments: list[float | None] = []
+    for row in conn.execute("SELECT DISTINCT session_id FROM chat").fetchall():
+        ctx = Ctx(conn, runs.get_session(conn, row["session_id"]))
+        for one in ctx.rows("SELECT agent, run_id FROM chat WHERE session_id=?", ctx.session_id):
+            run = runs.get(conn, one["run_id"])
+            if run.state == "parked" and run.pause_mode != "paused":
+                moments.append(mailbox.wakes_at(ctx, one["agent"]))
+        if ctx.session.settings.get("auto_jump", True):
+            moments += [
+                one["next_at"]
+                for one in ctx.rows(
+                    "SELECT next_at FROM \"trigger\" WHERE session_id=? AND state='on' AND kind='once'", ctx.session_id
+                )
+            ]
+    return [moment for moment in moments if moment is not None]
+
+
+def _outside_mail(ctx: Ctx) -> None:
+    """Mail in the shop's inbox. It is posted with the trust of a stranger, whatever name it carries."""
+    for mail in client.ask(ctx.db, ctx.session_id, "inbox", "list", {}) or []:
+        mail_id = f"inbox_{ctx.session_id}_{mail['id']}"
+        if ctx.row("SELECT 1 FROM mail WHERE id=?", mail_id):
+            continue
+        whole = client.ask(ctx.db, ctx.session_id, "inbox", "read", {"mail_id": mail["id"]})
+        if whole is None:
+            continue  # the inbox does not answer now; the next tick asks again
+        text = f"{mail['subject']}. {whole['body']}"
+        on_event(ctx, mail_id, {"from": mail["sender"], "text": text})
+        for one in ctx.rows("SELECT agent FROM chat WHERE session_id=?", ctx.session_id):
+            mailbox.post(ctx, mail_id, one["agent"], mail["sender"], "fyi", text, "untrusted")
+
+
 def tick_session(ctx: Ctx) -> None:
+    if ctx.session.settings.get("bot_reads_inbox"):
+        _outside_mail(ctx)
     items.send_owed_mail(ctx)
     workers.settle_ended_runs(ctx)
     fire_due(ctx, look=lambda: heartbeat_look(ctx))

@@ -74,12 +74,11 @@ def propose(request: Request) -> dict[str, Any]:
         if body["preset"] not in PRESETS:
             raise HttpError(404, f"presets are {', '.join(PRESETS)}")
         body = PRESETS[body["preset"]]
+    level, predicts = body.get("level", "rule_text"), body.get("predicts", "")
     return _act(
         request,
-        lambda ctx: candidate.propose(
-            ctx, body["title"], body.get("cluster_id"), body["change"], body.get("level", "rule_text"), body.get("predicts", "")
-        ),
-    )  # fmt: skip
+        lambda ctx: candidate.propose(ctx, body["title"], body.get("cluster_id"), body["change"], level, predicts),
+    )
 
 
 @router.post("/api/improve/gate")

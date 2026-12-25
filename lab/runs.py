@@ -55,6 +55,7 @@ class Run:
     budget_limit: float
     budget_reserved: float
     budget_used: float
+    budget_held: float
     wake_at: float | None
     wait_reason: str | None
     config_version: str

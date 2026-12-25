@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS run(
     budget_limit REAL NOT NULL,
     budget_reserved REAL NOT NULL DEFAULT 0,
     budget_used REAL NOT NULL DEFAULT 0,
+    budget_held REAL NOT NULL DEFAULT 0,        -- what this run still holds of the session's shared money
     wake_at REAL,
     wait_reason TEXT,
     config_version TEXT NOT NULL DEFAULT 'v1',
@@ -133,6 +134,7 @@ CREATE TABLE IF NOT EXISTS approval(
     tool TEXT, args_hash TEXT NOT NULL, args_ref TEXT NOT NULL,
     shown TEXT NOT NULL,                        -- the words the person saw
     state TEXT NOT NULL DEFAULT 'open',         -- open | approved | denied | used | expired | landed | not_landed | answered
+    used_by TEXT,                               -- the call it was spent on
     answer TEXT, decided_by TEXT, policy_version TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL
 );
 CREATE INDEX IF NOT EXISTS approval_run ON approval(run_id, state);

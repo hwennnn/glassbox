@@ -10,6 +10,7 @@ from typing import Any
 from lab import runs
 from lab.bot import mailbox
 from lab.bot.ctx import Ctx, Refused
+from lab.policy import approvals
 
 MAX_FAILURES = 3  # after the third failed attempt the task itself fails, and a person hears of it
 
@@ -26,14 +27,17 @@ def create_task(ctx: Ctx, title: str, spec: str, owner_addr: str, item_id: str |
 
 
 def start(ctx: Ctx, task_id: str, worker: str, run_id: str | None = None) -> str:
-    """A new attempt. If an older one is still running, it is replaced, not killed: it may not notice."""
+    """A new attempt. If an older one is still running, it is replaced: told to stop, which it may not hear."""
     with ctx.tx():
         task = _task(ctx, task_id)
         if task["state"] == "failed":
             raise Refused(f"{task_id} failed {MAX_FAILURES} times; a person decides now")
-        ctx.db.execute(
-            "UPDATE dispatch SET state='replaced', ended_at=? WHERE task_id=? AND state='running'", (ctx.now(), task_id)
-        )
+        for old in ctx.rows("SELECT * FROM dispatch WHERE task_id=? AND state='running'", task_id):
+            ctx.db.execute("UPDATE dispatch SET state='replaced', ended_at=? WHERE id=?", (ctx.now(), old["id"]))
+            if old["run_id"] and old["run_id"] != run_id:
+                # Two workers on one task could pay twice. We ask the old one to stop. It hears that at its
+                # next step at the earliest, and until then only the dispatch id keeps its report out.
+                ctx.db.execute("UPDATE run SET cancel_requested=1 WHERE id=?", (old["run_id"],))
         attempt = len(ctx.rows("SELECT 1 FROM dispatch WHERE task_id=?", task_id)) + 1
         dispatch_id = ctx.new_id("disp")
         ctx.db.execute(
@@ -43,6 +47,14 @@ def start(ctx: Ctx, task_id: str, worker: str, run_id: str | None = None) -> str
         ctx.db.execute("UPDATE task SET state='running' WHERE id=?", (task_id,))
         ctx.emit("dispatch.started", "bot", f"{dispatch_id}: attempt {attempt} at {task['title']} by {worker}")
     return dispatch_id
+
+
+def launch(ctx: Ctx, task_id: str, config_version: str = "v1") -> str:
+    """Start an attempt in a run of its own: its own context, its own journal, its own lease."""
+    with ctx.tx():
+        spec = ctx.get(_task(ctx, task_id)["spec_ref"])
+        run = runs.create(ctx.db, ctx.session_id, spec, agent="closer", config_version=config_version)
+        return start(ctx, task_id, run.id, run.id)
 
 
 def finish(ctx: Ctx, task_id: str, dispatch_id: str, worker: str, ok: bool, outcome: str) -> bool:
@@ -87,8 +99,9 @@ def _why_not(ctx: Ctx, task: dict[str, Any], dispatch_id: str, worker: str) -> s
 def follow_up(ctx: Ctx, task_id: str, text: str, message_id: str) -> str:
     """Say something more to the worker of a task.
 
-    While it runs, the text is mail to it. When it has finished, there is nobody
-    to steer: the same worker is opened again, as a new attempt.
+    While it runs, it hears the text at its next step. When it has finished, there
+    is nobody to steer: the same run is opened again, as a new attempt. It still
+    has its journal, so it knows what it did.
     """
     task = _task(ctx, task_id)
     last = ctx.row("SELECT * FROM dispatch WHERE task_id=? ORDER BY attempt DESC LIMIT 1", task_id)
@@ -97,7 +110,13 @@ def follow_up(ctx: Ctx, task_id: str, text: str, message_id: str) -> str:
     with ctx.tx():
         reopened = last["state"] != "running"
         dispatch_id = start(ctx, task_id, last["worker"], last["run_id"]) if reopened else last["id"]
-        mailbox.post(ctx, message_id, last["worker"], task["owner_addr"], "message", text)
+        if last["run_id"]:
+            approvals.tell(ctx.db, last["run_id"], "owner", f"OWNER: {text}", "owner")
+            run = runs.get(ctx.db, last["run_id"])
+            if run.state in runs.FINAL:
+                runs.change(ctx.db, run, state="ready", wait_reason=None)
+        else:
+            mailbox.post(ctx, message_id, last["worker"], task["owner_addr"], "message", text)
         if reopened:
             ctx.emit("worker.reopened", "bot", f"{last['worker']} had finished; {dispatch_id} opens it again")
     return dispatch_id

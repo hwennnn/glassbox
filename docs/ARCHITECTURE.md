@@ -37,7 +37,7 @@ One simulated clock, stored in `lab.db`, used for leases, cache lifetimes, key e
 session(id, lesson, guards_json, created_at)
 run(id, session_id, agent, goal, acceptance_json, state, step, version,
     lease_owner, lease_gen, lease_expires_at, pause_mode, cancel_requested,
-    budget_limit, budget_reserved, budget_used, wake_at, wait_reason, config_version, parent_run_id, forked_at_step)
+    budget_limit, budget_reserved, budget_used, budget_held, wake_at, wait_reason, config_version, parent_run_id, forked_at_step)
     state: ready | running | parked | needs_you | done | failed | cancelled
 journal(run_id, seq, op_id, step, kind, tool, phase, lease_gen, args_hash, payload_ref, at)
     phase: intent | result | failed | unknown | reconciled
@@ -126,7 +126,7 @@ Trace → failure cluster → frozen case → one candidate change → gate → 
 
 ```
 GET  /api/lessons                        list with guards, faults and what to look at
-POST /api/sessions                       {lesson, guards?: {name: bool}, model?, paused?, settings?} -> {session_id, run_ids}
+POST /api/sessions                       {lesson, variant?: index, guards?: {name: bool}, model?, paused?, settings?} -> {session_id, run_ids}
 GET  /api/sessions                       all of them, newest first
 GET  /api/sessions/:id                   runs, guards, clock, faults
 GET  /api/events?session=&after=         page of events
