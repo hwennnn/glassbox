@@ -15,11 +15,16 @@ SCHEMA_DIR = Path(__file__).parent / "schema"
 
 
 def connect(path: Path | str | None = None) -> sqlite3.Connection:
-    """Open lab.db and make sure every table in lab/schema/*.sql exists."""
+    """Open lab.db and make sure every table in lab/schema/*.sql exists. For the start of a process."""
     conn = open_file(path or paths.lab_db())
     for file in sorted(SCHEMA_DIR.glob("*.sql")):
-        _load(conn, file.read_text())
+        load(conn, file.read_text())
     return conn
+
+
+def reopen() -> sqlite3.Connection:
+    """Open lab.db when the tables are known to exist. For a thread or a request; takes no write lock."""
+    return open_file(paths.lab_db())
 
 
 def open_file(path: Path | str) -> sqlite3.Connection:
@@ -64,7 +69,7 @@ def new_id(conn: sqlite3.Connection, prefix: str) -> str:
     return f"{prefix}{row['n']}"
 
 
-def _load(conn: sqlite3.Connection, script: str) -> None:
+def load(conn: sqlite3.Connection, script: str) -> None:
     # Several processes may open a new file at the same moment, so the tables are made
     # inside one write transaction, and every CREATE says IF NOT EXISTS.
     with tx(conn):

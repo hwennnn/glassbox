@@ -53,3 +53,9 @@ def show(moment: float) -> str:
 def real_now() -> float:
     """Wall time, for display next to simulated time. Never for a decision."""
     return time.time()
+
+
+def pause(milliseconds: float) -> None:
+    """Really wait. Only so that a person can follow, or so that two workers overlap in a lesson."""
+    if milliseconds > 0:
+        time.sleep(milliseconds / 1000)

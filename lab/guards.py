@@ -1,7 +1,7 @@
 """Every guard, and what goes wrong without it. A lesson can switch any of them off."""
 
 GUARDS: dict[str, str] = {
-    "journal": "Intent is written before an outside call and the result after it. Off: a restart begins the step again.",
+    "journal": "Intent is written before an outside call. Off: a call cut off halfway leaves no trace.",
     "idempotency_keys": "A retry sends the same key, so the bank knows it. Off: every try has a new key.",
     "reconcile": "An unknown outcome is looked up before a retry. Off: it is simply tried again.",
     "lease_fencing": "A write from an old owner is refused. Off: a worker that wakes late overwrites newer work.",

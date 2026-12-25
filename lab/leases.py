@@ -1,0 +1,77 @@
+"""Who drives a run right now.
+
+A lease is a name, a number and an end time. The number goes up at every takeover and travels with
+every write. A heartbeat keeps the lease alive. It proves that the process can beat, and nothing about
+whether the work moves (see lab/heal/stuck.py for that).
+"""
+
+import sqlite3
+import threading
+
+from lab import clock, db, events, runs, settings
+from lab.db import tx
+from lab.runs import Run
+
+
+def claim(conn: sqlite3.Connection, run_id: str, owner: str, seconds: float) -> Run | None:
+    """Take the run if it is ready, or if the lease of its last owner ran out. None: not ours."""
+    with tx(conn):
+        run = runs.get(conn, run_id)
+        now = clock.now(conn)
+        expired = run.state == "running" and (run.lease_expires_at or 0) <= now
+        if settings.stopped(conn) or not (run.state == "ready" or expired):
+            return None
+        taken = runs.change(
+            conn,
+            run,
+            state="running",
+            lease_owner=owner,
+            lease_gen=run.lease_gen + 1,
+            lease_expires_at=now + seconds,
+            wake_at=None,
+            wait_reason=None,
+        )
+        how = f"took over from {run.lease_owner}, whose lease ran out" if expired else "claimed the run"
+        events.emit(
+            conn,
+            run.session_id,
+            "phase.claim",
+            f"{owner} {how}. Lease {taken.lease_gen}",
+            run_id=run_id,
+            step=run.step,
+            payload={"owner": owner, "before": run.lease_owner, "lease_gen": taken.lease_gen, "takeover": expired},
+        )
+    return taken
+
+
+def renew(conn: sqlite3.Connection, run: Run, seconds: float) -> bool:
+    """Not a change of state, so the version stays. False: the lease is no longer ours."""
+    cursor = conn.execute(
+        "UPDATE run SET lease_expires_at = ? WHERE id = ? AND lease_gen = ? AND state = 'running'",
+        (clock.now(conn) + seconds, run.id, run.lease_gen),
+    )
+    return cursor.rowcount == 1
+
+
+class Heartbeat:
+    """Renews the lease from a thread of its own, so that a slow call does not lose the run."""
+
+    def __init__(self, run: Run, seconds: float):
+        self.run, self.seconds = run, seconds
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._beat, daemon=True)
+
+    def __enter__(self) -> "Heartbeat":
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2)
+
+    def _beat(self) -> None:
+        conn = db.reopen()
+        while not self._stop.wait(0.05):
+            if not renew(conn, self.run, self.seconds):
+                break  # someone else has it; our next write will be refused
+        conn.close()

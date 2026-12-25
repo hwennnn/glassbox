@@ -126,7 +126,8 @@ Trace → failure cluster → frozen case → one candidate change → gate → 
 
 ```
 GET  /api/lessons                        list with guards, faults and what to look at
-POST /api/sessions                       {lesson, guards?, model?} -> {session_id, run_ids}
+POST /api/sessions                       {lesson, guards?: {name: bool}, model?, paused?, settings?} -> {session_id, run_ids}
+GET  /api/sessions                       all of them, newest first
 GET  /api/sessions/:id                   runs, guards, clock, faults
 GET  /api/events?session=&after=         page of events
 GET  /api/stream?session=&after=         the same as server-sent events; resumes by seq
@@ -134,15 +135,16 @@ GET  /api/runs/:id                       run row, steps[] (step, title, phases, 
 GET  /api/runs/:id/steps/:n              StepDetail (below)
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
-POST /api/runs/:id/control               {action: play|pause|step|phase|cancel|kill_worker|freeze_worker|stop_all}
-POST /api/runs/:id/fork                  {step, guards?, drop_block?, edit?} -> new run (a fork calls the model again)
+POST /api/runs/:id/control               {action: play|pause|step|phase|cancel|kill_worker|freeze_worker|thaw_worker|stop_all|start_all}
+POST /api/runs/:id/fork                  {step, guards?, drop_block?: {layer, title?}, edit?: {layer, title?, text}}
+                                         -> {run_id, session_id}: a new session, because a fork has its own world
 POST /api/runs/:id/replay                verifies the journal reproduces the state; calls no model and no service
 POST /api/messages                       {session, to, text}
 POST /api/clock/advance                  {seconds} or {to: "next_wake"}
 POST /api/faults                         {session, point, match, times}
-POST /api/approvals/:id                  {decision, args_hash}
+POST /api/approvals/:id                  {decision, args_hash, answer?}   action: approve|deny; outcome: landed|not_landed; question: answer
 GET  /api/world?session=                 bank, mail, texts, orders, inbox, documents, each row with the op that made it
-GET  /api/volume/:run?path=              files, checkpoints; POST .../checkpoint, .../clone, .../sleep
+GET  /api/volume/:run?path=              files, checkpoints; POST .../checkpoint, .../clone, .../sleep, .../wake, .../lose
 GET  /api/bot/:agent                     home on disk, what the model holds (receipts), items, mailbox, tasks, triggers
 PUT  /api/bot/:agent/files               {path, text}   edit SOUL.md or MEMORY.md as the owner
 GET  /api/approvals?session=             approvals with the exact arguments and the text shown
@@ -153,9 +155,9 @@ Answers not spelled out here have their exact shape in `ui/src/api/types.ts`. Ch
 
 ```ts
 type StepDetail = {
-  run_id: string; step: number; title: string; at_sim: number; config_version: string;
+  run_id: string; step: number; title: string; at_sim: number; config_version: string; badges: string[];
   phases: { name: string; event_seq: number; ms_sim: number; status: "ok"|"fail"|"skipped"|"unknown"; summary: string }[];
-  context: { call_id: string; window: number; reserved_output: number; estimate: number;
+  context: { call_id: string; window: number; reserved_output: number; estimate: number; request_ref: string;
     blocks: { no: number; layer: string; title: string; reason: string; origin_event: number|null; tokens: number;
               cache: "read"|"write"|"none"; changed: "same"|"new"|"edited"; text_ref: string }[];
     dropped: { layer: string; title: string; reason: string; origin_event: number|null; tokens: number }[];
@@ -163,7 +165,8 @@ type StepDetail = {
   call: { model: string; mode: "sim"|"live"; reply_ref: string; tokens: {input:number;cached:number;written:number;output:number}; cost: number } | null;
   why: { rules_matched: {id:string; text:string; from_block:number}[]; policy: {rule:string; verdict:"allow"|"deny"|"ask"; because:string}[];
          alternatives: {action:string; rejected_because:string}[] };
-  ops: { op_id: string; tool: string; args: unknown; phase: string; replayed: boolean; result_ref: string|null; world_rows: string[] }[];
+  ops: { op_id: string; tool: string; args: unknown; phase: string; replayed: boolean; result_ref: string|null;
+         result_text: string|null; how: string|null; world_rows: string[] }[];   // how: the way out of unknown, if there was one
   saved: { table: string; key: string; before: unknown; after: unknown }[];
   concepts: { id: string; title: string; one_line: string; doc: string; code: string }[];
 };
