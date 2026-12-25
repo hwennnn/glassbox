@@ -12,8 +12,10 @@ export function worldAt(world: World, now: number | null): World {
 }
 // One action that stands twice in a service. Both rows carry the operation that made them, and that decides:
 // five answers "Noted." to five messages are five actions, and equal words prove nothing.
+// A payment has a better name than its operation: the invoice. Two runs that pay one invoice paid it twice.
+export const actionOf = (r: WorldRow) => ("payee" in r && r.ref ? `${r.ref} ${r.amount}` : r.op_id);
 export function twiceIn(rows: WorldRow[]): Set<string> {
-  const by = Map.groupBy(rows.filter((r) => r.op_id), (r) => r.op_id);
+  const by = Map.groupBy(rows.filter(actionOf), actionOf);
   return new Set([...by.values()].flatMap((same) => (same.length > 1 ? same.map((r) => r.id) : [])));
 }
 

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from lab import cockpit, runs
+from lab import clock, cockpit, runs
 from lab.lessons import base, lesson_21, lesson_22, lesson_23, shop
 from lab.lessons.base import Task, Variant
 from lab.lessons.play import Play
@@ -214,3 +214,13 @@ def test_the_bar_shows_that_the_guard_stepped_in(lab, lesson, variant, guard, ti
     Play(lab.supervisor, lesson, session_id, run_ids).run()
     [shown] = [g for g in cockpit.guards_of(lab.conn, runs.get_session(lab.conn, session_id)) if g["name"] == guard]
     assert len(shown["hits"]) == times
+
+
+def test_23_has_the_same_days_after_a_lesson_that_moved_the_clock(lab):
+    clock.advance(lab.conn, 12 * clock.DAY + 5 * clock.HOUR)
+    lesson = lesson_23.LESSON
+    session_id, run_ids = base.start(lab.conn, lesson, variant=lesson.variants[2])
+    game = Play(lab.supervisor, lesson, session_id, run_ids)
+    game.run()
+    assert mornings(game.world()) == ["27", "28", "29", "30"]
+    assert "rang for Mon 30 Mar" in lab.seen(game, "alarm.rang")[-1]["summary"]

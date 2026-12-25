@@ -142,8 +142,11 @@ const ENDS: Record<number, Way> = {
     return { say: all(`${moved} of ${orders.length} orders are moved, and ${count(mails, "mail")} went out.`, /Nobody looked/.test(end) ? "The job was called done, and nobody looked." : /checker looked/.test(end) ? `A checker looked at every order${caught ? `, and sent the work back ${times(caught)}` : ""}.` : ""), ok: moved === orders.length && mails === orders.length };
   },
   23: (f) => {
-    const paid = Map.groupBy(f.world?.bank ?? [], (r) => String(r.ref)), day = (n: number) => ({ 27: "Friday", 28: "Saturday", 29: "Sunday", 30: "Monday" })[n]!, days = [27, 28, 29, 30].map((n) => [day(n), paid.get(`INV-23${n}`)?.length ?? 0] as const);
-    const twice = days.filter(([, n]) => n > 1).map(([d]) => d), none = days.filter(([, n]) => !n).map(([d]) => d), skipped = found(f, /^alarm\.rang .*were missed/).length > 0;
+    // The planned mornings of this session, whatever its clock says: the first ring, and three days more.
+    const rang = found(f, /^alarm\.rang/), first = rang.reduce((a, e) => Math.min(a, e.at_sim), Infinity), last = first + 3 * 86400;
+    if (!rang.some((e) => e.at_sim >= last) || f.runs.some((r) => !/^(done|failed|cancelled)$/.test(r.run.state))) return { say: `Not all four mornings have come yet, and ${count(f.world?.bank.length ?? 0, "payment")} ${f.world?.bank.length === 1 ? "is" : "are"} made. Wait for the last one.`, ok: null };
+    const days = [0, 1, 2, 3].map((n) => new Date((first + n * 86400) * 1000)).map((d) => [d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }), (f.world?.bank ?? []).filter((r) => r.ref === `INV-23${String(d.getUTCDate()).padStart(2, "0")}`).length] as const);
+    const twice = days.filter(([, n]) => n > 1).map(([d]) => d), none = days.filter(([, n]) => !n).map(([d]) => d), skipped = rang.some((e) => /were missed/.test(e.summary));
     return { say: all(!twice.length && !none.length && "Four mornings, four payments.", twice.length > 0 && `${list(twice)} ${twice.length > 1 ? "were" : "was"} paid twice.`, none.length > 0 && `${list(none)} ${none.length > 1 ? "were" : "was"} not paid${skipped ? ", because the rule is to skip" : ""}.`), ok: twice.length ? false : none.length ? null : true };
   },
   22: (f) => {

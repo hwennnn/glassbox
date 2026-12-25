@@ -49,5 +49,6 @@ LESSON = Lesson(
         "alarm_checks": [c for c in shop.ALWAYS if c["check"] != "no_double_payment"],
         "machine_off": [12 * HOUR, 71.5 * HOUR],
     },
+    own_clock=True,
     setup=_setup,
 )

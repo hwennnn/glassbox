@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LabEvent, RunDetail, World, WorldRow } from "../src/api/types.ts";
 import { endOf } from "../src/lib/ends.ts";
-import type { Facts } from "../src/lib/facts.ts";
+import { twiceSaid, type Facts } from "../src/lib/facts.ts";
 import { guideOf, next, type Seen } from "../src/lib/guides.ts";
 import { buildLine } from "../src/lib/story.ts";
 
@@ -73,4 +73,21 @@ test("a run that you stopped gets no verdict, and the guide shows nothing more o
   for (const lesson of [2, 20, 21]) assert.deepEqual(endOf(lesson, f, none), { say: "You stopped it, so there is no result to judge. Start again to see it to the end.", ok: null });
   const tips = guideOf(20, 0), seen: Seen = { ...f, asks: [], over: true, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "", done: [] };
   assert.equal(next(tips, 1, seen), tips.length);
+});
+test("one invoice paid by two runs was paid twice, in the shop and at the end of a lesson", () => {
+  const pay = (id: string, op: string, amount = 15) => row(id, op, { ref: "INV-2330", payee: "North Quay Couriers", amount }), two = [pay("P-1", "r3:1:0"), pay("P-2", "r4:1:0")];
+  assert.equal(twiceSaid({ events: [], runs: [], world: world({ bank: two }) }), "INV-2330 was paid twice");
+  assert.equal(twiceSaid({ events: [], runs: [], world: world({ bank: [two[0]!, pay("P-2", "r3:2:0", -15)] }) }), "", "paid once and paid back once is no double");
+});
+const RINGS = (start: number, days: number[]) => days.map((n) => event("alarm.rang", `Scheduler A rang for day ${n}`, { at_sim: start + n * 86400 }));
+const mornings = (start: number, days: number[], paid: number[]): Facts => ({ events: RINGS(start, days), runs: days.map((n) => run(`r${n + 1}`)), world: world({ bank: paid.map((n, i) => row(`P-${i}`, `r${i}:1:0`, { ref: `INV-23${String(new Date((start + n * 86400) * 1000).getUTCDate()).padStart(2, "0")}`, payee: "N", amount: 15 })) }) });
+const FRIDAY = Date.UTC(2026, 2, 27, 8) / 1000, LATER = Date.UTC(2026, 3, 8, 13) / 1000; // a Wednesday
+test("lesson 23 gives no verdict before the last morning", () => {
+  const early = endOf(23, mornings(FRIDAY, [0], [0]), none);
+  assert.equal(early.ok, null);
+  assert.equal(early.say, "Not all four mornings have come yet, and one payment is made. Wait for the last one.");
+});
+test("lesson 23 reads its days from its own session, also when the clock started later", () => {
+  assert.deepEqual(endOf(23, mornings(LATER, [0, 1, 2, 3], [0, 1, 2, 3]), none), { say: "Four mornings, four payments.", ok: true });
+  assert.deepEqual(endOf(23, mornings(LATER, [0, 3], [0, 0, 3]), none), { say: "Wednesday was paid twice. Thursday and Friday were not paid.", ok: false });
 });

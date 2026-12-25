@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from lab import faults, runs
+from lab import clock, faults, runs
 from lab.model import live_prices
 from lab.policy import approvals
 from lab.runs import Session
@@ -48,6 +48,8 @@ class Lesson:
     settings: dict[str, Any] = field(default_factory=dict)
     session_budget: float | None = None
     concepts: tuple[str, ...] = ()
+    # The lab's clock is shared and only moves forward. A lesson about certain weekdays begins on its own Friday.
+    own_clock: bool = False
     # Instead of `tasks`: build the session's runs yourself and return their ids.
     setup: Callable[[sqlite3.Connection, Session], list[str]] | None = None
     # Without a browser this function plays the person. It is called when nothing moves by itself, and
@@ -113,6 +115,8 @@ def start(
         settings = {**variant.settings, **(settings or {})}
     if model != "sim":
         live_prices()  # refuse here, before anything exists
+    if lesson.own_clock:
+        settings = {**(settings or {}), "clock_behind": clock.now(conn) - clock.START}
     limits = [limit for limit in (lesson.session_budget, cap) if limit is not None]
     session = runs.create_session(
         conn, lesson.number, guards, model, {**lesson.settings, **(settings or {})}, min(limits, default=None)

@@ -1,7 +1,7 @@
 // What really happened, found in rows and events. The guide and the end cards say nothing that does not come
 // from here: a lesson can be played in another order, and then its usual story is not what the person sees.
 import type { LabEvent, RunDetail, World, WorldRow } from "../api/types.ts";
-import { twiceIn } from "./derive.ts";
+import { actionOf, twiceIn } from "./derive.ts";
 import { money } from "./format.ts";
 
 export type Facts = { events: LabEvent[]; runs: RunDetail[]; world: World | null; limit?: number | null }; // limit: the purse that all runs share
@@ -45,7 +45,7 @@ export function books(w: World | null): string {
 }
 // Every action that the world has more than once, by name.
 export function twiceSaid(f: Facts): string {
-  const said = (kind: "bank" | "mail" | "texts", name: (r: WorldRow) => string) => [...Map.groupBy(doubled(f, kind), (r) => r.op_id)].map(([, rows]) => `${name(rows[0]!)} ${times(rows.length)}`);
+  const said = (kind: "bank" | "mail" | "texts", name: (r: WorldRow) => string) => [...Map.groupBy(doubled(f, kind), actionOf)].map(([, rows]) => `${name(rows[0]!)} ${times(rows.length)}`);
   return list([...said("bank", (r) => (Number(r.amount) < 0 ? `${String(r.ref).replace("refund of ", "")} was paid back` : `${r.ref} was paid`)), ...said("mail", (r) => `the mail “${r.subject}” went out`), ...said("texts", (r) => `the text “${r.text}” went out`)]);
 }
 // What went wrong in the world, read from the books of the services: money or mail that went twice, or to a stranger.
