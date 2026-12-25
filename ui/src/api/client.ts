@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
+export async function call<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, init && { method: init.method, headers: { "content-type": "application/json" }, body: JSON.stringify(init.body ?? {}) });

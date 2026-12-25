@@ -7,6 +7,7 @@ import json
 import sqlite3
 from typing import Any
 
+from lab.monitor import stepped
 from lab.traces import table, titles
 
 Row = dict[str, Any]
@@ -26,6 +27,9 @@ NUMBERS = {
     "wrong": "bad = ?",  # 1: what the red bars and the total count
     "from": "start >= ?",
     "to": "start < ?",
+    # The same by the clock on your wall. Events are numbered in the order they were written.
+    "real_from": "event_seq IN (SELECT seq FROM event WHERE at_real >= ?)",
+    "real_to": "event_seq IN (SELECT seq FROM event WHERE at_real < ?)",
 }
 SORTS = {"when": "start", "took": "duration", "tokens": "tok_in", "cached": "cached_share", "cost": "cost"}
 FACETS = {"happened": "mark", "kind": "area", "lesson": "lesson", "status": "status"}
@@ -43,7 +47,7 @@ BARS = 60
 
 def explore(conn: sqlite3.Connection, query: dict[str, str]) -> Row:
     table.catch_up(conn)
-    unknown = set(query) - {*ONE_OF, *NUMBERS, "q", "happened", "sort", "order", "limit", "after"}
+    unknown = set(query) - {*ONE_OF, *NUMBERS, "q", "happened", "guard", "sort", "order", "limit", "after"}
     if unknown:
         raise ValueError(f"no filter called {', '.join(sorted(unknown))}")
     where = conditions(query)
@@ -84,6 +88,8 @@ def conditions(query: dict[str, str]) -> list[Condition]:
     for name, sql in NUMBERS.items():
         if query.get(name):
             out.append((name, sql, [float(query[name])]))
+    if query.get("guard"):
+        out.append(("guard", stepped.steps_where(query["guard"]), []))
     marks = [m for m in query.get("happened", "").split(",") if m]
     if marks:
         holes = ",".join("?" * len(marks))

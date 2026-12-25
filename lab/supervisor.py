@@ -20,6 +20,7 @@ from functools import partial
 
 from lab import clock, db, events, paths, runs, scheduler, settings, turns
 from lab.db import new_id, tx
+from lab.monitor import fleet
 from lab.paths import DataInUse as DataInUse
 from lab.policy import budget
 from lab.runs import Run
@@ -150,8 +151,8 @@ class Supervisor:
             for run in scheduler.claimable(self.conn):
                 if self._crashes_in_a_row(run.id) >= CRASH_LIMIT:
                     self._give_up(run)
-                elif self._needs_worker(run):
-                    self.spawn(run)
+                elif self._needs_worker(run) and fleet.may_start(self.conn, run):
+                    fleet.started(self.conn, run, self.spawn(run))
             if self._busy():
                 self._rest_since = None
                 self._give_turns()

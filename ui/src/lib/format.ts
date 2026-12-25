@@ -4,6 +4,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 // Simulated time is shown as the clock on the shop's wall, so it is never moved to the viewer's time zone.
 export const clockTime = (s: number) => { const d = new Date(s * 1000); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`; };
+// The clock on your own wall, for what happened in real time.
+export const wallTime = (s: number) => new Date(s * 1000).toLocaleTimeString("en-GB");
 export const day = (s: number) => { const d = new Date(s * 1000); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const dayTime = (s: number) => `${day(s)} ${clockTime(s)}`;
 

@@ -44,6 +44,8 @@ Lessons 17 to 19 are about work that is too much for one head: too many skills, 
 
 [How a trace is made](TRACES.md) is about the trace, Explore and SQL pages of the app: how they get their data, and how a real platform does it.
 
+[What a team looks at](MONITOR.md) is about the Monitor and Fleet pages: which numbers, which alerts, and who waits when there are more agents than workers.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
 
 The code and the output on these pages are checked. `tests/test_docs.py` compares each quoted block with the source, or with a real run of that lesson, and fails when they differ. For that, workers take turns, one phase each (`lab/turns.py`), so that a lesson prints the same on every computer. In the app they do not: there, two workers race for real, and a time or an order can differ from the page.

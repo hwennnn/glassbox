@@ -21,6 +21,7 @@ from lab import blobs, clock, db, detail, events, faults, guards, model, paths, 
 from lab.concepts import CONCEPTS, page
 from lab.heal import breaker
 from lab.lessons import base as lessons
+from lab.monitor import alerts, fleet
 from lab.policy import approvals
 from lab.supervisor import DataInUse, Supervisor
 from lab.tools import client
@@ -311,7 +312,7 @@ def _part(name: str) -> Any:
     return None
 
 
-for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit"):
+for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit", "lab.monitor.api"):
     if _module := _part(_name):
         router.include(_module.router)
 
@@ -436,6 +437,10 @@ def main() -> None:
     except DataInUse as error:
         sys.exit(f"Glassbox is running already: {error}. For a second one, set GLASSBOX_DATA to another folder.")
     supervisor.start_services()
+    fleet.signal_worker = supervisor.signal_worker
+    unwatch = threading.Event()
+    watcher = threading.Thread(target=alerts.watch, args=(unwatch,), daemon=True)
+    watcher.start()
     threading.Thread(target=http.serve_forever, daemon=True).start()
 
     def stop(signum: int, frame: Any) -> None:
@@ -452,6 +457,8 @@ def main() -> None:
         print("\nStopping")
     finally:
         http.shutdown()
+        unwatch.set()
+        watcher.join(timeout=5)
         supervisor.stop()
 
 

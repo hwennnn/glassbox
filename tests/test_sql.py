@@ -18,6 +18,9 @@ def played(lab: Lab) -> dict[tuple[int, int], Play]:
     return play_into(lab.supervisor, (2, 2), (3, 2), (7, 1))
 
 
+GOOD_NEWS = ("Was anything paid twice?", "Which run was stuck, and is it still?")
+
+
 def ask(lab: Lab, text: str) -> list[list]:
     return sql.ask(lab.conn, text)["rows"]
 
@@ -35,7 +38,9 @@ def test_every_view_answers_with_the_columns_that_the_schema_names(lab, played):
 
 @pytest.mark.parametrize("question", sql.QUESTIONS, ids=lambda q: q["title"])
 def test_every_ready_question_has_an_answer(lab, played, question):
-    assert ask(lab, question["sql"]) and question["teaches"]
+    found = ask(lab, question["sql"])
+    # In these runs nothing went that wrong. tests/monitor asks the two where it did.
+    assert question["teaches"] and (found or question["title"] in GOOD_NEWS)
 
 
 def test_two_attempts_and_one_payment_is_what_the_bank_says_too(lab, played):
@@ -257,7 +262,7 @@ def test_the_routes(lab, played):
     assert call("GET", f"/api/runs/{run_id}/trace")[1]["run_id"] == run_id
     assert call("GET", f"/api/runs/{run_id}/blocks")[1]["blocks"]
     assert call("GET", "/api/explore", query={"happened": "killed"})[1]["rows"]
-    assert len(call("GET", "/api/sql/schema")[1]["questions"]) == 6
+    assert len(call("GET", "/api/sql/schema")[1]["questions"]) == len(sql.QUESTIONS)
     assert call("POST", "/api/sql", body={"sql": "SELECT 1 AS one"})[1]["columns"] == ["one"]
     assert call("POST", "/api/sql", body={"sql": "DROP TABLE run"})[0] == 400
     assert call("POST", "/api/sql", body={})[0] == 400

@@ -16,6 +16,8 @@ import { Coach } from "./view/Coach.tsx";
 import { Compare } from "./view/Compare.tsx";
 import { Events } from "./view/Events.tsx";
 import { Explore } from "./view/Explore.tsx";
+import { Fleet } from "./view/Fleet.tsx";
+import { Monitor } from "./view/Monitor.tsx";
 import { ImproveView } from "./view/ImproveView.tsx";
 import { Keys, useKeys } from "./view/Keys.tsx";
 import { LabContext, type Lab, type Look, type View } from "./view/context.ts";
@@ -119,7 +121,7 @@ export function App() {
   const details = useDetails(run);
   const view: View = (route.view as View) ?? (!route.s ? "lessons" : lesson?.view === "improve" ? "improve" : "trace");
   const visit = (to: View) => {
-    if (route.s || to === "lessons" || to === "guide" || to === "explore") return go({ view: to, left: undefined, cmp: undefined });
+    if (route.s || ["lessons", "guide", "explore", "monitor", "fleet"].includes(to)) return go({ view: to, left: undefined, cmp: undefined });
     // Without an open run these pages have nothing to show, so take the newest one.
     void api.sessions().then((all) => go({ view: to, s: all[0]?.id, left: undefined }), () => go({ view: to }));
   };
@@ -140,12 +142,14 @@ export function App() {
   useEffect(() => { document.title = `${lesson ? `${lesson.n}. ${lesson.title}` : "Lessons"} · Glassbox`; }, [lesson]);
 
   const step = route.step && run ? Number(route.step) : null;
-  const needsRun = !["lessons", "guide", "explore"].includes(view);
+  const needsRun = !["lessons", "guide", "explore", "monitor", "fleet"].includes(view);
   const fold = <button className="btn icon" aria-label={chat ? "Fold the chat" : "Open the chat"} title={chat ? "Fold the chat" : "Open the chat"} aria-expanded={!!chat} onClick={() => setChat(chat ? "" : "open")}><Icon name="chat" /></button>;
   let main;
   if (view === "lessons") main = <Lessons lessons={lessons} />;
   else if (view === "guide") main = <Guide />;
   else if (view === "explore") main = <Explore />;
+  else if (view === "monitor") main = <Monitor />;
+  else if (view === "fleet") main = <Fleet />;
   else if (!route.s) main = <Empty title="Nothing has run yet." action={<button className="btn pri" onClick={() => go({ view: undefined })}>Choose a lesson</button>}>This page shows what a run did. Start a lesson first.</Empty>;
   else if (snap.error?.gone) main = <Empty title="This run is not in the lab any more." action={<button className="btn pri" onClick={() => go({ s: undefined, run: undefined, step: undefined, view: undefined })}>Choose a lesson</button>}>The lab’s data may have been cleared.</Empty>;
   else if (!snap.session) main = snap.error ? <Failed what="The run" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the run…" busy />;

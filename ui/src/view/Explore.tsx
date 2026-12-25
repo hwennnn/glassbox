@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as Key, type PointerEvent as Pointer } from "react";
 import { api } from "../api/client.ts";
 import type { Explore as Found, ExploreBars, ExploreRow, Facet } from "../api/types.ts";
-import { clockTime, cost, day, num, plural, secs } from "../lib/format.ts";
+import { clockTime, cost, day, num, plural, secs, wallTime } from "../lib/format.ts";
 import { brushed, flip, layout, QUICK, read, valuesOf, VIEWS, write, type Filters } from "../lib/explore.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { player, playTour, stopTour, TOUR } from "../lib/player.ts";
+import { GUARD_WORDS } from "../api/monitor.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
 import { Sql } from "./Sql.tsx";
@@ -60,6 +61,9 @@ function labelOf(f: Filters): [string, Filters][] {
   for (const v of valuesOf(f, "lesson")) out.push([`Lesson ${v}`, flip(f, "lesson", v)]);
   if (f.run) out.push([`Run ${f.run}`, less("run")]);
   if (f.from && f.to) out.push([`${clockTime(Number(f.from))} to ${clockTime(Number(f.to))}`, less("from", "to")]);
+  if (f.guard) out.push([GUARD_WORDS[f.guard] ?? f.guard, less("guard")]);
+  if (f.real_from) out.push([f.real_to ? `${wallTime(Number(f.real_from))} to ${wallTime(Number(f.real_to))}, real time` : `Since ${wallTime(Number(f.real_from))}, real time`, less("real_from", "real_to")]);
+  if (f.from && !f.to) out.push([`Since ${day(Number(f.from))} ${clockTime(Number(f.from))}`, less("from")]);
   return out;
 }
 

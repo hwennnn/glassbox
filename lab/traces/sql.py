@@ -46,6 +46,8 @@ FUNCTIONS = frozenset(
     )
 )
 ABOUT = {
+    "runs": "One row for each run: how it stands, who holds its lease, what it waits for",
+    "workers": "One row for each worker process there ever was, and how it ended",
     "steps": "One row for each step of each run, once for each worker that had a hand in it. Start here",
     "spans": "Everything with a start and an end: steps, model calls, tools, tries, waits, sleeps, crashes",
     "model_calls": "One row for each call of the model: tokens, cost, and where the cache broke",
@@ -57,6 +59,31 @@ ABOUT = {
     "memory": "Facts the bot kept, who said them, and by which rule they count",
 }
 QUESTIONS = [
+    {
+        "title": "Was anything paid twice?",
+        "teaches": "Ask the bank, not the agent. No row is good news. Two rows for one invoice are two payments.",
+        "sql": """SELECT session, reference, payee, count(*) AS bank_rows, sum(pounds) AS pounds,
+       group_concat(payment) AS payments
+FROM payments
+GROUP BY session, reference
+HAVING bank_rows > 1""",
+    },
+    {
+        "title": "Who holds which lease?",
+        "teaches": "A run at work has one owner until its lease ends. A run that waits, sleeps or is done has none.",
+        "sql": """SELECT r.run, r.state, r.step, r.worker, w.process, w.state AS worker_is, r.lease, r.lease_ends
+FROM runs r LEFT JOIN workers w ON w.worker = r.worker
+ORDER BY r.worker IS NULL, r.run""",
+    },
+    {
+        "title": "Which run was stuck, and is it still?",
+        "teaches": "A stuck run beats like a healthy one. The engine counts steps that brought nothing new.",
+        "sql": """SELECT r.run, r.state, count(*) AS times_noticed, max(e.step) AS last_at_step,
+       r.step AS now_at_step, r.waits_for
+FROM events e JOIN runs r ON r.run = e.run
+WHERE e.type = 'phase.check' AND e.words LIKE 'stuck%'
+GROUP BY r.run""",
+    },
     {
         "title": "What does each part of the context cost over a run?",
         "teaches": "The tool list is sent in every call. Small and always there can cost more than large and once.",

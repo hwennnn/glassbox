@@ -9,13 +9,13 @@ import { Choice, Menu } from "./bits.tsx";
 import { doing } from "./Agent.tsx";
 import { useLab, type View } from "./context.ts";
 
-const TITLE: Record<View, string> = { lessons: "Lessons", trace: "Trace", explore: "Explore", shop: "Shop", bot: "Bot", improve: "Improve", guide: "Guide" };
+const TITLE: Record<View, string> = { lessons: "Lessons", trace: "Trace", explore: "Explore", monitor: "Monitor", fleet: "Fleet", shop: "Shop", bot: "Bot", improve: "Improve", guide: "Guide" };
 export function TopBar({ openKeys }: { openKeys: () => void }) {
   const { snap, route, view, atSim, setAt } = useLab();
-  const s = route.s && !["lessons", "guide", "explore"].includes(view) ? snap.session : null;
+  const s = route.s && !["lessons", "guide", "explore", "monitor", "fleet"].includes(view) ? snap.session : null;
   return (
     <header className="top">
-      {s ? <Picker /> : <><b>{TITLE[view]}</b>{view === "explore" && <span className="soft">every step of every run on this computer</span>}</>}
+      {s ? <Picker /> : <><b>{TITLE[view]}</b>{view === "explore" && <span className="soft">every step of every run on this computer</span>}{view === "monitor" && <span className="soft">all runs on this computer, over time</span>}{view === "fleet" && <span className="soft">many agents, a few workers</span>}</>}
       {s && <Doing />}
       <span className="grow" />
       {s && <Drive />}

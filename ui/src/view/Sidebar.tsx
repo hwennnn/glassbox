@@ -1,8 +1,9 @@
 import { twiceIn } from "../lib/derive.ts";
 import { num } from "../lib/format.ts";
+import { useFired, useNeed } from "./Alerts.tsx";
 import { useLab, type View } from "./context.ts";
 
-const D: Record<View, string> = { lessons: "M2 7l5-4.500L12 7v5H2z", trace: "M2 3h10M4 7h7M4 11h5", explore: "M2 2.500h10v9H2zM2 5.500h10M6 5.500v6", shop: "M2 5h10l-1 7H3zM5 5V3h4v2", bot: "M3 5h8v6.500H3zM7 5V2.500M5.500 8h.01M8.500 8h.01", improve: "M2 11l3.500-4 2.500 2 4-6", guide: "M3 2h8v10H3zM5.500 2v10" };
+const D: Record<View, string> = { lessons: "M2 7l5-4.500L12 7v5H2z", trace: "M2 3h10M4 7h7M4 11h5", explore: "M2 2.500h10v9H2zM2 5.500h10M6 5.500v6", monitor: "M2 12V8M5.300 12V4M8.700 12V6.500M12 12V2.500", fleet: "M2 3.500h5M8.500 3.500H12M2 7h3M6.500 7H12M2 10.500h7", shop: "M2 5h10l-1 7H3zM5 5V3h4v2", bot: "M3 5h8v6.500H3zM7 5V2.500M5.500 8h.01M8.500 8h.01", improve: "M2 11l3.500-4 2.500 2 4-6", guide: "M3 2h8v10H3zM5.500 2v10" };
 const Pic = ({ d }: { d: string }) => <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 // Four short groups. A new page is one line in the group whose question it answers.
 const ALL: [string, [View, string][]][] = [
@@ -16,7 +17,9 @@ const ALL: [string, [View, string][]][] = [
     ["bot", "Bot"],
   ]],
   ["All runs", [
+    ["monitor", "Monitor"],
     ["explore", "Explore"],
+    ["fleet", "Fleet"],
   ]],
   ["Prove it", [
     ["improve", "Improve"],
@@ -25,9 +28,10 @@ const ALL: [string, [View, string][]][] = [
 // Plain names, always in the same place. Folded, the names are read out and shown on hover.
 export function Sidebar({ open, flip, search }: { open: boolean; flip: (() => void) | null; search: () => void }) {
   const { snap, view, visit, run, route } = useLab();
+  const fired = useFired(), need = useNeed();
   const world = route.s ? snap.world : null, paid = world?.bank.filter((r) => r.run_id).length ?? 0;
   const twice = !!world && (["bank", "mail", "texts"] as const).some((k) => twiceIn(world[k]).size > 0);
-  const more: Partial<Record<View, string>> = { trace: route.s && run ? num(run.steps.length) : "", shop: twice ? "twice" : paid ? `${paid} paid` : "" };
+  const more: Partial<Record<View, string>> = { trace: route.s && run ? num(run.steps.length) : "", monitor: need ? `${need} ${need === 1 ? "needs" : "need"} you` : fired ? `${fired} new` : "", shop: twice ? "twice" : paid ? `${paid} paid` : "" };
   return (
     <nav className="side" aria-label="Pages">
       <button className="logo" onClick={() => visit("lessons")} aria-label="Glassbox"><Pic d="M2 2h10v10H2zM4.500 5h5M4.500 8.500h3" />{open && "Glassbox"}</button>

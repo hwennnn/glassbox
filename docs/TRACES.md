@@ -90,7 +90,7 @@ A trace is also not a journal. A trace may lose rows and still be useful. The jo
 
 ## SQL, and why "only SELECT" is not one check
 
-The SQL page can read nine views and nothing else. `lab/traces/sql.py` has four walls, since each one has a hole that another covers:
+The SQL page can read eleven views and nothing else. `lab/traces/sql.py` has four walls, since each one has a hole that another covers:
 
 - The files are opened **read only**.
 - The **first word** is checked. SQLite asks its authorizer about nearly everything, but not about `VACUUM INTO`, which writes a full copy of the database to any path.

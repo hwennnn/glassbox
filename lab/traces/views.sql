@@ -1,6 +1,19 @@
 -- What a question in SQL can see. Made as temporary views on a connection that cannot write (lab/traces/sql.py).
 -- `at` is simulated time in seconds, `clock` the same as text. Money for the model is in dollars, the bank's in pounds.
 
+CREATE TEMP VIEW runs AS SELECT
+    run.id AS run, run.session_id AS session, session.lesson, run.agent, run.goal, run.state, run.step,
+    run.lease_owner AS worker, run.lease_gen AS lease, run.lease_expires_at AS lease_ends_at,
+    strftime('%Y-%m-%d %H:%M:%S', run.lease_expires_at, 'unixepoch') AS lease_ends, run.wait_reason AS waits_for,
+    run.budget_used AS cost, run.budget_limit AS may_cost, run.created_at AS at,
+    strftime('%Y-%m-%d %H:%M:%S', run.created_at, 'unixepoch') AS clock
+FROM main.run JOIN main.session ON session.id = run.session_id;
+
+CREATE TEMP VIEW workers AS SELECT
+    id AS worker, run_id AS run, session_id AS session, pid AS process, state, note, started_at AS at,
+    strftime('%Y-%m-%d %H:%M:%S', started_at, 'unixepoch') AS clock, beat_at AS real_beat_at
+FROM main.worker;
+
 CREATE TEMP VIEW steps AS SELECT
     run_id AS run, session_id AS session, lesson, step, worker, start AS at,
     strftime('%Y-%m-%d %H:%M:%S', start, 'unixepoch') AS clock, duration AS took, title, says AS said, status, ended,
