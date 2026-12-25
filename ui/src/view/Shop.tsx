@@ -18,12 +18,15 @@ const KINDS: { key: Key; title: string; none: string; main: Col; more: Col[] }[]
   { key: "orders", title: "Orders", none: "", main: { name: "Order", cell: (r) => String(r.title) }, more: [{ name: "Number", cell: (r) => String(r.id) }, { name: "It says", cell: (r) => String(r.status) }] },
 ];
 export function ShopPage() {
-  const { snap, atSim } = useLab();
+  const { snap, atSim, go, openStep } = useLab(), waits = Object.values(snap.runs).flatMap((r) => r.approvals).find((a) => a.state === "open");
+  const stopped = snap.events.filter((e) => e.type === "phase.gate" && /^\w+: deny/.test(e.summary) && e.step !== null && e.run_id).filter((e, i, all) => all.findIndex((x) => x.run_id === e.run_id && x.step === e.step) === i);
   const w = useMemo(() => snap.world && worldAt(snap.world, atSim), [snap.world, atSim]);
   const twice = w ? twiceSaid({ events: [], runs: [], world: w }) : "";
   return (
     <section className="page flat" aria-label="Shop">
-      {w && <div className="says"><h1 className={twice ? "bad" : ""}>{twice ? `${cap(twice)}.` : `${cap(books(w)) || "Nothing was paid or sent"}${books(w) ? ". Nothing was done twice." : atSim === null ? " yet." : "."}`}</h1><p>{twice && `The shop has ${books(w)}. `}{w.bank_balance !== null && <><b>{money(w.bank_balance)}</b> is left in the bank. </>}This page reads the shop’s own books, not what the agent says.</p></div>}
+      {w && <div className="says"><h1 className={twice ? "bad" : ""}>{twice ? `${cap(twice)}.` : `${cap(books(w)) || "Nothing was paid or sent"}${books(w) ? ". Nothing was done twice." : atSim === null ? " yet." : "."}`}</h1><p>{twice && `The shop has ${books(w)}. `}{w.bank_balance !== null && <><b>{money(w.bank_balance)}</b> is left in the bank. </>}This page reads the shop’s own books, not what the agent says.</p>
+        {atSim === null && stopped.length > 0 && <p>{plural(stopped.length, "try", "tries")} did not get this far, because a rule said no: {stopped.map((e, i) => <span key={e.seq}>{i > 0 && ", "}<button className="link" onClick={() => openStep(e.run_id!, e.step!, "chose")}>step {e.step}</button></span>)}.</p>}
+        {atSim === null && waits && <p><button className="btn pri" onClick={() => go({ view: "trace", run: waits.run_id, step: undefined })}>{waits.kind === "outcome" ? "Tell it what you saw here" : "Answer its question"}</button></p>}</div>}
       <Shop />
     </section>
   );

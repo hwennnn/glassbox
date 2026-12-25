@@ -39,7 +39,7 @@ export function Saw({ d }: { d: StepDetail }) {
       <div className="under"><span>{num(used)} tokens, {Math.round((cached / used) * 100)}% from the cache{look.cost && d.call && `, ${cost(d.call.cost)}`}</span><span>{c.ceiling ? `squeezed above ${num(c.ceiling)}, ` : ""}{num(c.window)} fit</span></div>
       <div className="switches"><Switch on={look.cost} set={(v) => setLook({ cost: v })} tip="cost">Show cost</Switch>{before && <Switch on={look.diff} set={(v) => setLook({ diff: v })} tip="diff">Compare with the step before</Switch>}</div>
       {look.cost && <p className="costs"><b><i className="key hit" /> Striped</b> was read from the cache, for a tenth of the price. <b><i className="key" /> Solid</b> was paid in full.{c.broke_at_block !== null && <> The cache broke at <b>{groups.find((g) => g.blocks.some((b) => b.no === c.broke_at_block))?.name}</b>: {why(c.broke_why)}.</>} The $ is what the model costs, in made-up prices. The £ is the shop’s own money.</p>}
-      {squeezed && <Squeezed a={squeezed} b={c} />}
+      {squeezed && <Squeezed a={squeezed} b={c} price={d.other_calls.find((x) => x.purpose === "compact")?.cost ?? null} />}
       <div className="g head" aria-hidden="true"><span /><span>In the order it was sent</span><span className="k">tokens</span><span className="k">{look.cost ? "cost" : "since"}</span></div>
       {groups.map((g) => <GroupRow key={g.key} g={g} d={d} before={before} {...row(g.key)} />)}
       {look.diff && gone.length > 0 && <Extra name="Gone since the step before" say={plural(gone.length, "piece")} tokens={sum(gone)} {...row("gone")}>{gone.map((b) => <li key={b.no}>{blockName(b)}<span>{num(b.tokens)}</span></li>)}</Extra>}
@@ -50,7 +50,8 @@ export function Saw({ d }: { d: StepDetail }) {
   );
 }
 // A squeeze is the one moment when the memory gets smaller. Both sides at the same scale.
-function Squeezed({ a, b }: { a: StepContext; b: StepContext }) {
+function Squeezed({ a, b, price }: { a: StepContext; b: StepContext; price: number | null }) {
+  const less = sum(a.blocks) - sum(b.blocks);
   const was = groupsOf(a), now = groupsOf(b), top = Math.max(sum(a.blocks), sum(b.blocks));
   const Side = ({ name, list, total }: { name: string; list: Group[]; total: number }) => (
     <div><p><b>{name}</b><span>{num(total)}</span></p><div className="win slim">{list.map((g) => <i key={g.key} className={`g-${g.key}`} style={{ width: `${(g.tokens / top) * 100}%` }} title={`${g.name}, ${num(g.tokens)}`} />)}</div></div>
@@ -58,7 +59,7 @@ function Squeezed({ a, b }: { a: StepContext; b: StepContext }) {
   const facts = now.find((g) => g.key === "facts"), summed = b.dropped.filter((x) => /summary/.test(x.reason)).length, out = b.dropped.length - summed;
   return (
     <section className="squeezed" aria-label="Before and after"><div className="pair"><Side name="Step before" list={was} total={sum(a.blocks)} /><Side name="This step" list={now} total={sum(b.blocks)} /></div>
-      <p>{facts ? "Kept word for word: the exact facts and the last steps. " : "Kept: the last steps. No exact facts. "}{summed > 0 && `Summarised: ${plural(summed, "older piece")}. `}{out > 0 && `Left out: ${out}.`}</p></section>
+      <p><span>{facts ? "Kept word for word: the exact facts and the last steps. " : "Kept: the last steps. No exact facts. "}{summed > 0 && `Summarised: ${plural(summed, "older piece")}. `}{out > 0 && `Left out: ${out}. `}{price !== null && <>Writing the summary cost <b>{cost(price)}</b>.</>}{less > 0 && ` This prompt is ${num(less)} tokens shorter than the one before.`}</span></p></section>
   );
 }
 const why = (s: string | null) => (s ?? "").replace("the same bytes, but the entry ran out while the run was away", "the text is the same, but the agent was away too long and the cache forgot it").replace("a summary took the place of older turns. This happens once per compaction", "the new summary took the place of older steps. That happens once per squeeze").replace(/“Role and rules” changed, so everything after it is paid for again/, "the rules changed, so all that follows is paid for again").replace(/\.$/, "");
@@ -106,7 +107,7 @@ function Text({ b, d, was, name, close, group }: { b: Block; d: StepDetail; was:
   const again = () => void act("Running it again", async () => {
     const made = await api.fork(d.run_id, { step: d.step, drop_block: { layer: b.layer, title: b.title } });
     await api.control(made.run_id, "play");
-    go({ s: made.session_id, run: made.run_id, cmp: d.run_id, step: undefined, view: undefined, v: undefined });
+    go({ s: made.session_id, run: made.run_id, cmp: d.run_id, step: undefined, view: undefined });
   });
   return (
     <div className="text">

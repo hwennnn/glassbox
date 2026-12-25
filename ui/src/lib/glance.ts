@@ -37,8 +37,9 @@ export function glanceOf(r: RunDetail, items: Item[], world: World | null, most 
 }
 function headOf(r: RunDetail, items: Item[], world: World | null, purse: Purse | null): Pick<Glance, "tone" | "head"> {
   const mine = <T extends { run_id: string | null }>(rows: T[]) => rows.filter((x) => x.run_id === r.run.id);
+  const bot = /^pip/.test(r.run.agent); // the answers of a bot are in the chat, and count as texts in the books
   // A copy shares its past with the run it came from, and the rows of that past carry the other name.
-  const has = world && !r.run.parent_run_id ? books({ ...world, bank: mine(world.bank), mail: mine(world.mail), texts: mine(world.texts) }) : "", made = has ? `It made ${has}.` : "";
+  const has = world && !r.run.parent_run_id ? books({ ...world, bank: mine(world.bank), mail: mine(world.mail), texts: bot ? [] : mine(world.texts) }) : "", made = has ? `It made ${has}.` : "";
   const end = items.findLast((i) => i.type === "event" && ENDS.test(i.text)), text = end?.type === "event" ? end.text : "", why = end?.type === "event" ? end.small : "";
   const say = (...s: string[]) => s.filter(Boolean).join(" ");
   if (isBroken(purse)) return { tone: "bad", head: say(brokenSay(purse!), `${r.run.state === "done" ? `${text || "Finished"}` : "This run goes on"} all the same.`, made) };
@@ -47,7 +48,7 @@ function headOf(r: RunDetail, items: Item[], world: World | null, purse: Purse |
     case "failed": if (r.run.outcome === "taken_back") return { tone: "", head: say(`Not done, all taken back${why ? `: ${why}` : ""}.`, made) }; return { tone: "bad", head: say(`${text || "It gave up"}${why ? `: ${why}` : ""}.`, made) };
     case "cancelled": return { tone: "", head: say("You stopped it.", made) };
     case "needs_you": return { tone: "warn", head: say(r.approvals.some((a) => a.state === "open") ? "It waits for your answer." : "It stopped, and needs a person.", made) };
-    case "parked": return { tone: "", head: say("Asleep. Nothing runs, and nothing is paid for.", made) };
+    case "parked": return { tone: "", head: say(bot ? "It rests. Write to it, and it wakes up." : "Asleep. Nothing runs, and nothing is paid for.", made) };
     default: return { tone: "", head: say(r.steps.length ? `At work, ${plural(r.steps.length, "step")} so far.` : "Not started yet.", made) };
   }
 }

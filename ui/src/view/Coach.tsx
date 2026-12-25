@@ -6,12 +6,14 @@ import { guideOf, next, orderOf, wayOf, type Seen } from "../lib/guides.ts";
 import { useLoad } from "../lib/hooks.ts";
 import type { Part } from "../lib/story.ts";
 import { Icon } from "./bits.tsx";
+import { takenOut } from "../lib/layers.ts";
+import { RULES } from "../lib/rules.ts";
 import { useLab } from "./context.ts";
 
 // One line: do this now. It moves on by itself, and the place it speaks of gets a ring. In the sidebar and on
 // tabs a ring reads as the focus of the keyboard, so there the place gets a dot (`--spot` in the styles).
 export function Coach() {
-  const { snap, lesson, variant, catalog, route, view, look, run, startLesson, setLook } = useLab();
+  const { snap, lesson, variant, catalog, route, view, look, run, startLesson, setLook, go } = useLab();
   const s = snap.session!, tips = lesson ? guideOf(lesson.n, variant) : [];
   const runs = s.runs.flatMap((r) => snap.runs[r.id] ?? []);
   const seen: Seen = {
@@ -19,13 +21,16 @@ export function Coach() {
     run: s.runs.findIndex((r) => r.id === run?.run.id), step: route.step ? Number(route.step) : null, part: (route.part ?? "saw") as Part, groups: look.groups, cost: look.cost, left: route.left ?? "failures", view, done: look.done,
   };
   const key = `tip:${s.id}`;
-  const [at, setAt] = useState(() => Number(sessionStorage.getItem(key) ?? 0));
-  const now = next(tips, at, seen);
-  useEffect(() => { if (now !== at) setAt(now); sessionStorage.setItem(key, String(now)); }, [now, at, key]);
+  // A lesson that was over before this page was opened begins with its end: what came out, and what comes next.
+  const [at, setAt] = useState(() => (seen.over ? Infinity : Number(sessionStorage.getItem(key) ?? 0)));
+  const copy = !!s.runs[0]?.parent_run_id, now = at === Infinity || copy ? tips.length : next(tips, at, seen);
+  useEffect(() => { if (now !== at && at !== Infinity) setAt(now); sessionStorage.setItem(key, String(now)); }, [now, at, key]);
   const place = tips[now]?.at(seen) ?? "free"; // after the guide, everything is offered
   useEffect(() => { if (place !== look.place) setLook({ place }); }, [place, look.place, setLook]);
   // Two endings need more than the log: the notes of the bot, and the verdicts of the gate.
-  const over = tips.length > 0 && now >= tips.length, bot = runs[0]?.run.agent ?? "";
+  // The tips can be over before the run is: somebody pressed "Next tip" to the end, or a question is still open.
+  const waits = seen.asks.some((a) => a.state === "open"), busy = lesson?.view !== "improve" && (waits || s.runs.some((r) => r.state === "ready" || r.state === "running"));
+  const over = tips.length > 0 && now >= tips.length && !busy && !copy, bot = runs[0]?.run.agent ?? "";
   const notes = useLoad(over && lesson?.n === 15 ? `notes/${s.id}` : null, snap.events.length, () => api.bot(s.id, bot)).data, improve = useLoad(over && lesson?.n === 16 ? "improve" : null, look.done.join(), api.improve).data;
   const end = endOf(lesson?.n ?? 0, seen, { notes: notes?.files.map((f) => f.text).join("\n") ?? null, improve: improve && { ...improve, candidates: improve.candidates.filter((c) => c.report && givenHere(c.report, s)) } });
   useEffect(() => { if (over && end.say && !(lesson!.n === 16 && end.ok === null)) sessionStorage.setItem(`end:${lesson!.n}.${variant}`, JSON.stringify(end)); }, [over, end.say, end.ok]);
@@ -34,14 +39,22 @@ export function Coach() {
   const off = (v: number | undefined) => v !== undefined && lesson.variants[v]!.guards_off.length > 0;
   // Not every way that goes wrong has a protection off: a setting can do it too. So the ending decides.
   const good = off(variant) || end.ok === false ? order.slice(0, here).findLast((v) => !off(v) && (kept(lesson.n, v)?.ok ?? null) !== false) : undefined;
+  if (now >= tips.length && (busy || copy)) return (
+    <section className="coach" aria-label="Guide">
+      <p aria-live="polite"><span className="now">Now</span> {copy ? `This is a copy of your run, from step ${s.runs[0]!.forked_at_step}${takenOut(s) ? ` without “${takenOut(s)}”` : ""}. ` : ""}{waits ? "It still waits for your answer. Answer it first." : busy ? (s.runs.some((r) => r.pause_mode !== "play" && !isOver(r)) ? "The run is not over. Press Play to see how it ends." : "The run is not over. Wait for its end.") : endOf(lesson.n, seen, { notes: null, improve: null }).say}</p>
+      <span className="grow" />{waits && view !== "trace" && <button className="btn pri" onClick={() => go({ view: "trace" })}>Go to the question</button>}{copy && !route.cmp && <button className="btn line" onClick={() => go({ view: "trace", cmp: s.runs[0]!.parent_run_id!, step: undefined })}>Compare with the first run</button>}
+    </section>
+  );
   if (now >= tips.length) {
     // The other way was played in a session of its own. What is said of it is what its end card said then.
     const before = good !== undefined ? kept(lesson.n, good) : null, two: [number, End][] = before && end.say ? [[good!, before], [variant, end]] : [];
     const following = catalog?.lessons[catalog.lessons.findIndex((l) => l.id === lesson.id) + 1];
     return (
       <section className="coach end" aria-label="Guide">
+        <div className="grow">{RULES[lesson.n] && <p className="rule"><small>Remember</small> {RULES[lesson.n]}</p>}
         {two.length > 0 ? <div className="endings">{two.map(([v, e]) => <p key={v}><span className={e.ok === false ? "ic bad" : "ic"}><Icon name={e.ok === false ? "x" : e.ok ? "done" : "look"} /></span><span><b>{wayOf(lesson.n, v, lesson.variants[v]!.name)}.</b> {e.say}</span></p>)}</div>
-          : <p className="grow"><b>{then === undefined ? `That was lesson ${lesson.n}.` : here === 0 && end.ok ? "You saw it work." : `${wayOf(lesson.n, variant, lesson.variants[variant]!.name)}.`}</b> {end.say}{then !== undefined && end.ok && off(then) && " Now see it without the protection."}</p>}
+          : <p className="grow"><b>{then === undefined ? `That was lesson ${lesson.n}.` : here === 0 && end.ok ? "You saw it work." : `${wayOf(lesson.n, variant, lesson.variants[variant]!.name)}.`}</b> {end.say}{then !== undefined && end.ok && off(then) && " Now see it without the protection."}</p>}</div>
+        <button className="link" onClick={() => setAt(0)}>The tips again</button>
         {then !== undefined ? <button className="btn pri" data-tip="next" onClick={() => void startLesson(lesson.id, then)}>{!off(variant) && off(then) ? "Run it without the protection" : `Next: ${lower(wayOf(lesson.n, then, lesson.variants[then]!.name))}`}</button>
           : following && <button className="btn pri" data-tip="next" onClick={() => void startLesson(following.id)}>Next lesson: {following.title}</button>}
       </section>

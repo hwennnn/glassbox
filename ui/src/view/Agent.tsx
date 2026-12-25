@@ -9,6 +9,7 @@ export const titled = (agent: string) => (agent.startsWith("pip") ? "Pip" : "Boo
 export function doing({ run: r, worker }: Pick<RunDetail, "run" | "worker">, stopped: boolean, bot = false, broke = false): [string, string] {
   if (r.state === "needs_you") return ["Waiting for you", "warn"];
   if (r.state === "done") return ["Done", "good"];
+  if (r.outcome === "taken_back") return ["Not done, all taken back", ""];
   if (r.state === "failed") return [broke ? "Out of money" : "Gave up", "bad"];
   if (r.state === "cancelled") return ["Stopped", ""];
   if (stopped) return ["Stopped", "bad"];

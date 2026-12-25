@@ -30,7 +30,7 @@ function Doing() {
   const own = lesson?.view === "bot" ? snap.runs[snap.session!.runs[0]?.id ?? ""] : run;
   if (!own) return null;
   const many = snap.session!.runs.length > 8, over = snap.session!.runs.filter(isOver).length;
-  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : own.run.state === "failed" && rows.some((r) => r.text === "Everything was taken back") ? ["Not done, taken back", ""] : doing(own, snap.session!.stopped, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
+  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own, snap.session!.stopped, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
   return <span className={`pill ${tone}`} role="status">{word}</span>;
 }
 function Picker() {

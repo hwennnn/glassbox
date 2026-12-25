@@ -86,6 +86,7 @@ function Lane({ axis, spans }: { axis: Axis; spans: Span[] }) {
     const d = details.get(s.step.step), c = d?.context, total = c && d?.call ? sum(c.blocks) : Number(p.small.replace(/\D/g, ""));
     return [{ s, p, total, cached: c ? sum(c.blocks.filter((b) => b.cache === "read")) : 0, window: c?.window ?? 0, squeezed: s.step.badges.includes("compacted") }];
   }));
+  if (!calls.length) return null; // no call, no chart
   const top = calls.reduce((a, c) => Math.max(a, c.total), 1);
   return (
     <div className="lane">
@@ -127,6 +128,15 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
   // when it was opened is read from its beginning.
   const over = !!run && isOver(run.run), live = useRef(!over);
   useEffect(() => { live.current ||= !over; const el = box.current; if (el && step === null && live.current) el.scrollTo({ top: el.scrollHeight }); }, [items.length, step]);
+  // The keys move between steps, and the frame of the keyboard goes along. After Escape it stays where it was.
+  const been = useRef(step);
+  useEffect(() => {
+    const el = box.current, to = step ?? been.current;
+    if (step === been.current) return;
+    been.current = step;
+    const has = document.activeElement;
+    if (to !== null && (has === document.body || el?.contains(has))) el?.querySelector<HTMLElement>(`[data-step="${to}"]`)?.focus({ preventScroll: true });
+  }, [step]);
   // Right opens the parts of the chosen step and left closes them, as in a file list.
   const now = useRef({ items, step, isOpen, flip });
   now.current = { items, step, isOpen, flip };
@@ -148,7 +158,7 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
   const lines: Line[] = [];
   const span_ = (s: Span, inside: boolean) => {
     const open = isOpen(s), left = s.step.inherited_from;
-    lines.push({ key: s.key, el: <Row key={s.key} s={s} axis={axis} inside={inside} open={open} here={s === lit ? "true" : s.step.step === step ? "half" : undefined} flip={() => flip(s.key, !open)} press={() => { setPicked(s.key); openStep(s.run, s.step.step, s.tries > 1 ? "happened" : "saw"); }} /> });
+    lines.push({ key: s.key, el: <Row key={s.key} s={s} axis={axis} inside={inside} open={open} here={s === lit ? "true" : s.step.step === step ? "half" : undefined} flip={() => flip(s.key, !open)} press={() => { setPicked(s.key); openStep(s.run, s.step.step, s.tries > 1 || s.step.badges.includes("out of money") ? "happened" : "saw"); }} /> });
     if (words && !s.back && s.last && !left) lines.push({ key: `${s.key}w`, el: <button key={`${s.key}w`} className="say" tabIndex={-1} onClick={() => openStep(s.run, s.step.step, "chose")}>“{s.said.replace(/\.$/, "")}”</button> });
     if (open) for (const p of s.pieces) lines.push({ key: p.key, el: <Bit key={`${s.key}${p.key}`} p={p} s={s} axis={axis} press={() => openStep(s.run, s.step.step, p.asked || p.kind === "model" ? "saw" : p.text === "Saved the step" ? "saved" : /rule/.test(p.text) ? "chose" : "happened")} /> });
   };
@@ -175,7 +185,7 @@ function Row({ s, axis, inside, open, here, flip, press }: { s: Span; axis: Axis
   return (
     <div role="listitem" className={`r ${inside ? "deep" : ""} ${s.back ? "back" : ""} t-${s.tone || "none"}`} data-worker={s.worker % 5} data-here={here}>
       <button className="chev" tabIndex={-1} aria-label={`${open ? "Close" : "Open"} the parts of step ${s.step.step}`} aria-expanded={open} onClick={flip} disabled={!s.pieces.length}>{s.pieces.length > 0 && <Chevron />}</button>
-      <button className="go" aria-current={here === "true" ? "true" : undefined} data-tip={s.last ? `step-${s.step.step}` : undefined} title={s.worker ? `Worker ${s.worker}` : undefined} onClick={press}>
+      <button className="go" data-step={s.last ? s.step.step : undefined} aria-current={here === "true" ? "true" : undefined} data-tip={s.last ? `step-${s.step.step}` : undefined} title={s.worker ? `Worker ${s.worker}` : undefined} onClick={press}>
         <span className="n"><em>{s.step.step}</em><span className={`dot k-${s.kind}`} /><span className="t">{s.text}{s.small && <small>{s.small}</small>}</span></span>
         <span className="w"><Bars axis={axis} from={s.from} to={s.to} pieces={s.pieces} /><s {...beside(axis, s.from, s.to)}>{s.step.inherited_from ? "copied" : <Price time={worked([s])} price={s.cost} />}</s></span>
       </button>

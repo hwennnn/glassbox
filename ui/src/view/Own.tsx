@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import type { Op, RunDetail, StepDetail } from "../api/types.ts";
 import { priceOf, useAllDetails } from "../lib/details.ts";
 import { cost, num, plural } from "../lib/format.ts";
+import { dueIn, list as listed } from "../lib/facts.ts";
 import { digestsOf, planOf, shelfOf } from "../lib/own.ts";
 import { useBlob } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
@@ -72,9 +73,17 @@ function Helpers({ runs, steps, names, calls }: All) {
   const Bar = ({ r }: { r: RunDetail }) => { const h = headOf(r); return <span className="mini" title={`${num(h.used)} of ${num(h.room)} tokens`}><i><u style={{ width: `${(h.used / room) * 100}%` }} /></i>{num(h.used)}</span>; };
   const killed = (id: string) => snap.events.some((e) => e.run_id === id && e.type === "fault.kill"), lastOf = (id: string) => runs.find((r) => r.run.id === id)!.steps.at(-1)?.step ?? 1;
   const docs = snap.world?.documents.length ?? 0, squeezed = lead.steps.filter((s) => s.badges.includes("compacted")).length, gone = rows.filter((x) => x.lost);
+  // What is missing on the list, or wrong on it, and where it went astray. Every reason is something a run did or did not do.
+  const due = dueIn({ events: snap.events, runs, world: snap.world }), has: string[] = list ? (String(list.status).match(/D-\d+/g) ?? []) : [], right = due.filter((x) => has.includes(x));
+  const why = (id: string) => rows.flatMap((x, i) => {
+    if (!x.slice.includes(id)) return [];
+    const read = calls.some((c) => c.run === x.id && c.tool === "doc_read" && args(c).document_id === id), line = x.lines.find((l) => l.contract === id), who = names[i + 1] ?? "a helper";
+    return [line?.no ? `the line of ${who} was refused, ${line.no}` : line ? `${who} ${read ? "opened it, and" : "never opened it, and still"} sent a line for it` : `${who} ${read ? "opened it, and sent no line for it" : "never opened it"}`];
+  });
+  const wrong = list && due.length ? [...due.filter((x) => !has.includes(x)).map((id) => ({ id, what: "is missing" })), ...has.filter((x) => !due.includes(x)).map((id) => ({ id, what: "does not belong there" }))] : [];
   return (
     <>
-      <section><h3>{alone ? "One head" : `One lead, and ${plural(new Set(rows.map((x) => x.slice.join())).size, "helper")}`}</h3>
+      <section><h3>{alone ? "One head" : `One lead, ${rows.some((x) => x.again) ? "" : "and "}${plural(new Set(rows.map((x) => x.slice.join())).size, "helper")}${rows.some((x) => x.again) ? `, and ${plural(rows.filter((x) => x.again).length, "second try", "second tries")}` : ""}`}</h3>
         <p>{alone ? `It read everything itself.${squeezed ? ` Its memory was full ${squeezed === 1 ? "once" : `${squeezed} times`}, and then a summary took the place of the contracts.` : " All of it stayed in its memory."}` : `Nobody has to hold all ${docs}. Each helper reads a few, and sends back one line for each.`}</p></section>
       <section><table className="grid"><Head of={alone ? ["Who", "Contracts", "Fullest prompt", "Ended"] : ["Who", "Contracts", "Fullest prompt", "Sent back", "Ended"]} />
         <tbody>
@@ -92,7 +101,9 @@ function Helpers({ runs, steps, names, calls }: All) {
           })}
         </tbody></table></section>
       {gone.length > 0 && note && <p className="note bad">Nobody read {gone.map((x) => `${x.slice[0]} to ${x.slice.at(-1)}`).join(", ")}, and the lead was not told.</p>}
-      <section><h3>What it came to</h3>{list ? <p><b>The list says:</b> {String(list.status)}</p> : <p className="soft">Nothing is on the list yet.</p>}{price && <p className="soft">{price}. The prices are made up.</p>}</section>
+      <section><h3>What it came to</h3>{list ? <p><b>The list says:</b> {String(list.status)}</p> : <p className="soft">Nothing is on the list yet.</p>}
+        {list && due.length > 0 && <p className={wrong.length ? "bad" : ""}><b>{right.length} of {due.length} were found{wrong.length ? "." : ", and nothing else is on the list."}</b></p>}
+        {wrong.length > 0 && <ul>{wrong.map((x) => <li key={x.id}><b>{x.id}</b> {x.what}{why(x.id).length > 0 && `: ${listed(why(x.id))}`}.</li>)}</ul>}{price && <p className="soft">{price}. The prices are made up.</p>}</section>
     </>
   );
 }

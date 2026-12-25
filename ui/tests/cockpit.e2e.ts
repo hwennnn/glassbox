@@ -129,6 +129,9 @@ test("Back to another lesson leaves one bar, with the words of that lesson", asy
   await page.waitForTimeout(500);
   assert.equal(await page.locator(".cockpit").count(), 1);
   assert.equal(await page.locator(".coach").count(), 1);
+  // Fleet is about other runs, so the bar of this one is not there.
+  await page.locator('.side [data-tip="tab-fleet"]').click();
+  await until("no bar on Fleet", async () => hash(page, "view") === "fleet" && (await page.locator(".cockpit").count()) === 0);
   assert.deepEqual(problems, []);
   await page.close();
 });

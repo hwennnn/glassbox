@@ -41,3 +41,8 @@ export function blockName(b: Block): string {
   if (/ changed$/.test(m[2]!)) return `${m[1]}, the news that ${m[2]}`;
   return m[2] === "reply" || m[2] === "Reply" ? `${m[1]}, what it said` : m[2] === "owner" ? `${m[1]}, from you` : `${m[1]}, what came back from ${m[2] === "say" ? "the chat" : m[2]!.replaceAll("_", " ")}`;
 }
+// A copy of a run can leave out one piece of the prompt. This is the name of that piece on the screen.
+export function takenOut(s: { settings?: Record<string, unknown> } | null): string {
+  const gone = s?.settings?.without as { layer?: string } | null | undefined;
+  return gone?.layer ? GROUPS[groupOf(gone.layer)] : "";
+}

@@ -84,9 +84,9 @@ CUT = {
 FOUND_OUT = {
     "settle unknown": "asked the bank again with the same key",
     "settle refund": "asked the bank again to pay it back, with the same key",
-    "settle refund, new key": "asked for the money back again with a new key, so the bank could not know it",
+    "settle refund, new key": "asked for the money back with a new key, so the bank could not know an earlier try",
     "settle refund, late": "looked at the bank first, because it had forgotten the key",
-    "settle unknown, new key": "sent the payment again with a new key, so the bank could not know it",
+    "settle unknown, new key": "sent the payment with a new key, so the bank could not know an earlier try",
     "settle unknown, late": "looked at the bank first, because it had forgotten the key",
     "find in outbox": "looked in the outbox",
     "swap again": "looked at the version of the order",

@@ -70,5 +70,5 @@ test("what the bar says is true for this run: refused for the money of all, a gu
   assert.deepEqual([other.value, other.note], ["1 of 1 on", "1 stepped in, in another run"]);
   const back = (undone: boolean) => sayHealth({ ...health, state: "failed", undone }, play, false);
   assert.deepEqual([back(true).value, back(true).tone], ["Not done, all taken back", ""]);
-  assert.deepEqual([back(false).value, back(false).note, back(false).tone], ["Failed", "taken back, but not right", "bad"]);
+  assert.deepEqual([back(false).value, back(false).note, back(false).tone], ["Failed", "not cleanly taken back", "bad"]);
 });

@@ -41,19 +41,19 @@ function File({ f, v, bot, first, show }: { f: BotView["files"][number]; v: BotV
   const save = () => void act("Saving the file", () => api.botFile(snap.session!.id, v.agent, f.path, draft!)).then((ok) => { bot.reload(); if (ok) setDraft(null); });
   return (
     <>
-      <tr onClick={flip} aria-selected={false}><td className="wide"><button aria-expanded={open} onClick={(e) => { e.stopPropagation(); flip(); }}><span className="turn"><Chevron /></span>{f.path}</button></td><td className="soft">{f.changed_by === "start" ? "nobody yet" : BY[f.changed_by]}</td><td className="when">{f.changed_by === "start" ? "" : stamp(f.changed_at)}</td><td>{old ? <span className="pill warn">an old copy</span> : !hold || hold.state === "unknown" ? <span className="soft">nobody knows</span> : <span className="soft">the same</span>}</td></tr>
+      <tr onClick={flip} aria-selected={false}><td className="wide"><button aria-expanded={open} onClick={(e) => { e.stopPropagation(); flip(); }}><span className="turn"><Chevron /></span>{f.path}</button></td><td className="soft">{f.changed_by === "start" ? "nobody yet" : BY[f.changed_by]}</td><td className="when">{f.changed_by === "start" ? "" : stamp(f.changed_at)}</td><td>{old ? <span className="pill warn">an old copy</span> : !hold || hold.state === "unknown" ? <span className="soft">not told yet</span> : <span className="soft">the same</span>}</td></tr>
       {open && <tr className="opened"><td colSpan={4}>
         {old && <p className="note"><b>The model still has the old copy.</b> {next ? "The change goes in front of your next message." : "Nothing will tell it."}</p>}
         {draft !== null ? <><textarea autoFocus aria-label={`Text of ${f.path}`} rows={Math.max(6, f.lines + 3)} value={draft} onChange={(e) => setDraft(e.target.value)} /><div className="row"><button className="btn pri" disabled={draft === f.text} onClick={save}>Save</button><button className="btn line" onClick={() => setDraft(null)}>Cancel</button></div></>
-          : <><Beside left={old ? hold!.held_text : f.text} right={f.text} same={!old} /><div className="row"><button className="btn line" data-tip={first ? "edit" : undefined} onClick={() => setDraft(f.text.replace(/\n*$/, "\n"))}>Edit</button></div></>}
+          : <><Beside left={old ? hold!.held_text : f.text} right={f.text} same={!old} told={!!hold && hold.state !== "unknown"} /><div className="row"><button className="btn line" data-tip={first ? "edit" : undefined} onClick={() => setDraft(f.text.replace(/\n*$/, "\n"))}>Edit</button></div></>}
         {f.loaded_lines < f.lines && <p className="soft">Only the first {f.loaded_lines} of {f.lines} lines are given to the model.</p>}
       </td></tr>}
     </>
   );
 }
 // Two columns, line by line. A line that only one side has leaves a hole on the other.
-function Beside({ left, right, same }: { left: string | null; right: string; same: boolean }) {
-  if (same || left === null) return <><p className="beside-top"><span>The model and the disk have the same text</span></p><pre tabIndex={0}>{right || "(empty)"}</pre></>;
+function Beside({ left, right, same, told }: { left: string | null; right: string; same: boolean; told: boolean }) {
+  if (same || left === null) return <><p className="beside-top"><span>{told ? "The model and the disk have the same text" : "On the disk. The model was not told yet"}</span></p><pre tabIndex={0}>{right || "(empty)"}</pre></>;
   const rows = pairs(diffLines(left, right));
   return (
     <div className="beside" role="table" aria-label="What the model holds, and what is on the disk">

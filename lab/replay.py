@@ -113,7 +113,7 @@ def fork(
             session.lesson,
             changed,
             session.model,
-            {**session.settings, "forked_from": run_id, "clock_behind": clock.now(conn) - began},
+            {**session.settings, "forked_from": run_id, "clock_behind": clock.now(conn) - began, "without": drop_block},
             session.budget_limit,
         )
         new = runs.create(

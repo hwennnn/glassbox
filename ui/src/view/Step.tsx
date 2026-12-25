@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { api } from "../api/client.ts";
-import type { Op, StepDetail } from "../api/types.ts";
+import type { Approval, Op, StepDetail } from "../api/types.ts";
 import { hour, num, plural } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
@@ -32,18 +32,25 @@ export function Step({ runId, step }: { runId: string; step: number }) {
   const calls = useMemo(() => d?.ops.map(callOf) ?? [], [d]);
   const did = row?.did[0] ?? (d && tell(calls, d.title));
   if (!d) return <section className="d" aria-label={`Step ${step}`}>{q.error ? <Failed what="This step" error={q.error} retry={q.reload} /> : <Empty title="Reading the step…" busy />}</section>;
+  const asked = run!.approvals.filter((a) => a.step === step).at(-1)?.state;
   const main = mainOp(d), none = broke(d) ? "no call was made" : "nothing yet";
   const over = d.ops.some((o) => timesDone(snap.world, o.op_id) > 1), squeezed = d.phases.some((p) => p.name === "compact" && /->/.test(p.summary));
   // The step in four answers: what it knew, what it chose, what the code allowed, what was saved.
-  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : outcome(d)].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
+  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : outcome(d, asked)].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
   return (
     <section className="d" aria-label={`Step ${step}`}>
       <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
         <span className="hop">{view === "explore" && <button className="btn line" onClick={() => go({ view: "trace", left: undefined })}>Open the trace</button>}<button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
       <Hands step={step} />
-      <div className="four" role="tablist" aria-label="Parts of the step" aria-orientation="vertical">
-        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" onClick={() => go({ part: id }, true)}><b>{name}</b> <span className={id === "happened" && /failed|twice|a rule said no|nobody|no money|did not/.test(under[id]) ? "bad" : ""}>{under[id]}</span></button>)}
+      <div className="four" role="tablist" aria-label="Parts of the step" aria-orientation="vertical" onKeyDown={(e) => {
+        // Arrows move between the four answers while the focus is here. Elsewhere they move between steps.
+        const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!by) return;
+        e.preventDefault(); e.nativeEvent.stopImmediatePropagation(); e.stopPropagation();
+        const next = PARTS[(PARTS.findIndex(([p]) => p === part) + by + PARTS.length) % PARTS.length]![0];
+        go({ part: next }, true); document.getElementById(`part-${next}`)?.focus();
+      }}>
+        {PARTS.map(([id, name]) => <button key={id} role="tab" tabIndex={part === id ? 0 : -1} id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" onClick={() => go({ part: id }, true)}><b>{name}</b> <span className={id === "happened" && /failed|twice|a rule said no|nobody|no money|did not/.test(under[id]) ? "bad" : ""}>{under[id]}</span></button>)}
       </div>
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
@@ -69,12 +76,12 @@ function allowed(d: StepDetail): string {
 }
 // Stopped by its budget before the call went out. The step has a number, and nothing else.
 export const broke = (d: StepDetail) => !d.call && /^Not enough money/.test(d.title);
-function outcome(d: StepDetail): string {
+function outcome(d: StepDetail, asked?: Approval["state"]): string {
   if (broke(d)) return "no money left";
   const calls = d.ops.map(callOf), has = (s: string) => calls.some((c) => c.state === s);
   const crash = d.phases.some((p) => /took over/.test(p.summary));
   if (d.phases.some((p) => p.name === "check" && p.status === "fail")) return "a check failed";
-  return has("held") ? "held for your yes" : has("denied") ? "so it was not done" : has("unknown") ? "nobody knows yet" : crash ? "a new worker finished it" : has("failed") ? "it did not work" : has("open") ? "under way" : calls.length ? "done" : "nothing yet";
+  return has("held") ? (asked === "expired" ? "your answer did not come in time" : asked === "denied" ? "you said no" : asked === "approved" || asked === "used" ? "you said yes" : "held for your yes") : has("denied") ? "so it was not done" : has("unknown") ? "nobody knows yet" : crash ? "a new worker finished it" : has("failed") ? "it did not work" : has("open") ? "under way" : calls.length ? "done" : "nothing yet";
 }
 // One sentence under the title. Usually the model's own words; when the rules stepped in, what they did.
 function gloss(d: StepDetail, o?: Op) {

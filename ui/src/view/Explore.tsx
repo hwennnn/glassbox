@@ -108,6 +108,7 @@ function Steps() {
   const t = data.total;
   return (
     <div className="finder">
+      <button className="skip" onClick={() => document.querySelector<HTMLElement>(".grid tbody button")?.focus()}>To the first step</button>
       <Facets data={data} f={f} set={set} />
       <div className="found-steps">
         <Playing />

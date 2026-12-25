@@ -12,6 +12,7 @@ tests/test_sql.py tries each hole:
    question runs in a process of its own, because only a process can be stopped at any moment.
 """
 
+import difflib
 import json
 import math
 import re
@@ -152,6 +153,10 @@ def ask(conn: sqlite3.Connection, sql: str) -> dict[str, Any]:
     """
     word = re.match(r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*(\w*)", sql, re.S)
     if word is None or word[1].upper() not in FIRST_WORDS:
+        typed = word[1].upper() if word else ""
+        near = difflib.get_close_matches(typed, FIRST_WORDS, 1, 0.7)
+        if near:
+            raise Refused(f"{typed} is not a word of SQL. Do you mean {near[0]}?")
         raise Refused(f"only {', '.join(FIRST_WORDS)} can be asked here")
     table.catch_up(conn)
     command = [sys.executable, "-m", "lab.traces.ask"]

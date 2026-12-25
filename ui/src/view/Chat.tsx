@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client.ts";
-import type { Approval, RunDetail } from "../api/types.ts";
+import type { Approval, LabEvent, RunDetail } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
 import { money, when } from "../lib/format.ts";
+import { useLoad } from "../lib/hooks.ts";
 import { sayNext } from "../lib/guides.ts";
 import { buildActs, buildLine, finding, plainKey, tooLate, type Act } from "../lib/story.ts";
 import { callsOf, named } from "../lib/words.ts";
@@ -11,11 +12,13 @@ import { because } from "./Chose.tsx";
 import { titled } from "./Agent.tsx";
 import { useLab } from "./context.ts";
 
-type Item = Act | { kind: "me" | "it"; key: string; seq: number; text: string; note?: string; step?: number } | { kind: "ask"; key: string; seq: number; ask: Approval };
+type Item = Act | { kind: "me" | "it"; key: string; seq: number; text: string; note?: string; step?: number; old?: boolean } | { kind: "ask"; key: string; seq: number; ask: Approval };
+const NONE: LabEvent[] = [];
 export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
   const { snap, told, act, lesson, variant, look } = useLab();
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const from = run.run.parent_run_id, parent = useLoad(from ? `past/${from}` : null, 0, async () => { const p = await api.run(from!); const until = p.steps.find((x) => x.step === run.run.forked_at_step)?.first_seq ?? 0; return (await api.events(p.run.session_id)).filter((e) => (e.run_id === from || e.run_id === null) && e.seq < until); }), before = parent.data ?? NONE;
   const items = useMemo(() => {
     const out: Item[] = bot ? [] : [{ kind: "me", key: "goal", seq: -1e9, text: run.run.goal }];
     out.push(...buildActs(buildLine(run, snap.events, snap.session!.guards, told)));
@@ -27,9 +30,11 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
       else if (e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary)) out.push({ kind: "me", key: `e${e.seq}`, seq: -1e9 + 1, text: e.summary.slice(7) });
     }
     for (const m of snap.world?.mail ?? []) if (m.run_id === run.run.id && m.step && /^owner@/.test(String(m.to))) out.push({ kind: "it", key: `m${m.id}`, seq: at(m.step) + 0.1, text: String(m.body ?? ""), note: `By mail: ${m.subject}`, step: m.step });
+    // A copy has the past of the run it came from, so what you said then counts here too.
+    if (!bot) for (const e of before) if (e.type === "owner.said" || (e.type === "message" && e.actor === "owner") || (e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary))) out.push({ kind: "me", key: `b${e.seq}`, seq: -1e8 + e.seq, text: e.summary.replace(/^OWNER: /, ""), old: true });
     for (const a of run.approvals) out.push({ kind: "ask", key: a.id, seq: at(a.step) + 0.2, ask: a });
     return out.sort((a, b) => a.seq - b.seq);
-  }, [run, snap.events, snap.world, snap.session, told, bot]);
+  }, [run, snap.events, snap.world, snap.session, told, bot, before]);
   // Stay at the newest line. A card can grow after it is there, so watch the height.
   useEffect(() => {
     const el = box.current!, down = () => el.scrollTo(0, el.scrollHeight);
@@ -63,9 +68,9 @@ function Did({ a }: { a: Act }) {
   const inside = <><Icon name={a.icon} /><span><b>{a.text}</b>{a.more}</span>{a.from > 0 && <span className="ref">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
   return a.from > 0 ? <button className={`act ${a.tone}`} onClick={() => openStep(a.run, a.from)}>{inside}</button> : <p className={`act ${a.tone}`}>{inside}</p>;
 }
-function Said({ i: { kind, text, note, step }, run }: { i: { kind: "me" | "it"; text: string; note?: string; step?: number }; run: string }) {
+function Said({ i: { kind, text, note, step, old }, run }: { i: { kind: "me" | "it"; text: string; note?: string; step?: number; old?: boolean }; run: string }) {
   const { openStep } = useLab();
-  return <article className={kind} aria-label={kind === "me" ? "You" : "The agent"}>{note && <small>{note}</small>}{text}{step && <button className="ref" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
+  return <article className={old ? `${kind} old` : kind} aria-label={kind === "me" ? "You" : "The agent"}>{(note || old) && <small>{note ?? "Said before the copy was made"}</small>}{text}{step && <button className="ref" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
 }
 
 const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "The question ran out", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
@@ -95,7 +100,7 @@ function Ask({ a }: { a: Approval }) {
   if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{a.state === "expired" && tooLate(snap.events, a.id) ? "Your answer came too late" : DONE[a.state]}</b>{a.state === "expired" ? (q.big ? `, so ${q.big} was not paid` : "") : q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
   // The clock of the lab can jump, so a question can run out while you read it.
   const gone = !!a.expires_at && snap.session!.clock.now > a.expires_at, before = run?.approvals.findLast((x) => x.state === "expired" && x.args_hash === a.args_hash);
-  const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined));
+  const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined).catch((e: Error) => { throw /already expired/.test(e.message) ? new Error("This question ran out. If it is still needed, it asks you again.") : e; }));
   const button = (d: Parameters<typeof api.decide>[1], name: string, main = false) => <button className={main ? "btn pri" : "btn line"} disabled={atSim !== null || (d === "answer" && !answer.trim())} onClick={decide(d)}>{name}</button>;
   return (
     <article className="ask" data-tip="ask" aria-label="It asks you">

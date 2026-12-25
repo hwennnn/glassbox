@@ -65,7 +65,7 @@ function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys:
       if (!m || /^(WAITING FOR APPROVAL|DENIED)/.test(m[3]!)) { call = null; continue; }
       const state: Call["state"] = e.status === "fail" && !/^UNKNOWN/.test(m[3]!) ? "failed" : /^UNKNOWN/.test(m[3]!) ? "unknown" : "done";
       const slow = call && at - call.at > 60;
-      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : /^settle (unknown|refund)$/.test(m[1]) && !keys ? "sent again, with a new key" : m[1] === "settle refund" && late ? "looked at the bank first" : m[1] === "settle unknown" && late ? "looked at the bank first: it was paid" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
+      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : /^settle (unknown|refund)$/.test(m[1]) && !keys ? "sent with a new key" : m[1] === "settle refund" && late ? "looked at the bank first" : m[1] === "settle unknown" && late ? "looked at the bank first: it was paid" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
       call = null;
     } else if (e.type === "phase.checkpoint" && e.status === "ok") add({ kind: "system", text: "Saved the step", small: "", from: at, to: at });
   }
@@ -81,25 +81,27 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
   // The lab numbers workers over all runs. Here the first worker of this run is worker 1.
   const crew = [...new Set(mine.flatMap((e) => (e.type === "phase.claim" ? (workerIn(e.summary) ?? []) : [])))];
   const thaw = mine.find((e) => e.type === "worker.thaw");
+  // With the lease checked, everything that the late worker writes is refused, so no work after it woke up is its own.
+  const stray = guards.lease_fencing === false;
   const byStep = new Map<number, LabEvent[]>();
   for (const e of mine) if (e.step !== null) byStep.set(e.step, [...(byStep.get(e.step) ?? []), e]);
   const out: Item[] = [];
 
   const spansOf = (row: Row, s: StepSummary, did: Did, calls: Call[]): Span[] => {
     const evs = byStep.get(s.step) ?? [], cuts = [0];
-    evs.forEach((e, i) => { if (i && ((e.type === "phase.claim" && /took over/.test(e.summary)) || (thaw && e.seq > thaw.seq && evs[i - 1]!.seq < thaw.seq && /^phase\./.test(e.type)))) cuts.push(i); });
+    evs.forEach((e, i) => { if (i && ((e.type === "phase.claim" && /took over/.test(e.summary)) || (thaw && stray && e.seq > thaw.seq && evs[i - 1]!.seq < thaw.seq && /^phase\./.test(e.type)))) cuts.push(i); });
     const base = { type: "step" as const, run: row.run, step: s, said: named(s.title), did, tries: cuts.length };
     if (!evs.length) return [{ ...base, key: `${row.run}/${s.step}`, seq: row.steps.length > 1 ? s.first_seq : row.seq, text: did.text, small: did.small, kind: kindOf(did, calls), tone: did.tone, from: s.at_sim, to: s.at_sim, worker: 0, by: "", pieces: [], cost: s.cost, back: false, last: true }];
     const spans = cuts.map((from, i): Span => {
       const part = evs.slice(from, cuts[i + 1]), lastOne = i === cuts.length - 1, first = part[0]!;
       const work = part.filter((e) => /^(phase|attempt|fault|breaker)/.test(e.type)), start = (work[0] ?? first).at_sim, end = (work.at(-1) ?? first).at_sim;
-      const late = !!thaw && first.seq > thaw.seq && first.type !== "phase.claim";
+      const late = !!thaw && stray && first.seq > thaw.seq && first.type !== "phase.claim";
       // After a day the bank has forgotten the key, so the engine looks before it pays.
       const began = evs.find((e) => e.type === "phase.intent")?.at_sim, long = began !== undefined && end - began >= 86400;
       const cut = !lastOne && !late, pieces = piecesOf(part, `${s.step}.${i}`, end, cut, guards.idempotency_keys !== false, long);
       const asked = pieces.some((p) => p.asked), again = i > 0 && !asked, some = (re: RegExp) => part.some((e) => re.test(e.summary));
       const own = i > 0 || cut ? callsOf(part) : calls, d = i > 0 || cut ? tell(own, s.title) : did;
-      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? (guards.idempotency_keys === false ? "Paid again, without knowing" : long ? "Looked at the bank, then went on" : "Asked again, then went on") : some(/Settled/) ? "Could not find out, and went on" : part.some((e) => e.type === "worker.crashed") ? "Read it back, and could not go on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
+      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? (guards.idempotency_keys === false ? "Sent it with a new key, then went on" : long ? "Looked at the bank, then went on" : "Asked again, then went on") : some(/Settled/) ? "Could not find out, and went on" : part.some((e) => e.type === "worker.crashed") ? "Read it back, and could not go on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : i > 0 && !own.length && !part.some((e) => e.type === "phase.decide") ? "Thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
       const who = late ? workerIn(thaw!.summary) : workerIn(mine.findLast((e) => e.type === "phase.claim" && e.seq <= (part.find((x) => x.type === "phase.claim") ?? first).seq)?.summary ?? "");
       return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, by: who ?? "", pieces, cost: null, back: again, last: lastOne };
     });

@@ -94,6 +94,7 @@ kbd { font: 12.5px var(--ui); background: var(--sunk); border-radius: 4px; paddi
 .coach { display: flex; align-items: center; gap: 12px; padding: 5px 14px; min-height: 38px; flex: none; border-bottom: 1px solid var(--line); }
 .coach .now { color: var(--accent-ink); font-weight: 600; margin-right: 5px; }
 .coach .of { color: var(--faint); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; } .coach .link { white-space: nowrap; font-weight: 400; font-size: 12.5px; }
+.coach.end .rule { font-weight: 600; font-size: 15px; margin-bottom: 3px; } .coach.end .rule small { font-weight: 400; color: var(--soft); font-size: 12.5px; margin-right: 6px; } .me.old { opacity: .65; } .me.old small { display: block; font-size: 12px; color: var(--soft); }
 .coach.end { padding: 10px 14px; gap: 18px; background: var(--side); }
 .endings { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1; }
 .endings p { display: flex; gap: 9px; }
@@ -460,3 +461,14 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .verdict + .lead { margin-bottom: 10px; }
 .grid .who { white-space: nowrap; min-width: 84px; }
 .own .grid .link { overflow-wrap: anywhere; text-align: left; }
+/* The sum of a refused call. */
+.kv.sum { max-width: 340px; margin: 4px 0 14px; } .kv.sum > div { display: grid; grid-template-columns: 1fr auto; } .kv.sum dt { width: auto; } .kv.sum dd { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .coach.end .rule small { display: block; } .coach.end > .link { display: none; } .coach.end .grow { flex: 1 1 100%; } .coach.end .rule { font-size: 14px; } }
+.says .btn { margin-top: 10px; }
+/* A low window, or a zoomed one, needs its room for the steps. */
+@media (max-height: 520px), (max-width: 480px) { .run .lane { display: none; } }
+/* On a phone a row of the shop is a small card: the name and the amount first, the rest under it. */
+@media (max-width: 560px) { .shop > section .grid thead { display: none; } .shop > section .grid tr { display: flex; flex-wrap: wrap; gap: 1px 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); } .shop > section .grid td { border: 0; padding: 0 !important; height: auto; width: auto; } .shop > section .grid td.wide { order: -2; flex: 1 1 55%; font-weight: 600; } .shop > section .grid td.num { order: -1; } .shop > section .grid td.num:last-child { order: 9; } .shop > section .grid td.num:last-child:not(:empty)::before { content: "step "; color: var(--faint); } }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 14px; top: 6px; z-index: 9; background: var(--panel); border: 1px solid var(--accent); border-radius: 7px; padding: 5px 11px; }
+@container (max-width: 480px) { .cut-out { font-size: 0; } }
+@media (max-width: 760px) { .wide-table { overflow-x: auto; } .wide-table table { min-width: 480px; } .wide-table :is(td, th) { overflow-wrap: normal; word-break: normal; } }

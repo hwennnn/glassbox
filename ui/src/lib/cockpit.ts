@@ -39,7 +39,7 @@ export function sayHealth(h: Cockpit["health"], run: Pick<RunRow, "pause_mode">,
   const w = h.worker, lease = h.lease_left === null ? "" : `lease ${secs(h.lease_left)}`;
   const again = [h.takeovers && plural(h.takeovers, "takeover"), h.retries && plural(h.retries, "retry", "retries")].filter(Boolean).join(", ");
   if (h.state === "failed" && h.undone) return { value: "Not done, all taken back", short: "Taken back", note: again, tone: "" };
-  if (["done", "failed", "cancelled"].includes(h.state)) return { value: { done: "Finished", failed: "Failed", cancelled: "Stopped by you" }[h.state as "done"], short: { done: "Finished", failed: "Failed", cancelled: "Stopped" }[h.state as "done"], note: h.undone === false ? "taken back, but not right" : again || "no worker needed", tone: h.state === "failed" ? "bad" : "" };
+  if (["done", "failed", "cancelled"].includes(h.state)) return { value: { done: "Finished", failed: "Failed", cancelled: "Stopped by you" }[h.state as "done"], short: { done: "Finished", failed: "Failed", cancelled: "Stopped" }[h.state as "done"], note: h.undone === false ? "not cleanly taken back" : again || "no worker needed", tone: h.state === "failed" ? "bad" : "" };
   if (stopped) return { value: "Everything is stopped", short: "Stopped", note: "by the kill switch", tone: "bad" };
   if (h.state === "needs_you") return { value: "Waits for you", short: "Needs you", note: "no worker, no cost", tone: "warn" };
   if (h.state === "parked") return { value: h.wake_at ? `Asleep until ${when(h.wake_at).split(" ")[0]} ${hour(h.wake_at)}` : "Asleep until mail comes", short: "Asleep", note: "no worker, no cost", tone: "" };

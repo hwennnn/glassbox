@@ -9,6 +9,8 @@ import { useLab } from "./context.ts";
 // that the page names can be opened while the page stays.
 type To = { doc: string; page?: string; q?: string };
 export function Page() {
+  // After it closes, the keyboard is back where it was.
+  useEffect(() => { const from = document.activeElement as HTMLElement | null; return () => { requestAnimationFrame(() => { if (document.activeElement === document.body && from?.isConnected) from.focus({ preventScroll: true }); }); }; }, []);
   const { route, go } = useLab();
   const path = route.doc!;
   const from = path.endsWith(".md") ? null : route.page;

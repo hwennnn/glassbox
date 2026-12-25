@@ -68,7 +68,7 @@ export function ImproveView() {
     <div className="improving">
     <section className="improve d" aria-label="Getting better" aria-busy={!!busy}>
       <h2>{!over ? "A month of small jobs" : "Getting better, and proving it"}</h2>
-      <p className="sub">{!over ? `${done} of ${runs.length} jobs are finished. The model makes the mistakes that models make.` : `${runs.length} jobs are finished. A change to the agent may ship only when it is better, and not by luck.`}</p>
+      <p className="sub">{!over ? `${done} of ${runs.length} jobs are finished. The model makes the mistakes that models make.` : `${plural(runs.length, "job")} of this lesson ${runs.length === 1 ? "is" : "are"} finished. A change to the agent may ship only when it is better, and not by luck.`}</p>
       <div className="flow" role="tablist" aria-label="Stages">{STAGES.map(([id, name]) => <button key={id} role="tab" aria-selected={stage === id} data-tip={`tab-${id}`} onClick={() => to(id)}><b>{name}</b><span>{under[id]}</span></button>)}</div>
       {busy && <p className="note" role="status">{busy}. Every case runs several times, so this takes a few seconds.</p>}
       <fieldset disabled={!!busy}>
@@ -109,7 +109,7 @@ function Rail({ v, chosen, open }: { v: Improve; chosen: string | undefined; ope
       <ol>{v.versions.map((x) => {
         const c = v.candidates.find((y) => y.id === x.from_candidate);
         const [word, tone] = x.state === "live" ? ["live", "good"] : x.state === "canary" ? [`on trial, ${Math.round(x.share * 100)}%`, "good"] : c ? [c.state === "draft" ? "candidate" : WORD[c.state], TONE[c.state] ?? ""] : [x.state === "retired" ? "replaced" : "", ""];
-        const inside = <><span><b>{x.version}</b> {word && <span className={`pill ${tone}`}>{word}</span>}</span><span>{c ? clean(c.title) : "The one it began with"}</span>{x.runs > 0 && <small>{plural(x.runs, "job")}, {v.clusters.length ? `${x.bad_runs} went wrong` : "not read yet"}</small>}</>;
+        const inside = <><span><b>{x.version}</b> {word && <span className={`pill ${tone}`}>{word}</span>}</span><span>{c ? clean(c.title) : "The one it began with"}</span>{x.runs > 0 && <small>{plural(x.runs, "run")} in the whole lab, {v.clusters.length ? `${x.bad_runs} went wrong` : "not read yet"}</small>}</>;
         return <li key={x.version} data-state={x.state}>{c?.report ? <button aria-current={c.id === chosen ? "true" : undefined} onClick={() => open(c.id)}>{inside}</button> : <div>{inside}</div>}</li>;
       })}</ol>
       {v.candidates.length === 0 && <p className="soft">A change that you try becomes a new version here.</p>}

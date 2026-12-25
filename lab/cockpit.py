@@ -358,13 +358,11 @@ def health_of(conn: sqlite3.Connection, run: Run, cfg: dict[str, Any]) -> Row:
         "SELECT count(*) FROM event WHERE run_id = ? AND type = 'phase.claim' AND summary LIKE '%took over from%'",
         (run.id,),
     ).fetchone()[0]
-    undone = conn.execute(
-        "SELECT status FROM event WHERE run_id = ? AND type = 'undo.done' ORDER BY seq DESC LIMIT 1", (run.id,)
-    ).fetchone()
+    tried = conn.execute("SELECT 1 FROM event WHERE run_id = ? AND type = 'undo.done'", (run.id,)).fetchone()
     leased = run.state == "running" and run.lease_expires_at is not None
     return {
         "state": run.state,
-        "undone": undone["status"] == "ok" if undone else None,  # taken back, and nothing wrong is left
+        "undone": run.outcome == "taken_back" if tried else None,  # taken back, and nothing wrong is left
         "worker": dict(worker) if worker else None,
         "lease_left": max(0.0, (run.lease_expires_at or 0) - now) if leased else None,
         "lease_seconds": cfg["lease_seconds"],

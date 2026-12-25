@@ -47,7 +47,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       const small = next.some((x) => /simply done again/.test(x.summary)) ? "it did the last thing again, without looking"
         : kept && !/bank_refund/.test(settled?.summary ?? "") ? "it read the saved answer, and did nothing twice"
           : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox before it did anything"
-            : /bank_refund/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked for the money back again with a new key, so the bank cannot know it is the same" : late ? "it looked at the bank first, before it took anything back" : "it asked the bank again to pay it back, with the same key") : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it sent the payment again with a new key, so the bank cannot know it is the same" : late ? "it looked at the bank first, before it paid anything" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nobody had written that it was about to act, so it did the last thing again" : "it goes on from the last saved line";
+            : /bank_refund/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked for the money back with a new key, so the bank cannot know an earlier try" : late ? "it looked at the bank first, before it took anything back" : "it asked the bank again to pay it back, with the same key") : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it sent the payment with a new key, so the bank cannot know an earlier try" : late ? "it looked at the bank first, before it paid anything" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nobody had written that it was about to act, so it did the last thing again" : "it goes on from the last saved line";
       return { icon: "over", text: "A new worker took over", small, part: "happened" };
     }
     case "phase.compact": { const m = /(\d+) -> (\d+) tokens/.exec(s); return m && { icon: "squeeze", text: "Memory squeezed", small: `${Number(m[1]).toLocaleString("en-GB")} to ${Number(m[2]).toLocaleString("en-GB")} tokens`, part: "saw", early: true }; }
@@ -145,6 +145,8 @@ export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<strin
   mine.forEach((e, i) => {
     const m = mark(e, mine, i, guards);
     if (!m) return;
+    // The event names a run. People know it as "Helper 4", counted in the order in which the helpers began.
+    if (e.type === "digest.refused") { const n = events.filter((x) => x.type === "run.created" && x.run_id !== run).findIndex((x) => x.run_id === /^r\d+/.exec(e.summary)?.[0]); if (n >= 0) m.text = m.text.replace("a helper", `Helper ${n + 1}`); }
     if (m.icon === "x" && /w-\d+/.test(e.summary)) { const w = /w-\d+/.exec(e.summary)![0]; if (dead.has(w)) return; dead.add(w); } // two events tell one death
     const first = e.step !== null && r.steps.find((s) => s.step === e.step)?.first_seq;
     rows.push({ key: `e${e.seq}`, seq: m.early && first ? first - 0.5 : e.seq, run, icon: m.icon, text: m.text, small: m.small ?? "", tone: m.tone ?? "", steps: [], did: [], calls: [], at: e.at_sim, to: e.step ? { step: e.step, part: m.part ?? "happened" } : null });

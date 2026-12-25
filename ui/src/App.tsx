@@ -9,6 +9,7 @@ import { buildLine, star, type Told } from "./lib/story.ts";
 import { callOf } from "./lib/words.ts";
 import { useDetails } from "./lib/details.ts";
 import { buildTrace } from "./lib/trace.ts";
+import { wayPlayed } from "./lib/came.ts";
 import { Agent } from "./view/Agent.tsx";
 import { BotPage } from "./view/BotPage.tsx";
 import { Cockpit } from "./view/Cockpit.tsx";
@@ -130,7 +131,7 @@ export function App() {
     void api.sessions().then((all) => go({ view: to, s: all[0]?.id, left: undefined }), () => go({ view: to }));
   };
   const lab: Lab = {
-    snap, route, go, view, visit, items, details, catalog: lessons.data, lesson, variant: Number(route.v ?? 0), run, rows, told, look, atSim, setAt, act, startLesson, stopSessions,
+    snap, route, go, view, visit, items, details, catalog: lessons.data, lesson, variant: (lesson && snap.session ? wayPlayed(lesson, snap.session) : null) ?? Number(route.v ?? 0), run, rows, told, look, atSim, setAt, act, startLesson, stopSessions,
     setLook: (patch) => changeLook((old) => ({ ...old, ...patch })),
     playAll: (action) => void act(action === "play" ? "Play" : "Pause", () => Promise.all(runs.filter((r) => !isOver(r)).map((r) => api.control(r.id, action)))),
     openStep: (id, step, part) => { go({ run: id, step: String(step), part: part ?? "saw", cmp: undefined, view: ["trace", "shop", "bot", "explore"].includes(view) ? route.view : "trace" }); setPane("step"); },

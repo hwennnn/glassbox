@@ -16,7 +16,7 @@ function nameOf(p: Phase, all: Phase[], i: number, keys: boolean): Dot | null {
     case "gate": return /: ask/.test(s) ? dot("a rule asked for you", 5, "ask") : p.status === "fail" ? dot("a rule said no", 5, "bad") : null;
     case "intent": return !/list|read|get|search/.test(s) ? dot("wrote down what it will do", 1) : null;
     case "perform": return p.status === "fail" ? (/simply done again/.test(s) ? dot("did it again, without looking", 5, "bad") : dot("no answer came", 4, "warn")) : !/^(inbox|doc|supplier|order_get|file)/.test(s) ? dot("did it", 2) : null;
-    case "result": return held || denied ? null : p.status === "unknown" ? dot("nobody knows if it happened", 5, "warn") : p.status === "fail" ? dot("it did not work", 5, "bad") : p.status === "skipped" ? dot("read the saved answer", 4) : /^Settled \(settle (unknown|refund)/.test(s) && !keys ? dot("sent it again, with a new key", 5, "bad") : /^Settled/.test(s) ? dot("found out what had happened", 4) : null;
+    case "result": return held || denied ? null : p.status === "unknown" ? dot("nobody knows if it happened", 5, "warn") : p.status === "fail" ? dot("it did not work", 5, "bad") : p.status === "skipped" ? dot("read the saved answer", 4) : /^Settled \(settle (unknown|refund)/.test(s) && !keys ? dot("sent it with a new key", 5, "bad") : /^Settled/.test(s) ? dot("found out what had happened", 4) : null;
     case "check": return p.status === "fail" ? dot("a check failed", 5, "bad") : null;
     case "decide": return p.status === "skipped" && all[i - 1]?.name !== "decide" ? dot("read back its choice", 2) : null;
   }
