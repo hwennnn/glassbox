@@ -152,7 +152,9 @@ def failed(reply: Reply, *, effect: bool) -> Result:
         # A 500 after a commit looks the same as a 500 before it.
         kind = "ambiguous" if effect else "transient"
         return Result(f"ERROR {reply.status or 'no reply'}: {words}", ok=False, error=kind)
-    return Result(f"ERROR {reply.status}: {words}", ok=False, error="permanent")
+    # 422 is a clear no to the thing itself. The others say that the question was wrong, and that can be mended.
+    data = {"refused": True} if reply.status == 422 else {}
+    return Result(f"ERROR {reply.status}: {words}", data, ok=False, error="permanent")
 
 
 def _address(conn: sqlite3.Connection) -> tuple[str, int] | None:

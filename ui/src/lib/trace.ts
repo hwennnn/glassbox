@@ -15,14 +15,14 @@ export type Many = { type: "many"; key: string; seq: number; text: string; small
 export type Happening = { type: "event"; key: string; seq: number; text: string; small: string; look: "bad" | "ok" | "sleep" | "warn" | ""; at: number; to: { step: number; part: Part } | null };
 export type Item = Span | Many | Happening;
 
-const SERVICE: Record<string, string> = { bank_pay: "Bank", mail_send: "Mail", text_send: "Texts", inbox_list: "Inbox", inbox_read: "Inbox", doc_read: "Documents", doc_search: "Documents", order_get: "Orders", order_set: "Orders", supplier_list: "Suppliers", file_append: "Its files", file_read: "Its files", say: "Chat", ask_owner: "You", start_worker: "Workers", skill_read: "The shelf", skill_write: "The shelf" };
+const SERVICE: Record<string, string> = { bank_pay: "Bank", bank_refund: "Bank", van_book: "The van", message_send: "Texts", mail_send: "Mail", text_send: "Texts", inbox_list: "Inbox", inbox_read: "Inbox", doc_read: "Documents", doc_search: "Documents", order_get: "Orders", order_set: "Orders", supplier_list: "Suppliers", file_append: "Its files", file_read: "Its files", say: "Chat", ask_owner: "You", start_worker: "Workers", skill_read: "The shelf", skill_write: "The shelf" };
 const kindOf = (d: Did, calls: Call[]): Kind => (d.kind === "ask" || d.icon === "chat" ? "person" : d.kind === "wait" || d.kind === "end" ? "system" : calls.length ? "tool" : "model");
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 // One call as a line inside a step: who answered, and with what.
 function callLine(tool: string, line: string, state: Call["state"]): string {
   const at = SERVICE[tool], money = /£[\d,]+\.\d\d/.exec(line)?.[0], id = /^(?:MAIL|DOCUMENT|ORDER) (\S+?):? ?(?:$|\||:|\s)/.exec(line);
-  if (state === "failed") return `${at ?? "It"}: ${/NOT SENT/.test(line) ? "not called, still down" : "gave up"}`;
+  if (state === "failed") return `${at ?? "It"}: ${/NOT SENT/.test(line) ? "not called, still down" : /^ERROR 422: /.test(line) ? `it said no, ${line.replace(/^ERROR 422: /, "")}` : "gave up"}`;
   if (tool === "bank_pay" && money) return `Bank: ${money}`;
   if (tool === "inbox_read" && id) return `Inbox: mail ${id[1]!.replace(/:$/, "")}`;
   if (tool === "doc_read") return `Documents: ${/: Invoice (\S+)/.exec(line)?.[1]?.replace(/^/, "invoice ") ?? id?.[1]?.replace(/:$/, "") ?? "one read"}`;
@@ -33,7 +33,7 @@ function callLine(tool: string, line: string, state: Call["state"]): string {
   const text = tell([{ tool, line, state, because: "" }], tool.replaceAll("_", " ")).text;
   return at && at !== "You" ? `${at}: ${lower(text)}` : text;
 }
-const SETTLED: Record<string, string> = { "settle unknown": "asked again, with the same key", "find in outbox": "found in the outbox, not sent again", "settle say": "nobody can know, so it is not sent again" };
+const SETTLED: Record<string, string> = { "settle unknown": "asked again, with the same key", "find in outbox": "found in the outbox, not sent again", "settle refund": "asked again, with the same key", "settle say": "nobody can know, so it is not sent again" };
 
 // The parts of one attempt. Quiet phases stay out: they take no time, and the tab "Did" lists them all.
 function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys: boolean): Piece[] {
@@ -65,7 +65,7 @@ function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys:
       if (!m || /^(WAITING FOR APPROVAL|DENIED)/.test(m[3]!)) { call = null; continue; }
       const state: Call["state"] = e.status === "fail" && !/^UNKNOWN/.test(m[3]!) ? "failed" : /^UNKNOWN/.test(m[3]!) ? "unknown" : "done";
       const slow = call && at - call.at > 60;
-      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : m[1] === "settle unknown" && !keys ? "sent again, with a new key" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
+      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : /^settle (unknown|refund)$/.test(m[1]) && !keys ? "sent again, with a new key" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
       call = null;
     } else if (e.type === "phase.checkpoint" && e.status === "ok") add({ kind: "system", text: "Saved the step", small: "", from: at, to: at });
   }
@@ -97,7 +97,7 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
       const cut = !lastOne && !late, pieces = piecesOf(part, `${s.step}.${i}`, end, cut, guards.idempotency_keys !== false);
       const asked = pieces.some((p) => p.asked), again = i > 0 && !asked, some = (re: RegExp) => part.some((e) => re.test(e.summary));
       const own = i > 0 || cut ? callsOf(part) : calls, d = i > 0 || cut ? tell(own, s.title) : did;
-      const text = late ? "The late worker went on" : again ? (some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? "Asked again, then went on" : some(/Settled/) ? "Could not find out, and went on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
+      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? "Asked again, then went on" : some(/Settled/) ? "Could not find out, and went on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
       const who = late ? workerIn(thaw!.summary) : workerIn(mine.findLast((e) => e.type === "phase.claim" && e.seq <= (part.find((x) => x.type === "phase.claim") ?? first).seq)?.summary ?? "");
       return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, by: who ?? "", pieces, cost: null, back: again, last: lastOne };
     });

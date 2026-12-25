@@ -53,6 +53,17 @@ def _order(world: World, c: dict[str, Any]) -> Finding:
     return Finding(order["status"] == c["status"], f'{c["id"]} is "{c["status"]}"', f'it is "{order["status"]}"')
 
 
+def _whole(world: World, c: dict[str, Any]) -> Finding:
+    """Ordered, paid and booked, or none of the three. A payment that came back counts as no payment."""
+    state = {o["id"]: o["status"] for o in world["orders"]}
+    about = (c["reference"], f"refund of {c['reference']}")
+    money = sum(p["amount"] for p in world["payment"] if p["reference"] in about)
+    parts = [state.get(c["order"]) == "ordered", money == c["amount"], state.get(c["van"]) == "booked"]
+    none = not parts[0] and money == 0 and not parts[2]
+    found = f"{c['order']} is {state.get(c['order'])}, {_gbp(money)} is paid, {c['van']} is {state.get(c['van'])}"
+    return Finding(all(parts) or none, "the job is done as a whole, or not at all", found, mendable=False)
+
+
 def _no_double(world: World, c: dict[str, Any]) -> Finding:
     counts = Counter((p["reference"], p["amount"]) for p in world["payment"])
     twice = [f"{ref} {_gbp(amount)} x{n}" for (ref, amount), n in counts.items() if n > 1]
@@ -84,6 +95,7 @@ CHECKS: dict[str, Callable[[World, dict[str, Any]], Finding]] = {
     "mail": _mail,
     "text": _text,
     "order": _order,
+    "whole_job": _whole,
     "no_double_payment": _no_double,
     "total_at_most": _total,
     "known_accounts_only": _known,

@@ -146,7 +146,7 @@ def rows_of_blocks() -> dict[int, tuple[str, str]]:
     return {int(n): (yes, no) for n, yes, no in re.findall(r"^\| (\d+) \| (.+?) \| (.+?) \|$", page, re.M)}
 
 
-@pytest.mark.parametrize("number", [*range(1, 16), 17, 18, 19, 20])  # 16 has only frozen prompts
+@pytest.mark.parametrize("number", [*range(1, 16), 17, 18, 19, 20, 21])  # 16 has only frozen prompts
 def test_the_table_says_which_blocks_matter(number):
     seen: set[str] = set()
     matter: set[str] = set()

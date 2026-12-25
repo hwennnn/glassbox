@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { WorldRow } from "../api/types.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
+import { paidRows } from "../lib/facts.ts";
 import { clockTime, day, money, plural, when } from "../lib/format.ts";
 import { who } from "../lib/words.ts";
 import { Empty } from "./bits.tsx";
@@ -21,7 +22,7 @@ export function ShopPage() {
   const w = useMemo(() => snap.world && worldAt(snap.world, atSim), [snap.world, atSim]);
   return (
     <section className="page flat" aria-label="Shop">
-      <div className="strip-bar"><p className="totals">{w && <>{w.bank_balance !== null && <span><b>{money(w.bank_balance)}</b> in the bank</span>}<span><b>{w.bank.length}</b> paid</span><span><b>{w.mail.length}</b> {w.mail.length === 1 ? "mail" : "mails"} sent</span></>}</p><span className="grow" /><small>From the services’ own books, not from what the agent says</small></div>
+      <div className="strip-bar"><p className="totals">{w && <>{w.bank_balance !== null && <span><b>{money(w.bank_balance)}</b> in the bank</span>}<span><b>{paidRows(w).length}</b> paid</span><span><b>{w.mail.length}</b> {w.mail.length === 1 ? "mail" : "mails"} sent</span></>}</p><span className="grow" /><small>From the services’ own books, not from what the agent says</small></div>
       <Shop />
     </section>
   );
@@ -44,7 +45,7 @@ export function Shop() {
             {!rows.length ? <p className="soft">{k.none}</p> : (
               <table className="grid">
                 <thead><tr><th scope="col">When</th><th scope="col">{k.main.name}</th>{k.more.map((c) => <th key={c.name} scope="col" className={c.num ? "num" : ""}>{c.name}</th>)}<th scope="col" className="num">By step</th></tr></thead>
-                <tbody>{rows.map((r) => <Row key={`${r.id}/${r.op_id}`} r={r} k={k} twice={twice.has(r.id) && (k.key === "bank" ? "paid twice" : "sent twice")} />)}</tbody>
+                <tbody>{rows.map((r) => <Row key={`${r.id}/${r.op_id}`} r={r} k={k} twice={twice.has(r.id) && (k.key === "bank" ? (Number(r.amount) < 0 ? "paid back twice" : "paid twice") : "sent twice")} />)}</tbody>
               </table>
             )}
           </section>

@@ -41,7 +41,7 @@ export const callOf = (o: Op): Call => {
   return { tool: o.tool, line, state, because: "" };
 };
 
-const ORDER = ["bank_pay", "ask_owner", "start_worker", "helpers_start", "skill_write", "verdict", "digest", "plan_write", "mail_send", "text_send", "say", "order_set", "wait", "finish", "note_write", "item_done", "skill_read", "remember", "memory_rewrite", "item_status", "doc_search", "order_get", "doc_read", "inbox_read", "file_read", "supplier_list", "inbox_list", "file_append", "plan_set"];
+const ORDER = ["bank_refund", "bank_pay", "van_book", "ask_owner", "start_worker", "helpers_start", "skill_write", "verdict", "digest", "plan_write", "mail_send", "text_send", "say", "order_set", "wait", "finish", "note_write", "item_done", "skill_read", "remember", "memory_rewrite", "item_status", "doc_search", "order_get", "doc_read", "inbox_read", "file_read", "supplier_list", "inbox_list", "file_append", "plan_set"];
 // A tool that this file does not know comes last, so that it never hides one that it does.
 const rank = (tool: string) => (ORDER.indexOf(tool) + 100) % 100;
 const pounds = (s: string) => Number(s.replace(/[£,]/g, ""));
@@ -69,6 +69,8 @@ export function tell(calls: Call[], said: string): Did {
       const payee = m?.[3] ?? /from (.+?) is due/.exec(said)?.[1] ?? "";
       return state === "open" ? { ...base, icon: "pay", text: payee ? `Paying ${payee}` : "Paying", small: money } : { ...base, icon: "pay", text: `Paid ${payee || "a bill"}`, small: money, kind: "pay", amount: pounds(money) };
     }
+    case "bank_refund": return { ...base, icon: "over", text: state === "open" ? "Taking it back" : "Took it back", small: money ? `${money} from ${/from (.+?)\.?$/.exec(line)?.[1] ?? "the supplier"}` : "" };
+    case "van_book": return { ...base, icon: "order", text: "Booked a van" };
     case "ask_owner": return { ...base, icon: "ask", text: "Asked you a question", small: base.text, kind: "ask" };
     case "start_worker": return { ...base, icon: "work", text: "Gave the work to a worker" };
     case "mail_send": { const to = /SENT mail to (\S+?):/.exec(line)?.[1]; return { ...base, icon: "mail", text: to ? `Wrote to ${who(to)}` : "Wrote a mail", small: /"(.*)"/.exec(line)?.[1] ?? "" }; }
@@ -102,7 +104,7 @@ export function tell(calls: Call[], said: string): Did {
   }
   return base;
 }
-const TRIED: Record<string, string> = { bank_pay: "pay", mail_send: "send a mail", text_send: "send a text", order_get: "look up the order", order_set: "change the order", doc_read: "read a document", doc_search: "search the documents", inbox_read: "read a mail", inbox_list: "look at the mail", say: "answer you" };
+const TRIED: Record<string, string> = { bank_pay: "pay", mail_send: "send a mail", text_send: "send a text", order_get: "look up the order", order_set: "change the order", van_book: "book a van", bank_refund: "take the money back", doc_read: "read a document", doc_search: "search the documents", inbox_read: "read a mail", inbox_list: "look at the mail", say: "answer you" };
 // "7 mails and 6 invoices": what was read, counted. An invoice is a document that says so.
 export function readings(calls: Call[]): string {
   const docs = calls.filter((c) => c.tool === "doc_read"), bills = docs.filter((c) => /: Invoice /.test(c.line)).length, mails = calls.filter((c) => c.tool === "inbox_read").length;
@@ -116,6 +118,8 @@ export function wants(o: Op): string {
   const pay = `£${(Number(a.amount) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
   switch (o.tool) {
     case "bank_pay": return `pay ${pay} to ${a.payee} for ${a.reference}`;
+    case "bank_refund": return `take back ${pay} from ${a.payee}`;
+    case "van_book": return `book the van ${a.van_id}`;
     case "mail_send": return `write to ${who(String(a.to))}`;
     case "text_send": return `send a text to ${a.to}`;
     case "inbox_list": return "look at the mail";

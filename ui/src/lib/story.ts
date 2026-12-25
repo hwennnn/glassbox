@@ -24,6 +24,8 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
   const s = e.summary;
   switch (e.type) {
     case "worker.crashed": return { icon: "x", text: "The worker crashed", small: /DoesNotFit/.test(s) ? "the journal names a tool that this program does not have" : "on an error of its own", tone: "bad", part: "happened" };
+    case "undo.started": return mine.slice(0, i).some((x) => x.type === "undo.started") ? null : { icon: "over", text: "It takes the job back", small: `${/(\d+) thing/.exec(s)?.[1]} things were done, and the newest goes first`, tone: "warn", part: "happened" };
+    case "undo.done": return { icon: e.status === "ok" ? "done" : "warn", text: e.status === "ok" ? "Everything was taken back" : "Taken back, but not right", small: named(/WRONG: .*?, but (.*?)(?:\. WRONG|$)/.exec(s)?.[1] ?? /(\d+ message.*)/.exec(s)?.[1] ?? ""), tone: e.status === "ok" ? "" : "bad", part: "happened" };
     case "program.released": return { icon: "file", text: "A new program went live", small: "one tool has another name, and there is a step more", tone: "warn" };
     case "program.chosen": { const m = /Program (\d+) takes the run\. It began with program (\d+)/.exec(s); return m && { icon: "key", text: m[1] === m[2] ? `Program ${m[1]} goes on with it` : `Program ${m[1]} took the run`, small: m[1] === m[2] ? "the one it began with" : `it began with program ${m[2]}`, part: "happened" }; }
     case "fault.kill": case "worker.kill":
@@ -38,9 +40,9 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       const first = same().find((x) => x.type === "phase.intent");
       const late = first && e.at_sim - first.at_sim >= 86400;
       const small = next.some((x) => /simply done again/.test(x.summary)) ? "it did the last thing again, without looking"
-        : kept ? "it read the saved answer, and did nothing twice"
+        : kept && !/bank_refund/.test(settled?.summary ?? "") ? "it read the saved answer, and did nothing twice"
           : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox before it did anything"
-            : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked the bank again with a new key, so the bank cannot know it is the same" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
+            : /bank_(pay|refund)/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked the bank again with a new key, so the bank cannot know it is the same" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
       return { icon: "over", text: "A new worker took over", small, part: "happened" };
     }
     case "phase.compact": { const m = /(\d+) -> (\d+) tokens/.exec(s); return m && { icon: "squeeze", text: "Memory squeezed", small: `${Number(m[1]).toLocaleString("en-GB")} to ${Number(m[2]).toLocaleString("en-GB")} tokens`, part: "saw", early: true }; }
@@ -59,7 +61,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       if (/^STUCK/.test(s)) return { icon: "over", text: "It was going in circles", small: `${/last (\d+) steps/.exec(s)?.[1] ?? "The last"} steps brought nothing new, so it was told`, tone: "warn", part: "happened" };
       return { icon: "warn", text: /rule is broken/.test(s) ? "A rule was broken" : "It said done, and it was not", small: finding(s), tone: "bad", part: "happened" };
     case "budget.refused": { const m = /\$(-?[\d.]+) free/.exec(s); return { icon: "money", text: "Out of money", small: Number(m?.[1]) < 0 ? "the limit was already broken" : "stopped before the call went out", tone: "bad", part: "happened" }; }
-    case "run.failed": return same().some((x) => x.type === "budget.refused") ? null : { icon: "stop", text: "Gave up", small: s.replace("Step limit of", "the limit of").replace(" reached", " steps was reached"), tone: "bad" };
+    case "run.failed": if (/^The job cannot be done/.test(s)) return { icon: "stop", text: "The job was not done", small: /ERROR \d+: (.*?)\./.exec(s)?.[1] ?? "" }; return same().some((x) => x.type === "budget.refused") ? null : { icon: "stop", text: "Gave up", small: s.replace("Step limit of", "the limit of").replace(" reached", " steps was reached"), tone: "bad" };
     case "run.done": { const m = /Done: (\d+) of (\d+) checks/.exec(s); const all = m?.[1] === m?.[2]; if (mine.slice(i).some((x) => x.type === "job.session")) return { icon: "done", text: "This shift is over", small: "the job goes on" }; if (mine.slice(0, i).some((x) => x.type === "run.done")) return { icon: "warn", text: "Finished a second time", small: "the late worker went through it again", tone: "bad" }; return { icon: all ? "done" : "warn", text: all ? "Finished" : "Finished, but not everything is right", small: m && m[2] !== "0" ? `${m[1]} of ${m[2]} checks hold in the shop` : m ? "" : "nobody checked", tone: all ? "" : "warn" }; }
     case "run.cancelled": return { icon: "stop", text: "You stopped it" };
     case "run.woke": {

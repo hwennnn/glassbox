@@ -12,7 +12,22 @@ import sqlite3
 from dataclasses import asdict
 from typing import Any
 
-from lab import agents, blobs, clock, config, events, faults, journal, leases, programs, runs, settings, turns, volume
+from lab import (
+    agents,
+    blobs,
+    clock,
+    config,
+    events,
+    faults,
+    journal,
+    leases,
+    programs,
+    runs,
+    settings,
+    turns,
+    undo,
+    volume,
+)
 from lab.calls import ModelCall, TooBig
 from lab.db import new_id, tx
 from lab.heal import evaluator, stuck
@@ -171,10 +186,43 @@ class Worker:
                 self.between_phases()  # the last look at cancel and at the kill switch before an effect
                 tool = programs.tool_for(self.session, self.program, tools, asked["name"])
                 entry = Operation(context, tool, asked["name"], asked["args"], self.cfg).run()
+            if undo.refused(entry) and self._whole_or_nothing():
+                why = f"{asked['name']} was refused: {entry.payload['result']['text'].splitlines()[0]}"
+                self.end("failed", f"The job cannot be done. {why}. {self._take_back(why)}")
             result = entry.payload["result"]
             if result["then"] and then is None:
                 then = {"do": result["then"], "op_id": entry.op_id, "ok": result["ok"], **result["data"]}
         return then
+
+    def _whole_or_nothing(self) -> bool:
+        return self.cfg["all_or_nothing"] and self.session.on("undo")
+
+    def _take_back(self, why: str) -> str:
+        """Run the opposite of each thing that was done, newest first. Returns what came of it, in words.
+
+        Nothing here remembers how far it came. The list is made from the journal, and an opposite that is in the
+        journal already is read back, so a new worker may simply begin at the top.
+        """
+        back, stays = undo.plan(self.conn, self.run)
+        self._emit("undo.started", f"{why}. {len(back)} thing(s) to take back, newest first", "info")
+        failed = []
+        for opposite in back:
+            # A wish to stop must not stop this half way, so it counts as settling what was under way.
+            name = undo.op_id(self.run, self.run.step, opposite)
+            context = Context(self.conn, self.session, self.run, self.run.step, name, cancelling=True)
+            entry = Operation(context, opposite.tool, opposite.tool.name, opposite.args, self.cfg).run()
+            if not entry.payload["result"]["ok"]:
+                failed.append(f"{opposite.of.tool}: {entry.payload['result']['text'].splitlines()[0]}")
+        words = f"{len(back) - len(failed)} of {len(back)} things were taken back"
+        words += f". Not taken back: {'; '.join(failed)}" if failed else ""
+        words += f". {len(stays)} message(s) went out and stay out" if stays else ""
+        if self.session.on("evaluator"):  # the same judge as for a job that is done
+            world = client.world(self.conn, self.session.id, "all")
+            wrong = [f for f in evaluator.judge(world, self.run.acceptance, "done") if not f["ok"]]
+            words += "".join(f". WRONG: {f['says']}, but {f['found']}" for f in wrong)
+            failed += [f["says"] for f in wrong]
+        self._emit("undo.done", words, "fail" if failed else "ok")
+        return words
 
     def checkpoint(self, reply: Entry) -> None:
         """Save the state in one piece. It is only a shortcut for people and forks; the journal could rebuild it."""
@@ -454,7 +502,7 @@ class Worker:
         notes = []
         tools = {tool.name: tool for tool in self.agent.tools}
         for op_id, op in fold(journal.read(self.conn, self.run.id)).ops.items():
-            if op["phase"] in journal.CLOSED or op["phase"] == "held":
+            if op["phase"] in journal.CLOSED or op["phase"] == "held" or ":undo-" in op_id:
                 continue
             context = Context(self.conn, self.session, self.run, self.run.step, op_id, cancelling=True)
             try:
@@ -470,6 +518,15 @@ class Worker:
             if op["phase"] in ("result", "reconciled") and t in tools and tools[t].kind == "effect"
         ]  # fmt: skip
         words = "Cancelled. " + (" ".join(notes) or "Nothing was under way.")
+        if effects and self._whole_or_nothing():
+            try:
+                self.end("cancelled", f"{words} {self._take_back('You said stop')}.")
+            except NotNow as error:
+                self._let_go(str(error))
+            except NeedsPerson as error:
+                self.hand_over(str(error))
+            except ComeBackLater as error:
+                self.park_mid_step(str(error))
         if effects:
             words += f" {len(effects)} thing(s) done before stay done."
         self.end("cancelled", words)

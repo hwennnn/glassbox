@@ -19,4 +19,8 @@ def rules(conn: sqlite3.Connection, session: Session, run: Run) -> str:
     return RULES
 
 
+# The same bookkeeper, who can also book a van. A tool of its own, so that the other lessons keep their prompt.
+ERRANDS = add(
+    Agent(name="errands", tools=[*records.TOOLS, *records.VANS, *bank.TOOLS, *post.TOOLS, *own.TOOLS], rules=rules)
+)
 CLOSER = add(Agent(name="closer", tools=[*records.TOOLS, *bank.TOOLS, *post.TOOLS, *own.TOOLS], rules=rules))

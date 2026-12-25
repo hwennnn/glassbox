@@ -29,7 +29,7 @@ const ALL: [string, [View, string][]][] = [
 export function Sidebar({ open, flip, search }: { open: boolean; flip: (() => void) | null; search: () => void }) {
   const { snap, view, visit, run, route } = useLab();
   const fired = useFired(), need = useNeed();
-  const world = route.s ? snap.world : null, paid = world?.bank.filter((r) => r.run_id).length ?? 0;
+  const world = route.s ? snap.world : null, paid = world?.bank.filter((r) => r.run_id && Number(r.amount) > 0).length ?? 0;
   const twice = !!world && (["bank", "mail", "texts"] as const).some((k) => twiceIn(world[k]).size > 0);
   const more: Partial<Record<View, string>> = { trace: route.s && run ? num(run.steps.length) : "", monitor: need ? `${need} ${need === 1 ? "needs" : "need"} you` : fired ? `${fired} new` : "", shop: twice ? "twice" : paid ? `${paid} paid` : "" };
   return (

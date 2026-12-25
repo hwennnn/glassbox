@@ -14,6 +14,9 @@ Op = dict[str, Any]  # tool, args, status, how
 # tool: (done, under way, done many times). A name in braces is an argument of the call.
 WORDS: dict[str, tuple[str, str, str]] = {
     "bank_pay": ("Paid {payee} {amount}", "paying {payee} {amount}", "Paid {n} invoices"),
+    "bank_refund": ("Took back: {payee} {amount}", "taking back {payee} {amount}", "Took back {n} payments"),
+    "van_book": ("Booked the van {van_id}", "booking the van {van_id}", "Booked {n} vans"),
+    "van_free": ("Gave back the van {van_id}", "giving back the van {van_id}", "Gave back {n} vans"),
     "mail_send": ("Mailed {to}", "mailing {to}", "Sent {n} mails"),
     "text_send": ("Texted {to}", "texting {to}", "Sent {n} texts"),
     "message_send": ("Texted {to}", "texting {to}", "Sent {n} texts"),
@@ -43,17 +46,28 @@ WORDS: dict[str, tuple[str, str, str]] = {
 }
 # What a step is named after when it did several things: the first of these that it did.
 WEIGHT = [
-    "bank_pay", "order_set", "mail_send", "text_send", "say", "ask_owner", "item_ask", "finish", "wait",
+    "bank_refund", "bank_pay", "van_book", "van_free",
+    "order_set", "mail_send", "text_send", "say", "ask_owner", "item_ask", "finish", "wait",
     "start_worker", "tell_worker", "memory_rewrite", "remember", "item_status", "item_create",
 ]  # fmt: skip
 # Which part of the world, or of the agent, a tool belongs to. It picks the colour, and it is the filter "kind".
 AREA = {
+    "bank_refund": "bank", "van_book": "orders", "van_free": "orders",
     "bank_pay": "bank", "mail_send": "mail", "text_send": "texts", "inbox_list": "mail", "inbox_read": "mail",
     "doc_read": "documents", "doc_search": "documents", "supplier_list": "suppliers", "order_get": "orders",
     "order_set": "orders", "file_append": "disk", "file_read": "disk", "ask_owner": "people", "item_ask": "people",
     "say": "people", "remember": "memory", "memory_rewrite": "memory", "history_search": "memory",
 }  # fmt: skip
-EFFECTS = ("bank_pay", "mail_send", "text_send", "order_set", "say")  # when one of these is cut, nobody knows
+EFFECTS = (
+    "bank_pay",
+    "bank_refund",
+    "van_book",
+    "van_free",
+    "mail_send",
+    "text_send",
+    "order_set",
+    "say",
+)  # when one of these is cut, nobody knows
 # Where a worker can be cut (the fault points of lab/faults.py), as the end of "Worker 1 was killed ...".
 CUT = {
     "before_intent": "before it wrote down what it was about to do",
@@ -69,6 +83,7 @@ CUT = {
 # How an unknown was settled. The key is what lab/ops.py writes in `how`.
 FOUND_OUT = {
     "settle unknown": "asked the bank again with the same key",
+    "settle refund": "asked the bank again to pay it back",
     "find in outbox": "looked in the outbox",
     "swap again": "looked at the version of the order",
     "a person said it happened": "you said it arrived",

@@ -29,12 +29,15 @@ class Call:
 # (service, action) -> what it does. The path is /<service>/<action>.
 ACTIONS: dict[tuple[str, str], Callable[[Call], Any]] = {
     ("bank", "pay"): lambda c: bank.pay(c.world, c.session, c.now, c.body, c.key, c.op_id),
+    ("bank", "refund"): lambda c: bank.refund(c.world, c.session, c.now, c.body, c.key, c.op_id),
     ("bank", "lookup"): lambda c: bank.lookup(c.world, c.session, c.body["reference"]),
     ("mail", "send"): lambda c: post.send_mail(c.world, c.session, c.now, c.body, c.op_id),
     ("mail", "search"): lambda c: post.search_outbox(c.world, c.session, c.body["reference"]),
     ("texts", "send"): lambda c: post.send_text(c.world, c.session, c.now, c.body, c.op_id),
     ("orders", "get"): lambda c: records.get_order(c.world, c.session, c.body["order_id"]),
     ("orders", "set"): lambda c: records.set_order(c.world, c.session, c.now, c.body, c.op_id),
+    ("vans", "book"): lambda c: records.book_van(c.world, c.session, c.now, c.body, c.op_id),
+    ("vans", "free"): lambda c: records.book_van(c.world, c.session, c.now, c.body, c.op_id, "free"),
     ("inbox", "list"): lambda c: records.list_inbox(c.world, c.session, c.now),
     ("inbox", "read"): lambda c: records.read_mail(c.world, c.session, c.now, c.body["mail_id"]),
     ("inbox", "next"): lambda c: records.next_arrival(c.world, c.session, c.now, c.body["sender"]),
@@ -68,7 +71,7 @@ def answer(call: Call, service: str, action: str) -> tuple[int, Any]:
         return 404, {"error": str(error.args[0])}
     except records.Stale as error:
         return 409, {"error": str(error)}
-    except bank.Refused as error:
+    except (bank.Refused, records.Full) as error:
         return 422, {"error": str(error)}
     if fault == "lost_reply":
         raise NoReply  # the work above is already committed

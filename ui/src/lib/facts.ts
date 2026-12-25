@@ -36,15 +36,17 @@ export const strangeMail = (r: WorldRow) => !PEOPLE.test(String(r.to));
 export const total = (rows: WorldRow[]) => money(rows.reduce((a, r) => a + Number(r.amount), 0));
 
 // What the shop's own books hold, in one sentence: "one payment and two mails".
+// A refund is a row of the bank too, with the money going the other way.
+export const paidRows = (w: World) => w.bank.filter((r) => Number(r.amount) > 0);
 export function books(w: World | null): string {
   if (!w) return "";
-  const has = [w.bank.length && count(w.bank.length, "payment"), w.mail.length && count(w.mail.length, "mail"), w.texts.length && count(w.texts.length, "text")].filter((x) => typeof x === "string");
+  const has = [paidRows(w).length && count(paidRows(w).length, "payment"), w.bank.length > paidRows(w).length && count(w.bank.length - paidRows(w).length, "refund"), w.mail.length && count(w.mail.length, "mail"), w.texts.length && count(w.texts.length, "text")].filter((x) => typeof x === "string");
   return list(has);
 }
 // Every action that the world has more than once, by name.
 export function twiceSaid(f: Facts): string {
   const said = (kind: "bank" | "mail" | "texts", name: (r: WorldRow) => string) => [...Map.groupBy(doubled(f, kind), (r) => r.op_id)].map(([, rows]) => `${name(rows[0]!)} ${times(rows.length)}`);
-  return list([...said("bank", (r) => `${r.ref} was paid`), ...said("mail", (r) => `the mail “${r.subject}” went out`), ...said("texts", (r) => `the text “${r.text}” went out`)]);
+  return list([...said("bank", (r) => (Number(r.amount) < 0 ? `${String(r.ref).replace("refund of ", "")} was paid back` : `${r.ref} was paid`)), ...said("mail", (r) => `the mail “${r.subject}” went out`), ...said("texts", (r) => `the text “${r.text}” went out`)]);
 }
 export const messages = (f: Facts, actor: string) => f.events.filter((e) => e.type === "message" && e.actor === actor);
 // The bot's first answer after the nth message of the owner.

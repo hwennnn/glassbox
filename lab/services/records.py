@@ -38,6 +38,27 @@ def set_order(
         return order
 
 
+class Full(Exception):
+    """A clear no. The van will not get emptier by asking again."""
+
+
+def book_van(
+    conn: sqlite3.Connection, session: str, now: float, args: dict[str, Any], op_id: str | None, wanted: str = "booked"
+) -> dict[str, Any]:
+    """A van is booked or free. Asking twice for the same is one booking."""
+    with tx(conn):
+        van = get_order(conn, session, args["van_id"])
+        if van["status"] not in ("free", "booked"):
+            raise Full(f"{van['title']} is {van['status']}")
+        if van["status"] != wanted:
+            conn.execute(
+                "UPDATE orders SET status = ?, version = version + 1, op_id = ?, at = ?"
+                " WHERE session_id = ? AND id = ?",
+                (wanted, op_id, now, session, args["van_id"]),
+            )
+        return get_order(conn, session, args["van_id"])
+
+
 def list_inbox(conn: sqlite3.Connection, session: str, now: float) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT id, sender, subject, arrives_at FROM inbox WHERE session_id = ? AND arrives_at <= ?"

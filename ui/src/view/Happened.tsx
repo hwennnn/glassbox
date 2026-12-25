@@ -23,7 +23,7 @@ export function Happened({ d }: { d: StepDetail }) {
 }
 // One action should leave one row in the shop. The services keep their own books, so they know better.
 export const timesDone = (w: World | null, op: string) => (w ? [...w.bank, ...w.mail, ...w.texts].filter((r) => r.op_id === op).length : 0);
-const HOW: Record<string, string> = { "settle say": "It was cut off while it answered. Nobody can ask the chat if the answer arrived, so it is marked as unknown, and it is not sent again.", "settle unknown": "It was cut off halfway, so the new worker asked the bank.", "find in outbox": "It was cut off halfway, so the new worker looked in the outbox first. It sends only what is not there.", "a person said it happened": "Nobody could look, so you were asked. You said it happened.", "a person said it did not happen, so it was done now": "You said it had not happened, so it was done now." };
+const HOW: Record<string, string> = { "settle say": "It was cut off while it answered. Nobody can ask the chat if the answer arrived, so it is marked as unknown, and it is not sent again.", "settle refund": "It was cut off halfway, so the new worker asked the bank again to pay the money back.", "settle unknown": "It was cut off halfway, so the new worker asked the bank.", "find in outbox": "It was cut off halfway, so the new worker looked in the outbox first. It sends only what is not there.", "a person said it happened": "Nobody could look, so you were asked. You said it happened.", "a person said it did not happen, so it was done now": "You said it had not happened, so it was done now." };
 function One({ o, d }: { o: Op; d: StepDetail }) {
   const { snap, go } = useLab();
   const c = callOf(o), did = tell([c], d.title);

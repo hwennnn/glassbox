@@ -94,6 +94,19 @@ def swap_landed(ctx: Context, args: Args) -> Result:
     return Result(f"200 OK. ORDER {args['order_id']} updated.")
 
 
+def book_van(ctx: Context, args: Args) -> Result:
+    return _van(ctx, args, "book")
+
+
+def free_van(ctx: Context, args: Args) -> Result:
+    return _van(ctx, args, "free")
+
+
+def _van(ctx: Context, args: Args, action: str) -> Result:
+    reply = call(ctx, "vans", action, args, effect=True)
+    return _order(reply.body, changed=True) if reply.ok else failed(reply, effect=True)
+
+
 def _order(order: dict, changed: bool = False) -> Result:
     line = f"ORDER {order['id']} | {order['title']} | {order['supplier']} | {order['status']}"
     line += f" | version {order['version']}"
@@ -120,5 +133,19 @@ TOOLS = [
         "orders",
         reconcile=swap_again,
         landed=swap_landed,
+    ),
+]
+# Asking twice for the same van is one booking, so an unknown is settled by asking again.
+VANS = [
+    Tool("van_book", "Book a van.", params(van_id=ID), "effect", book_van, "vans", reconcile=book_van, landed=book_van),
+    Tool(
+        "van_free",
+        "Give a van back.",
+        params(van_id=ID),
+        "effect",
+        free_van,
+        "vans",
+        reconcile=free_van,
+        landed=free_van,
     ),
 ]

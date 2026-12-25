@@ -57,6 +57,32 @@ def _paid(args: Args, payment: str | None, seen_before: bool) -> Result:
     )
 
 
+def refund(ctx: Context, args: Args) -> Result:
+    """The opposite of a payment. It has a key too: money that comes back twice is as wrong as money that goes twice."""
+    reply = call(ctx, "bank", "refund", args, key=idempotency_key(ctx), effect=True)
+    if not reply.ok:
+        return failed(reply, effect=True)
+    return _refunded(args)
+
+
+def settle_refund(ctx: Context, args: Args) -> Result | None:
+    """As for a payment: ask again with the same key, or look first when the bank has forgotten it."""
+    first_try = min(entry.at for entry in journal.of(ctx.conn, ctx.run.id, ctx.op_id))
+    if clock.now(ctx.conn, ctx.session.id) - first_try >= KEY_LIFE and ctx.session.on("idempotency_keys"):
+        reply = call(ctx, "bank", "lookup", {"reference": f"refund of {args['reference']}"})
+        if not reply.ok:
+            return failed(reply, effect=True)
+        if reply.body:
+            return _refunded(args)
+    return refund(ctx, args)
+
+
+def _refunded(args: Args) -> Result:
+    ref, amount = args["reference"], money(args["amount"])
+    pin = {f"invoice {ref}": f"PAID BACK {ref} | {args['payee']} | {amount}"}
+    return Result(f"200 OK. {ref} was paid back: {amount} from {args['payee']}.", {"pins": pin})
+
+
 def landed(ctx: Context, args: Args) -> Result:
     return _paid(args, None, True)
 
@@ -75,5 +101,15 @@ PAY = Tool(
     perform=pay,
     reconcile=settle_unknown,
     landed=landed,
+)
+REFUND = Tool(
+    name="bank_refund",
+    description="Take a payment back.",
+    parameters=PAY.parameters,
+    kind="effect",
+    service="bank",
+    perform=refund,
+    reconcile=settle_refund,
+    landed=lambda ctx, args: _refunded(args),
 )
 TOOLS = [PAY]

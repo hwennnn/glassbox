@@ -44,6 +44,8 @@ DEFAULTS: dict[str, Any] = {
     "breaker_min": 4,
     "breaker_seconds": 60,
     "breaker_wins": 2,
+    # True: the job counts only as a whole, and is taken back when a part of it cannot be done.
+    "all_or_nothing": False,
     # Leases, in simulated seconds.
     "lease_seconds": 30,
     "volume_every": 5,  # steps between automatic copies of the disk

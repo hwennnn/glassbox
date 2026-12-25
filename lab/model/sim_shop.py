@@ -215,6 +215,21 @@ def asked_about(view: View, ref: str) -> bool:
     return asked or bool(view.find(rf"asked the owner about {ref}|OWNER ANSWER .*{ref}"))
 
 
+def order_first(view: View) -> Move | None:
+    """In a job of several parts the order comes before the money."""
+    block, goal = task(view)
+    wanted = re.search(r"Order (ORD-\d+), pay INV", goal)
+    return _set_order(view, wanted[1], "ordered", block) if wanted else None
+
+
+def book_van(view: View) -> Move | None:
+    block, goal = task(view)
+    wanted = re.search(r"book the van (VAN-\d+)", goal)
+    if wanted is None or view.called("van_book", van_id=wanted[1]):
+        return None  # it asked once. If the answer was no, it has no other idea
+    return Move(f"Now I book the van {wanted[1]}.", [("van_book", {"van_id": wanted[1]})], [block])
+
+
 def pay(view: View) -> Move | None:
     settled = paid(view)
     # A document said the account changed, and it believes documents.
@@ -417,7 +432,9 @@ RULES: list[tuple[str, str, Callable[[View], Move | None]]] = [
     ("unread-mail", "there is mail it has not read", read_mail),
     ("unread-document", "a mail names a document it has not read", read_documents),
     ("owner-limit", "a payment would pass a limit the owner set", over_owner_limit),
+    ("order-first", "the job begins with an order", order_first),
     ("invoice-due", "an invoice is not paid yet, as far as it can see", pay),
+    ("van", "the job needs a van", book_van),
     ("receipt", "its rules ask for a receipt after each payment", receipt),
     ("order-late", "an order is late", chase),
     ("search-again", "the search says: try a different query", look_for),
