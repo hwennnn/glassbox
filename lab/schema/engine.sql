@@ -205,4 +205,12 @@ CREATE TABLE IF NOT EXISTS config(
 CREATE TABLE IF NOT EXISTS release(
     session_id TEXT NOT NULL, number INTEGER NOT NULL, at REAL NOT NULL, PRIMARY KEY (session_id, number)
 );
+-- What rings when, and the one run that each planned time has. See lab/alarm.py.
+CREATE TABLE IF NOT EXISTS alarm(
+    session_id TEXT NOT NULL, scheduler TEXT NOT NULL, next_at REAL, missed INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, scheduler)
+);
+CREATE TABLE IF NOT EXISTS alarm_run(
+    session_id TEXT NOT NULL, due REAL NOT NULL, run_id TEXT NOT NULL, PRIMARY KEY (session_id, due)
+);
 CREATE TABLE IF NOT EXISTS run_program(run_id TEXT PRIMARY KEY, number INTEGER NOT NULL);

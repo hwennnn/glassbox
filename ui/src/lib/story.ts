@@ -24,6 +24,8 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
   const s = e.summary;
   switch (e.type) {
     case "worker.crashed": return { icon: "x", text: "The worker crashed", small: /NoneType/.test(s) ? "the page had no text, and our code did not expect that" : /DoesNotFit/.test(s) ? "the journal names a tool that this program does not have" : "on an error of its own", tone: "bad", part: "happened" };
+    case "alarm.rang": return { icon: "clock", text: "The alarm rang", small: s.replace(/^Scheduler (\w) rang for (\w+ \d+ \w+ \d\d:\d\d):\d\d/, "scheduler $1, for $2").replace("2 time(s) before it were missed, and the rule is: skip them", "Two times before it were missed, and are skipped") };
+    case "alarm.kept": return { icon: "key", text: "The alarm rang again", small: `scheduler ${/^Scheduler (\w)/.exec(s)?.[1]}, for the same time. It has its run, so nothing was started` };
     case "fault.empty_page": return { icon: "file", text: "A page came without its text", tone: "warn", part: "happened" };
     case "run.set_back": return { icon: "clock", text: "It waits before the next try", small: `${/in (\d+ s)/.exec(s)?.[1]}, and the others may work`, part: "happened" };
     case "run.shelved": return { icon: "stop", text: "Put on the shelf", small: `${/^(\d+)/.exec(s)?.[1]} workers in a row crashed on it`, tone: "warn", part: "happened" };

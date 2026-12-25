@@ -89,7 +89,7 @@ const judged = (ok: boolean): Find => (f) => { const e = found(f, /^skill\.judge
 const lookedItself: Find = (f) => { const no = found(f, /^digest\.refused/)[0], lead = f.runs[0]?.run.id, e = no && f.events.find((x) => x.seq > no.seq && x.run_id === lead && x.type === "phase.result" && /doc_read/.test(x.summary)); return e ? { run: 0, step: e.step! } : null; };
 const failedHelpers = (s: { events: LabEvent[]; runs: RunDetail[] }) => found({ ...s, world: null }, /^dispatch\.ended .*: failed/).length;
 
-export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1], 20: [1, 0, 2], 21: [2, 1, 0], 22: [1, 0] };
+export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1], 20: [1, 0, 2], 21: [2, 1, 0], 22: [1, 0], 23: [2, 1, 0] };
 export const orderOf = (lesson: number, variants: number) => ORDER[lesson]?.filter((v) => v < variants) ?? Array.from({ length: variants }, (_, i) => i);
 
 // The lab names the ways to run a lesson after its protections. These names say what a person will see.
@@ -101,12 +101,15 @@ const WAYS: Record<number, string[]> = {
   14: ["One does everything", "Chat and work apart"], 15: ["Nobody asks who said it", "Lost notes stay lost", "Everything on"], 16: ["No proof needed", "A change must prove itself", "A model that varies"],
   17: ["Every text in every prompt", "One careless line each", "One tested line each", "The same, and nobody judges a new skill"], 18: ["One head reads all", "Helpers, and all is believed", "Helpers that all write", "Helpers, checked", "One head, and more room"],
   19: ["The end of the old chat", "A friendly note", "Contract, plan, note, checker"],
+  23: ["Each ring starts a run", "One run for each time, missed ones are skipped", "One run for each time, missed ones are made up for"],
   22: ["Try again at once, for ever", "Three tries, longer waits, and a shelf"],
   21: ["It stays half done", "Taken back, with a new key for each try", "Taken back, each thing once"],
   20: ["The newest program takes over", "It keeps its program", "The new program knows the old names"],
 };
 export const wayOf = (lesson: number, variant: number, name: string) => WAYS[lesson]?.[variant] ?? name;
 
+// Between two mornings every run is over, and the alarm is not.
+const monday = (say: Say) => tip(say, "", (s) => s.over && s.events.some((e) => /rang for Mon /.test(e.summary)));
 const released = tip("Do not answer yet. A day passes, and a new program goes live.", "", (s) => s.over || s.asks.some((a) => a.state !== "open") || has(/^program\.released/)(s));
 const G: Record<string, Tip[]> = {
   "1.0": [
@@ -452,6 +455,24 @@ const G: Record<string, Tip[]> = {
     jobEnds("Wait until it is over."),
     group(shift(0), "rules", "Open the next shift, step #, then Rules and tools. Does the note say what is still open?"),
     own((s) => `Press Plan: ${plan(s)}, and the job is called done.`),
+  ],
+  "23.2": [
+    play("Press Play. It pays the courier each morning at 8. Two schedulers ring for it."),
+    monday("Wait for Monday. The second ring starts nothing, and the machine is off all weekend."),
+    second((s) => s.events.some((e) => /hours late/.test(e.summary)) ? 1 : -1, "Now open the second run. It is for Saturday, two days late."),
+    shop,
+  ],
+  "23.1": [
+    play("Press Play. The same mornings, but what was missed is skipped."),
+    monday("Wait for Monday."),
+    second((s) => s.events.some((e) => /were missed/.test(e.summary)) ? 1 : -1, "Open the second run. It is Monday's, and it says what was skipped."),
+    shop,
+  ],
+  "23.0": [
+    play("Press Play. Now each ring starts a run."),
+    monday("Wait for Monday."),
+    second((s) => s.runs.length > 1 ? 1 : -1, "Open the second run. It is for the same Friday as the first one."),
+    shop,
   ],
   "22.1": [
     play("Press Play. Three jobs and one worker. The first job kills whoever touches it."),

@@ -55,6 +55,7 @@ _ALL = [
     Concept("program", "Program version", "A run keeps the program it began with.", 20, "lab/programs.py"),
     Concept("undo", "Undo", "Each done thing has an opposite, and each opposite runs once.", 21, "lab/undo.py"),
     Concept("poison", "Poison job", "Three tries with growing waits, then the shelf.", 22, "lab/shelf.py"),
+    Concept("due_time", "Planned time", "Each planned time of an alarm has one run.", 23, "lab/alarm.py"),
     Concept("cancel", "Cancel", "Nothing new starts; what was under way is settled first.", 12, "lab/loop.py"),
 ]  # fmt: skip
 

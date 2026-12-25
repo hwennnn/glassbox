@@ -9,7 +9,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 
-from lab import clock, events, leases, programs, runs
+from lab import alarm, clock, events, leases, programs, runs
 from lab.db import tx
 from lab.policy.approvals import tell
 from lab.runs import Run
@@ -28,6 +28,7 @@ def claimable(conn: sqlite3.Connection) -> list[Run]:
 def wake_due(conn: sqlite3.Connection) -> None:
     """Timers that rang, and mail that came. The run is told why it woke."""
     programs.release_due(conn)
+    alarm.ring_due(conn)
     waits = conn.execute(
         "SELECT wait.*, run.session_id FROM wait JOIN run ON run.id = wait.run_id"
         " WHERE wait.state = 'open' AND run.state = 'parked' AND wait.wake_at IS NOT NULL"
@@ -97,7 +98,7 @@ def next_moment(conn: sqlite3.Connection, dead: set[str]) -> float | None:
                 arrival = client.ask(conn, row["session_id"], "inbox", "next", {"sender": sender})
                 own += [arrival] if arrival else []
         moments += [moment + behind for moment in own if moment is not None]
-    moments += programs.next_moments(conn)
+    moments += programs.next_moments(conn) + alarm.next_moments(conn)
     if _has_bot():
         moments += importlib.import_module("lab.bot.triggers").next_moments(conn)
     future = [moment for moment in moments if moment > now]

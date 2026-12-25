@@ -39,6 +39,7 @@ WITHOUT = {
     "receipts": "The bot would go on with the old text and not know it.",
     "memory_putback": "The lost lines would be gone for good.",
     "release_gate": "The change would be in use now.",
+    "due_key": "The second ring would have started a second run, and that one would pay too.",
     "try_budget": "The next worker would have taken it at once and died of it too, and so on without an end.",
     "program_version": "The new program would have taken this run over, and it may not know the old names.",
     "undo": "What was already done would stay, and nobody would take it back.",
@@ -217,7 +218,7 @@ def guards_of(conn: sqlite3.Connection, session: Session) -> list[Row]:
         "SELECT seq, run_id, step, type, status, summary, payload_ref FROM event WHERE session_id = ? AND type IN"
         " ('lease.refused', 'phase.compact', 'phase.gate', 'phase.check', 'attempt', 'budget.refused',"
         " 'bot.update_told', 'memory.put_back', 'memory.write', 'improve.judged', 'skill.judged',"
-        " 'program.chosen', 'undo.done') ORDER BY seq",
+        " 'program.chosen', 'undo.done', 'run.set_back', 'run.shelved', 'alarm.kept') ORDER BY seq",
         (session.id,),
     ).fetchall():
         _from_event(conn, event, hit)
@@ -238,6 +239,8 @@ def _from_event(conn: sqlite3.Connection, event: sqlite3.Row, hit: Any) -> None:
     kind, words, failed = event["type"], event["summary"], event["status"] == "fail"
     if kind == "lease.refused":
         hit("lease_fencing", event, "Refused the write of a worker that had lost the run")
+    elif kind == "alarm.kept":
+        hit("due_key", event, words)
     elif kind in ("run.set_back", "run.shelved"):
         hit("try_budget", event, words)
     elif kind == "phase.compact":

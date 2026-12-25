@@ -5,7 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from lab.lessons import base, lesson_21, lesson_22, shop
+from lab import cockpit, runs
+from lab.lessons import base, lesson_21, lesson_22, lesson_23, shop
 from lab.lessons.base import Task, Variant
 from lab.lessons.play import Play
 from tests.lesson_runs import run
@@ -170,3 +171,46 @@ def test_nothing_else_is_called_taken_back(number, variant):
 def test_money_that_came_back_twice_is_not_told_as_a_payment_below_nothing():
     trace = run(21, 2)["trace"]
     assert "£180.00 was paid back twice" in trace and "£-180.00 is paid" not in trace
+
+
+# --- 23: the alarm that rings twice ---
+
+
+def mornings(world) -> list[str]:
+    return sorted(p["reference"].removeprefix("INV-23") for p in world["payment"])
+
+
+def test_23_without_a_key_two_schedulers_pay_twice_and_the_weekend_is_lost():
+    end = run(23, 1)
+    assert mornings(end["world"]) == ["27", "27", "30", "30"] and not said(end, "alarm.kept")
+
+
+def test_23_a_planned_time_has_one_run_and_the_run_says_what_was_skipped():
+    end = run(23, 2)
+    assert mornings(end["world"]) == ["27", "30"] and len(said(end, "alarm.kept")) == 2
+    assert "2 time(s) before it were missed" in said(end, "alarm.rang")[-1]
+
+
+def test_23_missed_times_are_made_up_for_once_each():
+    end = run(23, 3)
+    assert mornings(end["world"]) == ["27", "28", "29", "30"] and len(said(end, "alarm.kept")) == 4
+    assert [line.rpartition(", ")[2] for line in said(end, "alarm.rang")[1:3]] == ["48 hours late", "24 hours late"]
+
+
+@pytest.mark.parametrize("change", ["pause_mode = 'paused'", "state = 'cancelled'"])
+def test_nothing_rings_in_a_lesson_that_was_paused_or_stopped(lab, change):
+    session_id, run_ids = base.start(lab.conn, lesson_23.LESSON, variant=lesson_23.LESSON.variants[2])
+    lab.conn.execute(f"UPDATE run SET {change} WHERE id = ?", (run_ids[0],))
+    Play(lab.supervisor, lesson_23.LESSON, session_id, run_ids).until_rest()
+    assert len(runs.in_session(lab.conn, session_id)) == 1
+
+
+@pytest.mark.parametrize(
+    ("lesson", "variant", "guard", "times"),
+    [(lesson_21.LESSON, 2, "undo", 1), (lesson_22.LESSON, 1, "try_budget", 3), (lesson_23.LESSON, 1, "due_key", 2)],
+)
+def test_the_bar_shows_that_the_guard_stepped_in(lab, lesson, variant, guard, times):
+    session_id, run_ids = base.start(lab.conn, lesson, variant=lesson.variants[variant])
+    Play(lab.supervisor, lesson, session_id, run_ids).run()
+    [shown] = [g for g in cockpit.guards_of(lab.conn, runs.get_session(lab.conn, session_id)) if g["name"] == guard]
+    assert len(shown["hits"]) == times

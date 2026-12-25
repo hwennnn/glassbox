@@ -136,6 +136,11 @@ const ENDS: Record<number, Way> = {
     const orders = f.world?.orders ?? [], moved = orders.filter((o) => o.status === "moved").length, mails = f.world?.mail.length ?? 0, end = found(f, /^job\.done/)[0]?.summary ?? "", caught = found(f, /^job\.checked/).filter((e) => e.status !== "ok").length;
     return { say: all(`${moved} of ${orders.length} orders are moved, and ${count(mails, "mail")} went out.`, /Nobody looked/.test(end) ? "The job was called done, and nobody looked." : /checker looked/.test(end) ? `A checker looked at every order${caught ? `, and sent the work back ${times(caught)}` : ""}.` : ""), ok: moved === orders.length && mails === orders.length };
   },
+  23: (f) => {
+    const paid = Map.groupBy(f.world?.bank ?? [], (r) => String(r.ref)), day = (n: number) => ({ 27: "Friday", 28: "Saturday", 29: "Sunday", 30: "Monday" })[n]!, days = [27, 28, 29, 30].map((n) => [day(n), paid.get(`INV-23${n}`)?.length ?? 0] as const);
+    const twice = days.filter(([, n]) => n > 1).map(([d]) => d), none = days.filter(([, n]) => !n).map(([d]) => d), skipped = found(f, /^alarm\.rang .*were missed/).length > 0;
+    return { say: all(!twice.length && !none.length && "Four mornings, four payments.", twice.length > 0 && `${list(twice)} ${twice.length > 1 ? "were" : "was"} paid twice.`, none.length > 0 && `${list(none)} ${none.length > 1 ? "were" : "was"} not paid${skipped ? ", because the rule is to skip" : ""}.`), ok: twice.length ? false : none.length ? null : true };
+  },
   22: (f) => {
     const died = found(f, /^worker\.crashed/), other = f.events.find((e) => e.type === "phase.claim" && e.run_id !== died[0]?.run_id), before = died.filter((e) => !other || e.seq < other.seq).length, paid = new Set((f.world?.bank ?? []).map((r) => r.reference)).size;
     return { say: all(`${cap(count(died.length, "worker"))} crashed on one job.`, died.length > 0 && (other ? `The next job began after ${count(before, "crash", "crashes")}.` : "No other job began."), `${paid} of ${f.runs.length} invoices are paid.`), ok: paid === f.runs.length && before <= 3 };

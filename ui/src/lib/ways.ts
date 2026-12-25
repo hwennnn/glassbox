@@ -3,9 +3,10 @@
 import type { Variant } from "../api/types.ts";
 import { num, words } from "./format.ts";
 
-export const GUARD: Record<string, string> = { journal: "writing down before acting", idempotency_keys: "the same key for each try", reconcile: "looking before trying again", lease_fencing: "refusing a late worker", pinned_facts: "exact facts copied by code", stable_prefix: "a prompt that starts the same", spill: "long answers kept on disk", approval_binding: "a yes to exactly this", permission_gate: "rules before every call", provenance: "asking who said it", evaluator: "checking the shop, not the words", stuck_detection: "noticing circles", circuit_breaker: "leaving a dead service alone", budget_reserve: "setting money aside first", receipts: "knowing what the model was told", memory_putback: "putting lost notes back", release_gate: "proof before a change ships", undo: "taking back a job that cannot be finished", try_budget: "three tries, and then the shelf", program_version: "a run keeps the program it began with" };
+export const GUARD: Record<string, string> = { journal: "writing down before acting", idempotency_keys: "the same key for each try", reconcile: "looking before trying again", lease_fencing: "refusing a late worker", pinned_facts: "exact facts copied by code", stable_prefix: "a prompt that starts the same", spill: "long answers kept on disk", approval_binding: "a yes to exactly this", permission_gate: "rules before every call", provenance: "asking who said it", evaluator: "checking the shop, not the words", stuck_detection: "noticing circles", circuit_breaker: "leaving a dead service alone", budget_reserve: "setting money aside first", receipts: "knowing what the model was told", memory_putback: "putting lost notes back", release_gate: "proof before a change ships", undo: "taking back a job that cannot be finished", due_key: "one run for each planned time", try_budget: "three tries, and then the shelf", program_version: "a run keeps the program it began with" };
 
 const SET: Record<string, (v: unknown) => string> = {
+  missed: (v) => (v === "skip" ? "missed times are skipped" : "missed times are made up for"),
   one_by_one: () => "one worker takes the jobs in their order",
   crash_wait: () => "a crashed job waits before its next try",
   shelf: () => "a dead job goes on a shelf",
