@@ -15,7 +15,7 @@ const repo = 'https://github.com/hwennnn/glassbox/blob/main';
 
 const lessonFiles = readdirSync(path.join(root, 'docs', 'lessons')).filter((f) => /^\d\d-.+\.md$/.test(f)).sort();
 
-const own = ['README', 'START', 'ONE-STEP', 'BLOCKS', 'TRACES', 'ORCA-BOTS', 'MONITOR', 'STRESS', 'ARCHITECTURE', 'LIMITS'];
+const own = ['README', 'START', 'ONE-STEP', 'BLOCKS', 'TRACES', 'ORCA-BOTS', 'MONITOR', 'STRESS', 'PLAYGROUND', 'ARCHITECTURE', 'LIMITS'];
 const others = readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md') && !own.includes(f.slice(0, -3))).sort();
 
 /** One entry per page. `section` is the heading of the part of the file that is the page. */
@@ -29,11 +29,11 @@ const pages = [
   { from: 'docs/ORCA-BOTS.md', to: 'how/long-lived-bot', about: 'One message through a chat bot that lives for months.' },
   { from: 'docs/MONITOR.md', to: 'how/monitor', about: 'Which numbers, which alerts, and who waits when there are more agents than workers.' },
   { from: 'docs/STRESS.md', to: 'how/stress', about: 'Every fault, with all protections on and with one off, judged by the bank and not by the agent.' },
+  { from: 'docs/PLAYGROUND.md', to: 'how/playground', about: 'Change what the model saw in one step, ask again, and compare the two answers.' },
   ...others.map((file) => ({ from: `docs/${file}`, to: `how/${file.slice(0, -3).toLowerCase()}`, sentence: true })),
   { from: 'docs/ARCHITECTURE.md', to: 'how/architecture', about: 'The processes, the tables, the clock, and what each fault must end in.', without: 'HTTP API' },
   { from: 'docs/ARCHITECTURE.md', to: 'reference/api', section: 'HTTP API', title: 'HTTP API', about: 'Every address of the local server, and the JSON it answers.' },
   { from: 'README.md', to: 'reference/real-or-simulated', section: 'What is real, and what is not', about: 'Which parts are the real thing, and which are stand-ins.' },
-  { from: 'docs/STRESS.md', to: 'reference/stress', about: 'Every fault, with the protections on and off: what is proven, and what is not.' },
   { from: 'docs/LIMITS.md', to: 'reference/limits', about: 'What this lab does not do, and where it can still go wrong.' },
 ].filter((page) => {
   if (existsSync(path.join(root, page.from))) return true;

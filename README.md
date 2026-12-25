@@ -15,6 +15,8 @@ The agent does the books of a small made-up shop, Harbour Street Books. It reads
 
 Then break it. Kill it halfway, freeze it, lose an answer, lose its disk, lie to it in an invoice, put it to sleep for two days. Look at how it comes back. Each guard can be switched off, so you see the failure first and the guard second.
 
+Or take one step into the [Playground](docs/PLAYGROUND.md): remove or change a piece of what the model saw, ask again, and compare the two answers. Nothing is paid or sent.
+
 | All runs, and what needs you | More agents than workers | Every fault, with the guard on and off |
 |---|---|---|
 | <img src="website/public/img/monitor.png" alt="Monitor: three runs wait for you, and an alert says that an invoice was paid twice"> | <img src="website/public/img/fleet.png" alt="Fleet: worker 2 was killed, and worker 1 took its job over"> | <img src="website/public/img/stress.png" alt="Stress test: a table of faults, and what happened with all protections on and with one off"> |
@@ -22,18 +24,18 @@ Then break it. Kill it halfway, freeze it, lose an answer, lose its disk, lie to
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), and npm for the app in the browser.
+You need git, [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org) 22.12 or newer, which brings npm. uv gets Python for you if it is missing. macOS or Linux; on Windows it does not run.
 
 ```sh
 git clone https://github.com/hwennnn/glassbox.git && cd glassbox
 ./run                 # http://127.0.0.1:4700
 ```
 
-The first start builds the app. Ctrl-C stops everything. All data is in `data/`; delete that folder to start from nothing. [Start](docs/START.md) has the rest: another port, lessons without the browser, and a real model.
+The first start gets about 100 MB of packages and builds the app. Open the address in your browser, and press *Start with lesson 1*. Ctrl-C stops everything. All data is in `data/`; delete that folder to start from nothing. [Start](docs/START.md) has the rest: another port, lessons without the browser, and a real model.
 
 ## What you learn
 
-Each lesson is one failure, the guard against it, and a page with the code that matters.
+There is one healthy run, [lesson 1](docs/lessons/01-first-run.md). Every other lesson is a failure, the guard against it, and a page with the code that matters.
 
 | | The question | Lesson |
 |---|---|---|
@@ -44,7 +46,7 @@ Each lesson is one failure, the guard against it, and a page with the code that 
 | **Live for months** | You edit the bot's files. How does it find out? | [13](docs/lessons/13-a-bot-with-a-home.md) to [15](docs/lessons/15-memory-that-lies.md) |
 | **Get better** | Which change may ship, and how sure are you? | [16](docs/lessons/16-getting-better-and-proving-it.md) |
 | **Do more than one head can** | What do helpers cost, and whom do you believe? | [18](docs/lessons/18-many-hands.md), and [17](docs/lessons/17-know-how-on-demand.md), [19](docs/lessons/19-hand-over-the-shift.md) |
-| **Run it for real** | You deploy while a run sleeps. Which program wakes it up? | [20](docs/lessons/20-new-code-old-run.md) and later |
+| **Run it for real** | You deploy while a run sleeps. Which program wakes it up? | [20](docs/lessons/20-new-code-old-run.md), and [21](docs/lessons/21-undo-half-a-job.md), [22](docs/lessons/22-the-job-that-kills-every-worker.md), [23](docs/lessons/23-the-alarm-that-rings-twice.md) |
 
 The [reading order](docs/README.md) has all of them. If you have only half an hour: [One step](docs/ONE-STEP.md), then lesson 3.
 
@@ -65,7 +67,7 @@ A real model can be connected. It is off until you set it up, and the lessons ar
 ## How it is tested
 
 ```sh
-./check.sh            # everything, about a minute
+./check.sh            # everything, about five minutes
 ./check.sh --fast     # without the tests that start processes
 ```
 

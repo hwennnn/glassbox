@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every check, on this computer. About a minute. The first one that fails ends it.
+# Every check, on this computer. About five minutes, and seconds with --fast. The first one that fails ends it.
 #   ./check.sh          all of it
 #   ./check.sh --fast   without the tests that start processes
 set -e

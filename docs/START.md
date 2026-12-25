@@ -1,6 +1,6 @@
 # Start
 
-You need [uv](https://docs.astral.sh/uv/), git, and npm for the app in the browser. There is no key to get and nothing to pay: the model is simulated.
+You need git, [uv](https://docs.astral.sh/uv/), and [Node](https://nodejs.org) 22.12 or newer, which brings npm. uv gets Python for you if it is missing. There is no key to get and nothing to pay: the model is simulated.
 
 ```sh
 git clone https://github.com/hwennnn/glassbox.git
@@ -8,7 +8,7 @@ cd glassbox
 ./run
 ```
 
-Open `http://127.0.0.1:4700`. The first start gets the packages and builds the app, so it takes a little longer. Ctrl-C stops everything.
+Open `http://127.0.0.1:4700`. The first start gets about 100 MB of packages and builds the app, so it takes a little longer. Ctrl-C stops everything.
 
 - **Another port:** `./run --port 4800`.
 - **Start from nothing:** stop it and delete the folder `data/`. Everything it knows is in there.
@@ -16,7 +16,7 @@ Open `http://127.0.0.1:4700`. The first start gets the packages and builds the a
 
 ## Your first ten minutes
 
-1. Open lesson 1 and press **One step** a few times. Each step is one call to the model and what followed from it.
+1. Press **Start with lesson 1**, and then **One step** a few times. Each step is one call to the model and what followed from it.
 2. Open a step. Look at the exact text the model was given, and what was left out.
 3. Open lesson 3. In its first variant the bank pays twice. In the second a guard is on, and it pays once.
 4. Read [One step](ONE-STEP.md), then the page of [lesson 3](lessons/03-did-the-payment-go-through.md).
