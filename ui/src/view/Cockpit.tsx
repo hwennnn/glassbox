@@ -46,7 +46,7 @@ export function Cockpit() {
       <section className="cockpit" ref={box} aria-label="What keeps it in line">
         {cell("context", "Context", context, context && <Meter parts={[["", context.full]]} line={context.line} />)}
         {cell("budget", "Budget", budget, budget && <Meter parts={[["", budget.used], ["held", budget.held]]} />)}
-        {cell("guards", "Guards", seen && sayGuards(seen.guards))}
+        {cell("guards", "Guards", seen && sayGuards(seen.guards, run.run.id))}
         {cell("health", "Health", seen && sayHealth(seen.health, run.run, s.stopped))}
         <Control />
       </section>
@@ -100,15 +100,19 @@ function Context({ c }: { c: Seen["context"] }) {
 
 function Budget({ b, over }: { b: Seen["budget"]; over: boolean }) {
   const { run } = useLab();
-  const rows = spent(b.calls), most = Math.max(...rows.map((r) => r.cost), 1e-9), id = run!.run.id;
+  const rows = spent(b.calls), most = Math.max(...rows.map((r) => r.cost), 1e-9), id = run!.run.id, all = b.shared, broken = !!all && all.used > all.limit;
   return (
     <>
-      <p>Before each call the worst it can cost is held. If that does not fit under the limit, the call is not sent and the run ends. {b.shared && "All runs of this lesson also share one purse."}</p>
+      {b.reserves
+        ? <p>Before each call the worst it can cost is held. If that does not fit under the limit, the call is not sent and the run ends.{all && " All runs of this lesson also share one sum. Each run takes its whole limit out of it before it starts."}</p>
+        : <p><b>Nothing is held, because that guard is off.</b> {all ? "Each run looks once, at its start, if its limit is still free in the shared sum, and counts afterwards. Two runs can see the same money." : "The run looks if the next call fits, and counts afterwards."}</p>}
+      {broken && <p className="bad"><b>The shared limit is broken, over by {usd(all!.used - all!.limit)}.</b> All runs together used {usd(all!.used)} of {usd(all!.limit)}.</p>}
+      <h3>This run</h3>
       <Meter parts={[["", b.used / b.limit], ["held", b.held / b.limit]]} />
-      <dl className="kv"><div><dt>Used</dt><dd>{usd(b.used)}</dd></div><div><dt>Held for calls under way</dt><dd>{usd(b.held)}</dd></div><div><dt>Free</dt><dd>{usd(Math.max(0, b.limit - b.used - b.held))}</dd></div></dl>
+      <dl className="kv"><div><dt>Used</dt><dd>{usd(b.used)}</dd></div><div><dt>Held for calls under way</dt><dd>{usd(b.held)}</dd></div><div><dt>{all ? "Left under its own limit" : "Free"}</dt><dd>{usd(Math.max(0, b.limit - b.used - b.held))}</dd></div></dl>
       {b.refused && <p className="bad">{b.refused.summary}. <ToStep run={id} step={b.refused.step} /></p>}
       <Limit key={`run${b.limit}`} name="Limit of this run" now={b.limit} shared={false} off={over} />
-      {b.shared && <><Limit key={`all${b.shared.limit}`} name="Limit for all runs together" now={b.shared.limit} shared off={over} /><p className="soft">Together: {usd(b.shared.used)} used, {usd(b.shared.held)} held by runs.</p></>}
+      {all && <><h3>All runs together</h3><p className={broken ? "bad" : "soft"}>{usd(all.used)} used, {usd(all.held)} held by runs, {broken ? `${usd(all.used - all.limit)} over the limit` : `${usd(Math.max(0, all.limit - all.used - all.held))} free`}.</p><Limit key={`all${all.limit}`} name="Limit for all runs together" now={all.limit} shared off={over} /></>}
       <h3>Where it went</h3>
       {!rows.length && <p className="soft">Nothing was spent yet.</p>}
       <table className="ledger spent"><tbody>{rows.map((r) => <tr key={r.step}><td><ToStep run={id} step={r.step} /></td><td>{r.what}{r.cached !== null && <small>, {Math.round(r.cached * 100)}% from the cache</small>}</td><td><i className="meter"><i style={{ width: pct(r.cost / most) }} /></i></td><td>{usd(r.cost)}</td></tr>)}</tbody></table>

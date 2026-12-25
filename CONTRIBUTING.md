@@ -19,7 +19,7 @@ One part at a time:
 | --- | --- |
 | Python: format, lint, types | `uv run ruff format --check . && uv run ruff check . && uv run mypy` |
 | Python tests | `uv run pytest`, or one file: `uv run pytest tests/test_money.py` |
-| One part of six, as in CI | `uv run pytest --shard 1/6` |
+| One part of eight, as in CI | `uv run pytest --shard 1/8` |
 | UI: types and unit tests | `cd ui && npm run types && npm test` |
 | UI in a real Chrome, on a stand-in for the server | `cd ui && npm run e2e` |
 | UI in a real Chrome, on the real lab | `cd ui && npm run e2e:real` |
@@ -48,7 +48,7 @@ Keep it small: one change, and a test that fails without it. Keep it a draft whi
 
 | Workflow | Runs when | What it does |
 | --- | --- | --- |
-| `engine.yml` | `lab/`, `tests/`, `docs/` change | Lint and types, and the Python tests in six parts, side by side |
+| `engine.yml` | `lab/`, `tests/`, `docs/` change | Lint and types, and the Python tests in eight parts, side by side |
 | `ui.yml` | `ui/` changes | Types and unit tests, and the browser tests on the stand-in |
 | `docs.yml` | `docs/`, `website/` change | Builds the site and checks its links. On `main` it also puts the site online |
 

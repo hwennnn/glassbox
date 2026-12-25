@@ -5,9 +5,9 @@ import { columns, inOrder, sayBudget, sayContext, sayGuards, sayHealth, spent } 
 
 const context: Cockpit["context"] = { window: 6000, room: 5300, line: 3975, keep_steps: 4, refused: [], squeezes: [], calls: [{ step: 1, tokens: 1500, layers: { rules: 400, tools: 300, turn: 600, task: 200 } }] };
 const squeeze = { id: "c1", step: 9, up_to_step: 4, why: "", before: 4100, after: 2300, gone: [], summary: "", kept: [] };
-const budget: Cockpit["budget"] = { limit: 0.5, used: 0.1, held: 0, shared: null, calls: [], refused: null };
+const budget: Cockpit["budget"] = { limit: 0.5, used: 0.1, held: 0, shared: null, calls: [], refused: null, reserves: true };
 const guard = (name: string, on: boolean, hits: number) => ({ name, on, about: "", without: "", hits: Array.from({ length: hits }, (_, i) => ({ run_id: "r1", step: i, event_seq: i, what: "" })) });
-const health: Cockpit["health"] = { state: "running", worker: { id: "w-2", state: "alive", beat_at: null }, lease_left: 24, lease_seconds: 30, wake_at: null, wait_reason: null, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: 0, step: 5, max_steps: 80 };
+const health: Cockpit["health"] = { undone: null, state: "running", worker: { id: "w-2", state: "alive", beat_at: null }, lease_left: 24, lease_seconds: 30, wake_at: null, wait_reason: null, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: 0, step: 5, max_steps: 80 };
 const play = { pause_mode: "play" } as const;
 
 test("context: how full, where it squeezes, and what the last squeeze took", () => {
@@ -24,7 +24,7 @@ test("budget: used, held, near the limit, and stopped at it", () => {
   assert.deepEqual([sayBudget(budget, false).value, sayBudget(budget, false).tone], ["$0.10 of $0.50", ""]);
   assert.equal(sayBudget({ ...budget, held: 0.02 }, false).note, "$0.02 held for a call");
   assert.equal(sayBudget({ ...budget, used: 0.41 }, false).tone, "warn");
-  assert.equal(sayBudget({ ...budget, refused: { step: 3, summary: "" } }, true).value, "Stopped at the limit");
+  assert.equal(sayBudget({ ...budget, refused: { step: 3, summary: "", shared: false, free: 0, needs: 0.01 } }, true).value, "Stopped at the limit");
 });
 
 test("one purse for all runs: how much of it is gone, and when it broke", () => {
@@ -44,8 +44,8 @@ test("money by step: a summary and a lost answer are named, and the cached share
 
 test("guards: how many did something, and a hole is easy to see", () => {
   const all = [guard("a", true, 0), guard("b", true, 2), guard("c", false, 0)];
-  assert.deepEqual(sayGuards(all), { value: "1 of 3 stepped in", short: "1 off", note: "1 is off", tone: "warn" });
-  assert.equal(sayGuards([guard("a", true, 0)]).value, "1 of 1 on");
+  assert.deepEqual(sayGuards(all, "r1"), { value: "1 of 3 stepped in", short: "1 off", note: "1 is off", more: "", tone: "warn" });
+  assert.equal(sayGuards([guard("a", true, 0)], "r1").value, "1 of 1 on");
   assert.deepEqual(inOrder(all).map((g) => g.name), ["c", "b", "a"]);
 });
 
@@ -60,4 +60,15 @@ test("health: alive, dead, frozen, stuck, waiting, asleep, stopped", () => {
   assert.equal(say({ state: "parked" }), "Asleep until mail comes");
   assert.equal(say({}, true), "Everything is stopped");
   assert.equal(say({ state: "done" }, true), "Finished");
+});
+
+test("what the bar says is true for this run: refused for the money of all, a guard of another run, a job taken back", () => {
+  const no = sayBudget({ ...budget, used: 0, refused: { step: 1, summary: "", shared: true, free: 0.01, needs: 0.045 } }, true);
+  assert.deepEqual([no.value, no.note, no.tone], ["Refused, too little left", "needs $0.0450, $0.01 was free", "bad"]);
+  assert.equal(sayBudget({ ...budget, used: 0.6 }, true).tone, "bad");
+  const other = sayGuards([guard("a", true, 1)], "r2");
+  assert.deepEqual([other.value, other.note], ["1 of 1 on", "1 stepped in, in another run"]);
+  const back = (undone: boolean) => sayHealth({ ...health, state: "failed", undone }, play, false);
+  assert.deepEqual([back(true).value, back(true).tone], ["Not done, all taken back", ""]);
+  assert.deepEqual([back(false).value, back(false).note, back(false).tone], ["Failed", "taken back, but not right", "bad"]);
 });

@@ -168,7 +168,7 @@ export function App() {
         <Sidebar open={!small && !folded} flip={small ? null : () => setFolded(folded ? "" : "yes")} search={() => setFinding(true)} />
         <div className="stage">
           <TopBar openKeys={() => setKeys(true)} />
-          {route.s && snap.session && <Cockpit key={`bar-${route.s}`} />}
+          {route.s && snap.session && view !== "fleet" && <Cockpit key={`bar-${route.s}`} />}
           {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
           {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
           {busy && <div className="strip" role="status">{busy}</div>}

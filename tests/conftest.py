@@ -15,7 +15,7 @@ from tests import shard
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption("--shard", metavar="N/ALL", help="run one part of the suite: 1/6 is the first of six")
+    parser.addoption("--shard", metavar="N/ALL", help="run one part of the suite: 1/8 is the first of eight")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

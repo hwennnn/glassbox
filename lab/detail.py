@@ -48,7 +48,7 @@ def steps_of(conn: sqlite3.Connection, run_id: str) -> list[Row]:
             "at_sim": events[0]["at_sim"],
             "phases": [{"name": _phase(e), "status": _status(e), "event_seq": e["seq"]} for e in events if _phase(e)],
             "badges": badges(conn, run_id, step, events),
-            "cost": round(costs.get(step, 0), 6),
+            "cost": round(costs.get(step, 0), 9),  # fine enough that the sum of the steps is the money of the run
         }
         for step, events in grouped.items()
         if any(_phase(e) for e in events)

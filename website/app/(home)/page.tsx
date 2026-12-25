@@ -79,7 +79,7 @@ export default function HomePage() {
             Open source · on your computer · no key needed
           </p>
           <h1 className="text-balance text-4xl font-semibold tracking-tight md:text-6xl">
-            Take a long-running agent apart
+            Take a <span className="whitespace-nowrap">long-running</span> agent apart
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-fd-muted-foreground md:text-xl">
             {appName} runs an AI agent that works for days, and shows you each step: what it was told,

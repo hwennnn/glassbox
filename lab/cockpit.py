@@ -162,8 +162,17 @@ def budget_of(conn: sqlite3.Connection, run: Run) -> Row:
         "held": run.budget_reserved,
         "shared": shared,
         "calls": [{**dict(row), "answered": bool(row["answered"])} for row in calls],
-        "refused": dict(refused) if refused else None,
+        "refused": {**dict(refused), **_sums(refused["summary"])} if refused else None,
+        "reserves": bool(session.guards.get("budget_reserve")),
     }
+
+
+def _sums(words: str) -> Row:
+    """Whose money was too little, how much was free, and how much was asked for. The refusal says all three."""
+    found = re.search(r"the (session|run) has \$(-?[\d.]+) free .* may cost \$([\d.]+)", words)
+    if not found:
+        return {"shared": False, "free": None, "needs": None}
+    return {"shared": found[1] == "session", "free": max(0.0, float(found[2])), "needs": float(found[3])}
 
 
 def set_limit(conn: sqlite3.Connection, run_id: str, limit: float, shared: bool = False) -> None:
@@ -349,9 +358,13 @@ def health_of(conn: sqlite3.Connection, run: Run, cfg: dict[str, Any]) -> Row:
         "SELECT count(*) FROM event WHERE run_id = ? AND type = 'phase.claim' AND summary LIKE '%took over from%'",
         (run.id,),
     ).fetchone()[0]
+    undone = conn.execute(
+        "SELECT status FROM event WHERE run_id = ? AND type = 'undo.done' ORDER BY seq DESC LIMIT 1", (run.id,)
+    ).fetchone()
     leased = run.state == "running" and run.lease_expires_at is not None
     return {
         "state": run.state,
+        "undone": undone["status"] == "ok" if undone else None,  # taken back, and nothing wrong is left
         "worker": dict(worker) if worker else None,
         "lease_left": max(0.0, (run.lease_expires_at or 0) - now) if leased else None,
         "lease_seconds": cfg["lease_seconds"],

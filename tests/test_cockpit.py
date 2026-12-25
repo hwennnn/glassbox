@@ -48,6 +48,11 @@ def test_a_job_that_is_taken_back_shows_it(lab):
         assert ("undo" in found) == ("undo" not in way.off), way.name
 
 
+def test_a_clean_undo_is_told_apart_from_one_that_went_wrong(lab):
+    ends = [cockpit.of_run(lab.conn, played(lab, 21, n).run_ids[0])["health"]["undone"] for n in (1, 2, 3)]
+    assert ends == [None, False, True]
+
+
 def test_a_squeeze_shows_what_went_and_what_stayed(lab):
     shown = cockpit.of_run(lab.conn, played(lab, 5, 2).run_ids[0])
     context = shown["context"]
@@ -76,6 +81,8 @@ def test_a_run_refused_for_money_shows_it(lab):
     shown = [cockpit.of_run(lab.conn, run_id) for run_id in game.run_ids]
     assert any(one["budget"]["refused"] for one in shown)
     assert stepped_in(shown[0])["budget_reserve"][0]["run_id"] in game.run_ids
+    refused = next(one["budget"]["refused"] for one in shown if one["budget"]["refused"])
+    assert (refused["shared"], refused["free"], refused["needs"]) == (True, 0.01, 0.045)
 
 
 def test_a_new_limit_counts_at_the_next_call(conn):

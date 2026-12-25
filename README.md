@@ -35,6 +35,8 @@ Each lesson is one failure, the guard against it, and a page with the code that 
 | **Notice** | It says it is done. Is it? | [10](docs/lessons/10-it-said-ok.md), and [11](docs/lessons/11-going-in-circles.md) |
 | **Live for months** | You edit the bot's files. How does it find out? | [13](docs/lessons/13-a-bot-with-a-home.md) to [15](docs/lessons/15-memory-that-lies.md) |
 | **Get better** | Which change may ship, and how sure are you? | [16](docs/lessons/16-getting-better-and-proving-it.md) |
+| **Do more than one head can** | What do helpers cost, and whom do you believe? | [18](docs/lessons/18-many-hands.md), and [17](docs/lessons/17-know-how-on-demand.md), [19](docs/lessons/19-hand-over-the-shift.md) |
+| **Run it for real** | You deploy while a run sleeps. Which program wakes it up? | [20](docs/lessons/20-new-code-old-run.md) and later |
 
 The [reading order](docs/README.md) has all of them. If you have only half an hour: [One step](docs/ONE-STEP.md), then lesson 3.
 

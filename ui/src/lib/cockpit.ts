@@ -21,20 +21,25 @@ export function sayContext(c: Cockpit["context"]): Say & { full: number; line: n
 export function sayBudget(b: Cockpit["budget"], over: boolean): Say & { used: number; held: number } {
   const used = b.used / b.limit, held = b.held / b.limit, all = b.shared;
   // The purse of all runs. It can break only when nothing is held before a call, and then it must be said.
-  if (all && all.used > all.limit) return { value: "Over the shared limit", short: "Over", note: `${usd(all.used)} of ${usd(all.limit)}`, tone: "bad", used, held };
+  if (all && all.used > all.limit) return { value: "Over the shared limit", short: "Over", note: `${usd(all.used)} of ${usd(all.limit)}`, tone: "bad", used: 1, held: 0 };
+  if (b.used > b.limit) return { value: "Over its limit", short: "Over", note: `${usd(b.used)} of ${usd(b.limit)}`, tone: "bad", used, held };
+  if (b.refused?.shared) return { value: "Refused, too little left", short: "Refused", note: `needs ${usd(b.refused.needs ?? b.limit)}, ${usd(b.refused.free ?? 0)} was free`, tone: "bad", more: `The money of all runs had ${usd(b.refused.free ?? 0)} free, and this run may cost ${usd(b.refused.needs ?? b.limit)}. So it did not start.`, used, held };
   if (b.refused) return { value: "Stopped at the limit", short: "Stopped", note: `${usd(b.used)} of ${usd(b.limit)} used`, tone: "bad", used, held };
   const note = b.held > 0 ? `${usd(b.held)} held for a call` : all ? `all runs ${usd(all.used)} of ${usd(all.limit)}` : over ? "the run is over" : "then it stops";
   return { value: `${usd(b.used)} of ${usd(b.limit)}`, short: `${Math.round(used * 100)}%`, note, tone: used + held >= 0.8 && !over ? "warn" : "", used, held };
 }
-export function sayGuards(g: Cockpit["guards"]): Say {
-  const off = g.filter((x) => !x.on).length, did = g.filter((x) => x.hits.length).length;
-  return { value: did ? `${did} of ${g.length} stepped in` : `${g.length - off} of ${g.length} on`, short: off ? `${off} off` : did ? `${did} did` : "On", note: off ? `${off} ${off === 1 ? "is" : "are"} off` : did ? "all are on" : "none had to step in", tone: off ? "warn" : "" };
+// The bar speaks of one run. What a guard did in another run of the lesson is said as that.
+export function sayGuards(g: Cockpit["guards"], run: string): Say {
+  const off = g.filter((x) => !x.on).length, did = g.filter((x) => x.hits.some((h) => h.run_id === run)).length, other = g.filter((x) => x.hits.some((h) => h.run_id !== run)).length;
+  const there = other && !did ? `${other} stepped in, in another run` : "";
+  return { value: did ? `${did} of ${g.length} stepped in` : `${g.length - off} of ${g.length} on`, short: off ? `${off} off` : did ? `${did} did` : "On", note: off ? `${off} ${off === 1 ? "is" : "are"} off` : there || (did ? "all are on" : "none had to step in"), more: there && `In this run no guard had to step in. ${there}.`, tone: off ? "warn" : "" };
 }
 const who = (id: string) => `Worker ${id.replace("w-", "")}`;
 export function sayHealth(h: Cockpit["health"], run: Pick<RunRow, "pause_mode">, stopped: boolean): Say {
   const w = h.worker, lease = h.lease_left === null ? "" : `lease ${secs(h.lease_left)}`;
   const again = [h.takeovers && plural(h.takeovers, "takeover"), h.retries && plural(h.retries, "retry", "retries")].filter(Boolean).join(", ");
-  if (["done", "failed", "cancelled"].includes(h.state)) return { value: { done: "Finished", failed: "Failed", cancelled: "Stopped by you" }[h.state as "done"], short: { done: "Finished", failed: "Failed", cancelled: "Stopped" }[h.state as "done"], note: again || "no worker needed", tone: h.state === "failed" ? "bad" : "" };
+  if (h.state === "failed" && h.undone) return { value: "Not done, all taken back", short: "Taken back", note: again, tone: "" };
+  if (["done", "failed", "cancelled"].includes(h.state)) return { value: { done: "Finished", failed: "Failed", cancelled: "Stopped by you" }[h.state as "done"], short: { done: "Finished", failed: "Failed", cancelled: "Stopped" }[h.state as "done"], note: h.undone === false ? "taken back, but not right" : again || "no worker needed", tone: h.state === "failed" ? "bad" : "" };
   if (stopped) return { value: "Everything is stopped", short: "Stopped", note: "by the kill switch", tone: "bad" };
   if (h.state === "needs_you") return { value: "Waits for you", short: "Needs you", note: "no worker, no cost", tone: "warn" };
   if (h.state === "parked") return { value: h.wake_at ? `Asleep until ${when(h.wake_at).split(" ")[0]} ${hour(h.wake_at)}` : "Asleep until mail comes", short: "Asleep", note: "no worker, no cost", tone: "" };

@@ -1,6 +1,6 @@
 name: engine
 
-# The Python side: lint and types once, and the tests in six parts, side by side.
+# The Python side: lint and types once, and the tests in eight parts, side by side.
 # The jobs run only when the repository is public, or when somebody starts them by hand:
 # in a private one every minute costs money. A draft runs nothing.
 # docs/ is here because tests/test_docs.py compares each quoted block with the code and with a run.
@@ -71,8 +71,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
-    name: test (${{ matrix.part }} of 6)
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: test (${{ matrix.part }} of 8)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,4 +84,4 @@ jobs:
         run: uv sync --locked
       # The slowest tests are printed, so that a part that grows shows why.
       - name: Test
-        run: uv run pytest --shard ${{ matrix.part }}/6 --durations=10
+        run: uv run pytest --shard ${{ matrix.part }}/8 --durations=10

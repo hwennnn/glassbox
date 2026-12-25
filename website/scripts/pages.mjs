@@ -2,7 +2,8 @@
 // Runs before `next dev`, `next build` and the type check. content/docs/ is not committed.
 //
 // A file of docs/ becomes a page. Two pages are one section of a longer file: see `section`.
-// A new lesson needs nothing here: every docs/lessons/NN-name.md becomes a page.
+// A new file needs nothing here: every docs/lessons/NN-name.md is a lesson, and every other new
+// docs/NAME.md is a page under "How it works", with its first sentence as the description.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,9 @@ const repo = 'https://github.com/hwennnn/glassbox/blob/main';
 
 const lessonFiles = readdirSync(path.join(root, 'docs', 'lessons')).filter((f) => /^\d\d-.+\.md$/.test(f)).sort();
 
+const own = ['README', 'START', 'ONE-STEP', 'BLOCKS', 'TRACES', 'ORCA-BOTS', 'MONITOR', 'ARCHITECTURE', 'LIMITS'];
+const others = readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md') && !own.includes(f.slice(0, -3))).sort();
+
 /** One entry per page. `section` is the heading of the part of the file that is the page. */
 const pages = [
   { from: 'docs/README.md', to: 'index', about: 'What to read first, and every lesson with its question.' },
@@ -23,6 +27,8 @@ const pages = [
   { from: 'docs/BLOCKS.md', to: 'how/blocks', about: 'What stands in the prompt, and which part changes what the model does.' },
   { from: 'docs/TRACES.md', to: 'how/traces', about: 'From events to spans, and to a table you can ask questions.' },
   { from: 'docs/ORCA-BOTS.md', to: 'how/long-lived-bot', about: 'One message through a chat bot that lives for months.' },
+  { from: 'docs/MONITOR.md', to: 'how/monitor', about: 'Which numbers, which alerts, and who waits when there are more agents than workers.' },
+  ...others.map((file) => ({ from: `docs/${file}`, to: `how/${file.slice(0, -3).toLowerCase()}`, sentence: true })),
   { from: 'docs/ARCHITECTURE.md', to: 'how/architecture', about: 'The processes, the tables, the clock, and what each fault must end in.', without: 'HTTP API' },
   { from: 'docs/ARCHITECTURE.md', to: 'reference/api', section: 'HTTP API', title: 'HTTP API', about: 'Every address of the local server, and the JSON it answers.' },
   { from: 'README.md', to: 'reference/real-or-simulated', section: 'What is real, and what is not', about: 'Which parts are the real thing, and which are stand-ins.' },
@@ -121,6 +127,7 @@ function write(page) {
     lines.splice(0, at + 1);
     // A lesson opens with its question in bold: that is the description.
     const first = lines.findIndex((line) => line.trim());
+    if (page.sentence) about = plain(lines[first].split(/(?<=[.?!]["”]?) /)[0]);
     if (!about) {
       if (!/^\*\*.+\*\*$/.test(lines[first])) throw new Error(`${page.from}: the question in bold is missing under the title`);
       about = plain(lines[first]);

@@ -210,10 +210,12 @@ export type Cockpit = {
     limit: number; used: number; held: number;
     shared: { limit: number; used: number; held: number } | null; // one purse for all runs of the session
     calls: { step: number; purpose: string; estimate: number; tok_input: number | null; tok_cached: number | null; tok_written: number | null; tok_output: number | null; cost: number | null; answered: boolean }[];
-    refused: { step: number; summary: string } | null;
+    refused: { step: number; summary: string; shared: boolean; free: number | null; needs: number | null } | null; // shared: the money of all runs was too little
+    reserves: boolean; // the worst case is set aside before each call
   };
   guards: { name: string; about: string; on: boolean; without: string; hits: { run_id: string; step: number | null; event_seq: number; what: string }[] }[];
   health: {
+    undone: boolean | null; // the job was taken back: true when nothing wrong is left
     state: RunState; worker: { id: string; state: string; beat_at: number | null } | null; lease_left: number | null; lease_seconds: number;
     wake_at: number | null; wait_reason: string | null; idle_steps: number; idle_limit: number; nudges: number; retries: number; takeovers: number; step: number; max_steps: number;
   };

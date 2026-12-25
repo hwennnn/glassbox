@@ -183,6 +183,13 @@ def test_every_lesson_has_one_page():
     assert [int(page.name[:2]) for page in LESSONS] == [lesson.number for lesson in base.every()]
 
 
+def test_the_reading_order_names_every_page():
+    order = (ROOT / "docs" / "README.md").read_text()
+    pages = [*(ROOT / "docs").glob("*.md"), *LESSONS]
+    gone = [page.name for page in pages if page.name != "README.md" and f"{page.name})" not in order]
+    assert not gone, f"docs/README.md has no link to {gone}"
+
+
 @pytest.mark.parametrize("concept", CONCEPTS.values(), ids=lambda c: c.id)
 def test_what_a_step_links_to_exists(concept):
     shown = concept.as_json()

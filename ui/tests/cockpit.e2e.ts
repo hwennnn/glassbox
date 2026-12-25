@@ -71,6 +71,7 @@ const STATES: Record<string, (c: Json) => void> = {
   "nothing sent": (c) => { c.context.calls = []; },
   "money held": (c) => { c.budget.held = 0.0123; c.budget.used = 0.4567; },
   "stopped at the limit": (c) => { c.budget.refused = { step: 3, summary: "" }; c.health.state = "failed"; },
+  "refused for the money of all": (c) => { c.budget.used = 0; c.budget.refused = { step: 1, summary: "", shared: true, free: 0.01, needs: 0.045 }; c.health.state = "failed"; c.health.undone = true; },
   "over the shared limit": (c) => { c.budget.shared = { limit: 0.05, used: 0.0612, held: 0 }; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "frozen" }; c.health.lease_left = 290; },
   "a guard is off": (c) => { c.guards[0].on = false; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "gone" }; c.health.lease_left = 290; },
   "every guard stepped in": (c) => { for (const g of c.guards) g.hits = [{ run_id: "r", step: 1, event_seq: 1, what: "x" }]; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "alive" }; c.health.lease_left = 290; c.health.takeovers = 12; c.health.retries = 12; },
