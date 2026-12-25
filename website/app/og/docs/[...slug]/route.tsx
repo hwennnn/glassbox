@@ -1,42 +1,39 @@
-import { source } from '@/lib/source';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { ImageResponse } from 'next/og';
 import { notFound } from 'next/navigation';
-import { generateOGImage } from 'fumadocs-ui/og';
+import { Mark } from '@/components/mark';
 import { appName, getPageImageUrl } from '@/lib/shared';
+import { source } from '@/lib/source';
 
 export const revalidate = false;
 
-const blue = 'rgb(146, 178, 255)';
-
-/** The logo of the site's header. */
-function Logo() {
-  return (
-    <svg width="56" height="56" viewBox="0 0 24 24">
-      <rect x="1" y="1" width="22" height="22" rx="6" fill={blue} fillOpacity="0.14" />
-      <path
-        d="M6.5 6.5h11v11h-11z M9.5 10.5h5 M9.5 13.5h3"
-        fill="none"
-        stroke={blue}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
+/** The picture for a shared link to a docs page: its title on the site's night colours, and the icon. */
 export async function GET(_req: Request, { params }: RouteContext<'/og/docs/[...slug]'>) {
   const { slug } = await params;
   const page = source.getPage(slug.slice(0, -1));
   if (!page) notFound();
+  const display = await readFile(path.join(process.cwd(), 'assets', 'AllertaStencil-Regular.ttf'));
 
-  return generateOGImage({
-    // The docs' first page also stands for the site: the home page shows its image.
-    title: page.slugs.length ? page.data.title : 'Take a long-running agent apart',
-    description: page.data.description,
-    site: appName,
-    icon: <Logo />,
-    primaryColor: 'rgba(123, 162, 255, 0.35)',
-    primaryTextColor: blue,
-  });
+  return new ImageResponse(
+    (
+      <div style={{ display: 'flex', width: '100%', height: '100%', background: '#07120e', color: '#e4f3ec', borderBottom: '22px solid #2ea27e' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 800, padding: '64px 0 56px 72px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontFamily: 'Display', fontSize: 80, lineHeight: 1.04, letterSpacing: '-0.03em' }}>
+              {page.slugs.length ? page.data.title : `${appName} docs`}
+            </div>
+            <div style={{ marginTop: 28, fontSize: 34, lineHeight: 1.35, color: '#9db5ab' }}>{page.data.description}</div>
+          </div>
+          <div style={{ fontFamily: 'Display', fontSize: 40, color: '#5fe0b4' }}>{appName}</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+          <Mark size={300} />
+        </div>
+      </div>
+    ),
+    { width: 1200, height: 630, fonts: [{ name: 'Display', data: display, weight: 400 }] },
+  );
 }
 
 export function generateStaticParams() {

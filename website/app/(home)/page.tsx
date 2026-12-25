@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
-import { ArrowRight, Check } from 'lucide-react';
+import { Case } from '@/components/case';
+import { Machine, Parts } from '@/components/machine';
+import { Mark } from '@/components/mark';
 import { appName, basePath, repoFile, repoUrl } from '@/lib/shared';
 import { source } from '@/lib/source';
 
@@ -19,6 +21,12 @@ if (!paidTwice) throw new Error(`${lessonFile} no longer quotes lesson 3, varian
 
 const pictures = { light: '/img/app-light.png', dark: '/img/app-dark.png' };
 const hasPictures = Object.values(pictures).every((file) => existsSync(path.join(process.cwd(), 'public', file)));
+
+const appAlt =
+  'The trace of lesson 3: worker 1 was killed after the bank paid, and worker 2 finished the job without paying again';
+
+/** Between two parts of the page: a pane of thick glass, seen from its edge. */
+const Edge = ({ broken = false }) => <div className={broken ? 'edge edge-broken' : 'edge'} aria-hidden="true" />;
 
 const learn = [
   {
@@ -64,21 +72,21 @@ const views = [
   {
     title: 'Monitor',
     body: 'All runs in one place: which need you, what they cost, and an alert when a bill is paid twice.',
-    file: '/img/monitor.png',
+    file: '/img/monitor',
     alt: 'Monitor: three runs wait for you, and an alert says that an invoice was paid twice',
     href: '/docs/how/monitor',
   },
   {
     title: 'Fleet',
     body: 'More agents than workers. Kill a worker, and see who takes over its job.',
-    file: '/img/fleet.png',
+    file: '/img/fleet',
     alt: 'Fleet: worker 2 was killed, and worker 1 took its job over',
     href: '/docs/how/monitor',
   },
   {
     title: 'Stress test',
     body: 'Every fault, with all protections on and with one off. The bank is asked, not the agent.',
-    file: '/img/stress.png',
+    file: '/img/stress',
     alt: 'Stress test: a table of faults, and what happened with all protections on and with one off',
     href: '/docs/how/stress',
   },
@@ -95,150 +103,149 @@ const lessons = source.getPages().filter((page) => page.slugs[0] === 'lessons').
 
 export default function HomePage() {
   return (
-    <main className="flex flex-1 flex-col">
-      <section className="relative overflow-hidden glassbox-hero-glow">
-        <div className="pointer-events-none absolute inset-0 glassbox-grid-bg" aria-hidden="true" />
-        <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-6 pb-14 pt-16 text-center md:pt-24">
-          <p className="mb-6 inline-flex items-center gap-2 rounded-full border bg-fd-card px-3 py-1 text-xs text-fd-muted-foreground">
-            <span className="size-1.5 rounded-full bg-fd-primary" />
-            Open source · on your computer · no key needed
+    <main className="home flex flex-1 flex-col">
+      <section className="hero wrap">
+        <h1 className="display">Take a <span>long-running</span> agent apart</h1>
+        <div className="hero-words">
+          <p>
+            {appName} runs an AI agent that works for days, and shows you each step. Then you break it, and
+            see how it comes back. <strong>It runs on your computer and needs no key.</strong>
           </p>
-          <h1 className="text-balance text-4xl font-semibold tracking-tight md:text-6xl">
-            Take a <span className="whitespace-nowrap">long-running</span> agent apart
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-fd-muted-foreground md:text-xl">
-            {appName} runs an AI agent that works for days, and shows you each step: what it was told,
-            what it decided, what was saved. Then you break it, and see how it comes back.
+          <div className="buttons">
+            <Link href="/docs/start" className="button button-first">Start</Link>
+            <a href={repoUrl} className="button">View on GitHub</a>
+          </div>
+        </div>
+        <Case>
+          <Machine view="wide" />
+          <Machine view="tall" />
+        </Case>
+        <Parts />
+      </section>
+
+      <section className="start wrap" aria-labelledby="start">
+        <div className="start-row">
+          <h2 id="start" className="display">Two lines to start it</h2>
+          <ServerCodeBlock lang="bash" code={startCommand} />
+          <p>
+            You need git, uv and Node 22.12 or newer, on macOS or Linux. No key, no account.{' '}
+            <Link href="/docs/start">How to start</Link>
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/docs/start"
-              className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-5 py-2.5 text-sm font-medium text-fd-primary-foreground transition hover:opacity-90"
-            >
-              Start <ArrowRight className="size-4" />
-            </Link>
-            <Link
-              href="/docs"
-              className="inline-flex items-center rounded-lg border bg-fd-card px-5 py-2.5 text-sm font-medium transition hover:bg-fd-accent"
-            >
-              The {lessons} lessons
-            </Link>
-          </div>
-          <div className="mt-6 w-full max-w-xl text-left">
-            <ServerCodeBlock lang="bash" code={startCommand} />
-          </div>
         </div>
       </section>
 
-      {hasPictures ? (
-        <section className="mx-auto w-full max-w-6xl px-6 pb-20">
-          {/* eslint-disable @next/next/no-img-element */}
-          <img
-            src={`${basePath}${pictures.light}`}
-            alt="The trace of lesson 3: worker 1 was killed after the bank paid, and worker 2 finished the job without paying again"
-            width={2880}
-            height={1800}
-            className="h-auto w-full rounded-xl border shadow-lg dark:hidden"
-          />
-          <img
-            src={`${basePath}${pictures.dark}`}
-            alt="The trace of lesson 3: worker 1 was killed after the bank paid, and worker 2 finished the job without paying again"
-            width={2880}
-            height={1800}
-            className="hidden h-auto w-full rounded-xl border shadow-lg dark:block"
-          />
-          {/* eslint-enable @next/next/no-img-element */}
-          <p className="mt-4 text-center text-sm text-fd-muted-foreground">
-            The agent does the books of a small made-up shop. It pays invoices, asks before big ones,
-            and sleeps until a supplier answers.
+      <Edge />
+      <section className="wrap band" aria-labelledby="app">
+        <div className="split">
+          <h2 id="app" className="display">Open any step</h2>
+          <p>
+            The agent does the books of a small made-up shop. It pays invoices, asks before big ones, and
+            sleeps until a supplier answers. The panel on the right shows one of its steps, in the same
+            four parts: saw, chose, did, saved.
           </p>
-        </section>
-      ) : null}
+        </div>
+        {hasPictures ? (
+          <div className="pane pane-app">
+            {/* eslint-disable @next/next/no-img-element */}
+            <img src={`${basePath}${pictures.light}`} alt={appAlt} width={2880} height={1800} loading="lazy" className="dark:hidden" />
+            <img src={`${basePath}${pictures.dark}`} alt={appAlt} width={2880} height={1800} loading="lazy" className="hidden dark:block" />
+            {/* eslint-enable @next/next/no-img-element */}
+          </div>
+        ) : null}
+      </section>
 
-      <section className="border-t bg-fd-card/40">
-        <div className="mx-auto w-full max-w-5xl px-6 py-24">
-          <h2 className="text-center text-2xl font-semibold tracking-tight md:text-3xl">What you learn</h2>
-          <div className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-            {learn.map(({ title, body, question, href }) => (
-              <Link key={title} href={href} className="group">
-                <h3 className="font-medium group-hover:text-fd-primary">{title}</h3>
-                <p className="mt-2 text-sm text-fd-muted-foreground">{body}</p>
-                <p className="mt-2 text-sm">{question}</p>
+      <Edge />
+      <section className="wrap band learn" aria-labelledby="learn">
+        <div className="learn-head">
+          <h2 id="learn" className="display">What you learn</h2>
+          <p>Each guard can be switched off. You see the failure first, and the guard second.</p>
+          <Link href="/docs" className="button">All {lessons} lessons</Link>
+        </div>
+        <div className="learn-strip">
+        <ul className="strip">
+          {learn.map(({ title, body, question, href }) => (
+            <li key={title}>
+              <Link href={href}>
+                <h3 className="display">{question}</h3>
+                <p><strong>{title}.</strong> {body}</p>
               </Link>
-            ))}
-          </div>
-          <p className="mx-auto mt-14 max-w-2xl text-center text-sm text-fd-muted-foreground">
-            Each guard can be switched off. You see the failure first, and the guard second.
-          </p>
+            </li>
+          ))}
+        </ul>
+        <div className="torn" aria-hidden="true">
+        <svg viewBox="0 0 240 1" preserveAspectRatio="none">
+          <path d={`M0 0${Array.from({ length: 120 }, (_, i) => `L${i * 2 + 1} 1L${i * 2 + 2} 0`).join('')}`} />
+        </svg>
+        </div>
         </div>
       </section>
 
-      <section className="border-t">
-        <div className="mx-auto w-full max-w-6xl px-6 py-24">
-          <h2 className="text-center text-2xl font-semibold tracking-tight md:text-3xl">Look after many runs</h2>
-          <div className="mt-12 grid gap-10 lg:grid-cols-3">
-            {views.map(({ title, body, file, alt, href }) => (
-              <Link key={title} href={href} className="group">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${basePath}${file}`} alt={alt} width={2880} height={1800} loading="lazy" className="h-auto w-full rounded-lg border shadow-sm" />
-                <h3 className="mt-4 font-medium group-hover:text-fd-primary">{title}</h3>
-                <p className="mt-2 text-sm text-fd-muted-foreground">{body}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-t">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-24 lg:grid-cols-[1fr_1.7fr] lg:items-center">
+      <Edge broken />
+      <section className="wrap band real" aria-labelledby="real">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">The failure is real</h2>
-          <p className="mt-4 text-fd-muted-foreground">
+          <h2 id="real" className="display">The failure is real</h2>
+          <p>
             Here the bank paid, and the worker was killed before it read the answer. The next worker
-            tried again with a new key, and the invoice was paid twice.
-          </p>
-          <ul className="mt-6 space-y-2 text-sm">
-            {real.map((line) => (
-              <li key={line} className="flex gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-fd-primary" aria-hidden="true" />
-                {line}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-6 text-sm text-fd-muted-foreground">
-            The model, the bank and the mail are simulated, so it is free and the same every time.{' '}
-            <Link href="/docs/reference/real-or-simulated" className="font-medium text-fd-primary hover:underline">
-              What is real, and what is not
-            </Link>
+            tried again with a new key, and the invoice was paid <strong className="twice">twice</strong>.
           </p>
         </div>
-        <div className="glassbox-hero-code min-w-0 text-left">
-          <ServerCodeBlock lang="text" code={paidTwice!} codeblock={{ title: 'Lesson 3, with the guard off' }} />
-          <p className="mt-3 text-sm text-fd-muted-foreground">
+        <div className="real-run">
+          <div className="pane pane-cracked">
+            <ServerCodeBlock lang="text" code={paidTwice!} codeblock={{ title: 'Lesson 3, with the guard off' }} />
+            <svg viewBox="0 0 200 150" aria-hidden="true">
+              <path className="shard" d="M128 92 150 74 200 82V118L160 112ZM128 92 96 104 84 150H118L134 124Z" />
+              <path className="crack" d="M128 92 150 74 200 82M128 92 160 112 200 118M128 92 134 124 118 150M128 92 96 104 84 150M150 74 142 40 164 0M160 112 172 150M96 104 58 96 30 118" />
+            </svg>
+          </div>
+          <p className="small">
             A test compares these lines with a real run.{' '}
-            <a href={repoFile('tests/test_docs.py')} className="font-medium text-fd-primary hover:underline">
-              tests/test_docs.py
-            </a>
+            <a href={repoFile('tests/test_docs.py')}>tests/test_docs.py</a>
           </p>
         </div>
+        <dl className="honest">
+          <div>
+            <dt className="display">Real</dt>
+            <dd><ul>{real.map((line) => <li key={line}>{line}</li>)}</ul></dd>
+          </div>
+          <div>
+            <dt className="display">Simulated</dt>
+            <dd>
+              The model, the bank and the mail, so it is free and the same every time.{' '}
+              <Link href="/docs/reference/real-or-simulated">What is real, and what is not</Link>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <Edge />
+      <section className="wrap band" aria-labelledby="many">
+        <h2 id="many" className="display">Look after many runs</h2>
+        <div className="views">
+          {views.map(({ title, body, file, alt, href }) => (
+            <Link key={title} href={href}>
+              <div className="pane">
+                {/* eslint-disable @next/next/no-img-element */}
+                <img src={`${basePath}${file}.png`} alt={alt} width={2880} height={1800} loading="lazy" className="dark:hidden" />
+                <img src={`${basePath}${file}-dark.png`} alt={alt} width={2880} height={1800} loading="lazy" className="hidden dark:block" />
+                {/* eslint-enable @next/next/no-img-element */}
+              </div>
+              <div>
+                <h3 className="display">{title}</h3>
+                <p>{body}</p>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <footer className="border-t">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-fd-muted-foreground">
-          <span>{appName} · Apache 2.0</span>
-          <div className="flex gap-5">
-            <Link href="/docs" className="hover:text-fd-foreground">
-              Docs
-            </Link>
-            <Link href="/docs/reference/limits" className="hover:text-fd-foreground">
-              Limits
-            </Link>
-            <a href={repoUrl} className="hover:text-fd-foreground">
-              GitHub
-            </a>
-          </div>
-        </div>
+      <footer className="foot wrap">
+        <span className="display"><Mark /> {appName}</span>
+        <span>Apache 2.0</span>
+        <nav aria-label="Footer">
+          <Link href="/docs">Docs</Link>
+          <Link href="/docs/reference/limits">Limits</Link>
+          <a href={repoUrl}>GitHub</a>
+        </nav>
       </footer>
     </main>
   );
