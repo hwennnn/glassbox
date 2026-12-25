@@ -16,6 +16,8 @@
 .stress tbody tr:not(.group, .more) > * { border-top: 1px solid var(--line); padding: 3px 0; }
 .stress tr.group + tr > * { border-top: 0 !important; }
 .stress th > button { display: flex; gap: 9px; width: 100%; padding: 6px 10px; border-radius: 6px; line-height: 1.4; }
+.stress .group small { color: var(--faint); font-weight: 400; }
+.stress th > button small { display: block; color: var(--faint); font-size: 12px; }
 .stress th > button svg { flex: none; margin-top: 6px; color: var(--faint); }
 .stress th > button[aria-expanded="true"] svg { transform: rotate(90deg); }
 .stress th > button:hover, .stress button.cell:hover { background: var(--hover); }

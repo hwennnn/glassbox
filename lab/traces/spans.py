@@ -556,7 +556,7 @@ def _lines(run: runs.Run, events: list[Event], steps: list[Span]) -> list[Span]:
             asked, state = questions[data["id"]], data["state"]
             asked.end, asked.last_seq = event["at_sim"], event["seq"]
             asked.status = "refused" if state in ("denied", "expired") else "done"
-            asked.ended = titles.answered(state)
+            asked.ended = titles.answered(state, event["actor"])
         elif kind in ("lab.stop_all", "lab.start_all"):
             on = kind == "lab.stop_all"
             line("kill_switch", event, f"You turned the kill switch {'on' if on else 'off'}", kind="person")

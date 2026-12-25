@@ -2,7 +2,7 @@ import type { Op, StepDetail, World } from "../api/types.ts";
 import { cost, plural } from "../lib/format.ts";
 import { callOf, named, tell, wants } from "../lib/words.ts";
 import { pathOf, PLAIN } from "../lib/path.ts";
-import { finding } from "../lib/story.ts";
+import { finding, whoSaid } from "../lib/story.ts";
 import { Empty, Icon } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
@@ -28,13 +28,14 @@ export const timesDone = (w: World | null, op: string) => (w ? [...w.bank, ...w.
 const HOW: Record<string, string> = { "settle say": "It was cut off while it answered. Nobody can ask the chat if the answer arrived, so it is marked as unknown, and it is not sent again.", "settle refund": "It was cut off halfway, so the new worker asked the bank again to pay the money back, with the same key.", "settle unknown": "It was cut off halfway, so the new worker asked the bank again, with the same key. The bank knows the key, and pays once.", "find in outbox": "It was cut off halfway, so the new worker looked in the outbox first. It sends only what is not there.", "a person said it happened": "Nobody could look, so you were asked. You said it happened.", "a person said it did not happen, so it was done now": "You said it had not happened, so it was done now." };
 function One({ o, d }: { o: Op; d: StepDetail }) {
   const { snap, go, run } = useLab(), asked = run?.approvals.findLast((a) => a.op_id === o.op_id)?.state;
+  const tester = run?.approvals.find((a) => a.by);
   // The engine has one word for three ways to settle a payment. The key and the time say which it was.
   const back = o.how === "settle refund", settle = o.how === "settle unknown" || back, fresh = settle && snap.session!.guards.idempotency_keys === false, first = snap.events.find((e) => e.run_id === d.run_id && e.step === d.step && e.type === "phase.intent"), end = snap.events.findLast((e) => e.run_id === d.run_id && e.step === d.step && /^Settled/.test(e.summary));
-  const how = fresh ? `It was cut off halfway. The new worker sent the ${back ? "refund" : "payment"} with a new key. If the first try had arrived, the bank could not know that this is the same one.` : settle && first && end && end.at_sim - first.at_sim >= 86400 ? "It was cut off halfway, and the bank forgets a key after a day. So the new worker looked in the bank first, and only sends what is not there." : o.how && (HOW[o.how] ?? sentence(o.how));
+  const how = fresh ? `It was cut off halfway. The new worker sent the ${back ? "refund" : "payment"} with a new key. If the first try had arrived, the bank could not know that this is the same one.` : settle && first && end && end.at_sim - first.at_sim >= 86400 ? "It was cut off halfway, and the bank forgets a key after a day. So the new worker looked in the bank first, and only sends what is not there." : o.how && (tester?.by === "test" ? (HOW[o.how] ?? sentence(o.how)).replace("You said", "The test said") : HOW[o.how] ?? sentence(o.how));
   const c = callOf(o), did = tell([c], d.title);
   const quiet = did.kind === "read" && c.state === "done";
   const rows = o.world_rows.length, twice = timesDone(snap.world, o.op_id);
-  const tag = c.state === "held" ? [asked === "expired" ? "ran out, not done" : asked === "denied" ? "you said no" : asked === "approved" || asked === "used" ? "you said yes" : "waits for you", asked && asked !== "open" ? "" : "warn"] : c.state === "denied" ? ["not done", "bad"] : c.state === "unknown" ? ["nobody knows", "warn"] : c.state === "failed" ? ["did not work", "warn"] : o.replayed ? ["read back, not done again", ""] : fresh ? ["sent with a new key", twice > 1 ? "bad" : "warn"] : o.how ? ["cleared up", ""] : quiet ? null : ["done", ""];
+  const tag = c.state === "held" ? [asked === "expired" ? "ran out, not done" : asked === "denied" ? whoSaid("you said no", tester) : asked === "approved" || asked === "used" ? whoSaid("you said yes", tester) : "waits for you", asked && asked !== "open" ? "" : "warn"] : c.state === "denied" ? ["not done", "bad"] : c.state === "unknown" ? ["nobody knows", "warn"] : c.state === "failed" ? ["did not work", "warn"] : o.replayed ? ["read back, not done again", ""] : fresh ? ["sent with a new key", twice > 1 ? "bad" : "warn"] : o.how ? ["cleared up", ""] : quiet ? null : ["done", ""];
   return (
     <article className={`call ${tag?.[1] ?? ""}`}>
       <span className="ic"><Icon name={did.icon} /></span>

@@ -6,7 +6,7 @@ import { hour, num, plural } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { spansIn } from "../lib/trace.ts";
-import { plainKey, type Part } from "../lib/story.ts";
+import { plainKey, whoSaid, type Part } from "../lib/story.ts";
 import { callOf, named, tell, who } from "../lib/words.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -37,7 +37,7 @@ export function Step({ runId, step }: { runId: string; step: number }) {
   const main = mainOp(d), none = broke(d) ? "no call was made" : "nothing yet";
   const over = d.ops.some((o) => timesDone(snap.world, o.op_id) > 1), squeezed = d.phases.some((p) => p.name === "compact" && /->/.test(p.summary));
   // The step in four answers: what it knew, what it chose, what the code allowed, what was saved.
-  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : outcome(d, asked)].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
+  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : whoSaid(outcome(d, asked), run!.approvals.find((a) => a.by))].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
   return (
     <section className="d" aria-label={`Step ${step}`}>
       <div className="d-top"><h2>{whoGot(did!.text, snap.world, runId, step)}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>

@@ -32,6 +32,7 @@ def main(argv: list[str]) -> int:
     fault, side, seed, first_id, first_event = argv[0], argv[1], int(argv[2]), int(argv[3]), int(argv[4])
     _leave_with_parent()
     signal.signal(signal.SIGTERM, _stop)
+    approvals.answers_here = "test"  # the trace must not say that the reader answered
     began = time.monotonic()
     supervisor = Supervisor(take_turns=True)
     try:
@@ -84,7 +85,7 @@ def _tell(play: Play, row: rows.Row, session_id: str, run_ids: list[str]) -> dic
     spent = conn.execute("SELECT coalesce(sum(cost), 0) AS n FROM model_call").fetchone()["n"]
     steps = max(r.step for r in ended) - 1
     seen = judge.Seen(
-        [r.state for r in ended], steps, len(told), _noticed(conn), _refused(conn), spent, session.budget_limit
+        [r.state for r in ended], steps, len(told), _failed(conn), _refused(conn), spent, session.budget_limit
     )
     verdict = judge.look(play.world(), row.wanted, seen)
     run_id, step = _where(conn, session_id, verdict, run_ids)
@@ -124,10 +125,11 @@ def _where(conn: Any, session_id: str, verdict: judge.Verdict, run_ids: list[str
     return last.id, max(1, last.step - 1)
 
 
-def _noticed(conn: Any) -> int | None:
-    found = "SELECT step FROM event WHERE type = 'phase.check' AND status = 'fail' ORDER BY seq LIMIT 1"
-    row = conn.execute(found).fetchone()
-    return row["step"] if row else None
+def _failed(conn: Any) -> list[judge.Failed]:
+    found = conn.execute(
+        "SELECT run_id, step, summary FROM event WHERE type = 'phase.check' AND status = 'fail' ORDER BY seq"
+    )
+    return [judge.Failed(row["run_id"], row["step"], row["summary"]) for row in found]
 
 
 def _refused(conn: Any) -> int:

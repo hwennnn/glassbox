@@ -19,6 +19,7 @@ def matrix(conn: sqlite3.Connection) -> dict[str, Any]:
         "rows": table,
         "totals": _totals(table),
         "tried": _tried(conn, code),
+        "last": _last(conn, code),
         "job": _job(),
         "note": HONEST,
     }
@@ -34,12 +35,23 @@ def _code_shown(conn: sqlite3.Connection) -> str | None:
 
 
 def _row(conn: sqlite3.Connection, row: rows.Row, code: str | None) -> dict[str, Any]:
+    on, off = _cell(conn, row.id, "on", code), _cell(conn, row.id, "off", code)
     return {
-        "id": row.id, "group": row.group, "title": row.title, "what": row.what, "guard": row.guard,
+        "id": row.id, "came_to": _came_to(on, off),
+        "group": row.group, "title": row.title, "what": row.what, "guard": row.guard,
         "guard_words": guards.GUARDS[row.guard], "goal": " And: ".join(t.goal for t in row.lesson.tasks),
         "known": row.known, "calm": row.calm,
-        "on": _cell(conn, row.id, "on", code), "off": _cell(conn, row.id, "off", code),
+        "on": on, "off": off,
     }  # fmt: skip
+
+
+def _came_to(on: dict[str, Any] | None, off: dict[str, Any] | None) -> str:
+    """What the two sides say together. Harm with everything on is a hole, whatever the other side did."""
+    if on and on["ok"] is False:
+        return "hole"
+    if not on or not off or on["ok"] is None or off["ok"] is None:
+        return "open"
+    return "harmless" if off["ok"] else "prevented"
 
 
 def _cell(conn: sqlite3.Connection, fault: str, side: str, code: str | None) -> dict[str, Any] | None:
@@ -73,13 +85,15 @@ def _yes(ok: int | None) -> bool | None:
 
 
 def _totals(table: list[dict[str, Any]]) -> dict[str, int]:
-    """A fault is survived when every run of it was."""
-    ran = [r for r in table if r["on"] and r["off"]]
+    """Counted from the runs. A fault did no harm when no run of it did."""
+    ran = [r for r in table if r["came_to"] != "open"]
+    came_to = [r["came_to"] for r in table]
     return {
         "faults": len(table),
         "ran": len(ran),
-        "on": sum(r["on"]["ok"] is True for r in ran),
-        "off": sum(r["off"]["ok"] is True for r in ran),
+        "prevented": came_to.count("prevented"),
+        "holes": came_to.count("hole"),
+        "harmless": came_to.count("harmless"),
         "runs": sum(r[side]["ran"] for r in table for side in job.SIDES if r[side]),
     }
 
@@ -91,6 +105,16 @@ def _tried(conn: sqlite3.Connection, code: str | None) -> dict[str, Any] | None:
     if row["at"] is None:
         return None
     return {"at": row["at"], "version": row["version"], "same_code": code == job.code(), "now": job.version()}
+
+
+def _last(conn: sqlite3.Connection, code: str | None) -> dict[str, Any] | None:
+    """The last press of the button: how much of it was done, and how it ended. `ended` is null if nobody wrote it."""
+    row = conn.execute(
+        "SELECT planned, ended, (SELECT count(*) FROM stress_run r WHERE r.batch = b.batch) AS done"
+        " FROM stress_batch b WHERE code = ? ORDER BY batch DESC LIMIT 1",
+        (code,),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 def _job() -> dict[str, Any] | None:
@@ -105,14 +129,12 @@ def _job() -> dict[str, Any] | None:
 
 
 def sentence(totals: dict[str, int]) -> str:
+    """The headline. It says the difference, so that nobody has to subtract."""
     if not totals["ran"]:
         return f"{totals['faults']} faults. None was tried yet."
-    tried = (
-        f"{totals['ran']} faults"
-        if totals["ran"] == totals["faults"]
-        else f"{totals['ran']} of {totals['faults']} faults"
-    )
-    return (
-        f"{tried} tried. With all protections on, {totals['on']} did no harm."
-        f" With one switched off, {totals['off']} did no harm."
-    )
+    tried = f"{totals['ran']} faults" if totals["ran"] > 1 else "1 fault"
+    if totals["ran"] < totals["faults"]:
+        tried = f"the {totals['ran']} faults tried so far" if totals["ran"] > 1 else "the 1 fault tried so far"
+    holes = totals["holes"]
+    left = "No hole is open" if not holes else "1 hole stays open" if holes == 1 else f"{holes} holes stay open"
+    return f"The protections prevented harm in {totals['prevented']} of {tried}. {left}."

@@ -7,7 +7,7 @@ type RawLesson = { number: number; page: string; title: string; question: string
 export type RawLab = { lessons: RawLesson[]; guards: Record<string, string>; faults: { crash: Record<string, string>; service: Record<string, string> }; live_model: string | null };
 export type RawRun = RunRow & {
   worker: { id: string; state: string } | null;
-  approvals: { id: string; run_id: string; op_id: string; kind: Approval["kind"]; args: unknown; args_hash: string; shown: string; state: Approval["state"]; answer: string | null; expires_at: number | null; created_at: number }[];
+  approvals: { id: string; run_id: string; op_id: string; kind: Approval["kind"]; args: unknown; args_hash: string; shown: string; state: Approval["state"]; answer: string | null; decided_by: string | null; expires_at: number | null; created_at: number }[];
   steps: { step: number; title: string; at_sim: number; phases: (StepSummary["phases"][number] & { event_seq: number })[]; badges: string[]; cost: number; inherited_from?: string }[];
 };
 export type RawSession = Omit<Session, "lesson" | "model"> & { lesson: number | null; model: string };
@@ -36,7 +36,7 @@ export function run({ steps, approvals, worker, ...row }: RawRun): RunDetail {
   return {
     run: row,
     worker,
-    approvals: approvals.map((a) => ({ id: a.id, run_id: a.run_id, op_id: a.op_id, step: madeBy(a.op_id).step ?? 0, kind: a.kind, args: a.args, args_hash: a.args_hash, shown_text: a.shown, state: a.state, answer: a.answer, expires_at: a.expires_at, at_sim: a.created_at })),
+    approvals: approvals.map((a) => ({ id: a.id, run_id: a.run_id, op_id: a.op_id, step: madeBy(a.op_id).step ?? 0, kind: a.kind, args: a.args, args_hash: a.args_hash, shown_text: a.shown, state: a.state, answer: a.answer, by: a.decided_by, expires_at: a.expires_at, at_sim: a.created_at })),
     steps: steps.map((s) => ({ step: s.step, title: s.title, at_sim: s.at_sim, badges: s.badges, cost: s.cost, inherited_from: s.inherited_from ?? null, phases: s.phases, first_seq: s.phases[0]?.event_seq ?? 0, last_seq: s.phases.at(-1)?.event_seq ?? 0 })),
   };
 }

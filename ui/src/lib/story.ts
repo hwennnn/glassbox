@@ -136,7 +136,7 @@ export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<strin
     // Until the answer is read, the title of a step is the engine's last word, and that is not for people.
     if (!calls.length && did.icon === "note" && !s.phases.some((p) => p.name === "decide")) { did.text = s.phases.some((p) => p.name === "send") ? "Thinking" : "Getting ready"; did.small = ""; }
     const a = did.kind === "ask" && r.approvals.find((x) => x.step === s.step);
-    if (a) did.small = { open: "waiting for your answer", approved: "you said yes", used: "you said yes", denied: "you said no", expired: tooLate(events, a.id) ? "your answer came too late" : "the question ran out", landed: "you said it happened", not_landed: "you said it did not", answered: "you answered" }[a.state];
+    if (a) did.small = whoSaid({ open: "waiting for your answer", approved: "you said yes", used: "you said yes", denied: "you said no", expired: tooLate(events, a.id) ? "your answer came too late" : "the question ran out", landed: "you said it happened", not_landed: "you said it did not", answered: "you answered" }[a.state], a);
     if (did.kind === "end") { const bad = r.approvals.some((x) => x.step === s.step) || s.badges.includes("check failed"); did.small = bad ? "but it was not" : ""; }
     // A fork's inherited steps have numbers from another log, so they are put before its own.
     rows.push({ key: `${run}/${s.step}`, seq: s.inherited_from ? start - 1000 + s.step : s.first_seq, run, icon: did.icon, text: did.text, small: did.small, tone: did.tone, steps: [s], did: [did], calls, at: s.at_sim, to: { step: s.step, part: "saw" } });
@@ -195,6 +195,9 @@ export function buildActs(rows: Row[]): Act[] {
   }
   return out;
 }
+
+// In a run of the stress page the test answers the questions, so there "you" would be wrong.
+export const whoSaid = (words: string, a: { by: string | null } | null | undefined | false) => a && a.by === "test" ? words.replace(/^You /, "The test ").replace(/^you /, "the test ") : words;
 
 // A question that ran out: did somebody answer after that, or nobody at all?
 export const tooLate = (events: LabEvent[], id: string) => events.some((e) => e.type === "approval.decided" && e.actor === "owner" && e.summary.startsWith(`${id}: expired`));

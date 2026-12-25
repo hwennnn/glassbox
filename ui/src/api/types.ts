@@ -174,6 +174,7 @@ export type Approval = {
   shown_text: string;
   state: "open" | "approved" | "used" | "denied" | "expired" | "landed" | "not_landed" | "answered";
   answer: string | null;
+  by: string | null; // "test" in a run of the stress page: there, no person answers
   expires_at: number | null;
   at_sim: number;
 };

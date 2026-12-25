@@ -74,13 +74,19 @@ class Job:
         for fault in faults:
             rows.find(fault)
         code(), version()  # what is on the disk now, not when the last cell ends
-        self.batch = conn.execute("SELECT coalesce(max(batch), 0) + 1 AS n FROM stress_run").fetchone()["n"]
         self.todo: deque[tuple[str, str, int]] = deque()
         for turn in range(times):
             for fault in faults:
                 for side in SIDES:
                     self.todo.append((fault, side, _next_seed(conn, fault, side) + turn))
         self.total, self.done = len(self.todo), 0
+        self.batch: int = conn.execute(
+            "INSERT INTO stress_batch(batch, code, planned) SELECT 1 + max("
+            "(SELECT coalesce(max(batch), 0) FROM stress_run),"
+            " (SELECT coalesce(max(batch), 0) FROM stress_batch)), ?, ?"
+            " RETURNING batch",
+            (code(), self.total),
+        ).fetchone()["batch"]
         self.at_once = max(1, min(at_once, AT_ONCE))
         self.running: dict[subprocess.Popen[bytes], tuple[tuple[str, str, int], Path, float]] = {}
         self.began, self.stopping, self.over = time.time(), False, False
@@ -112,7 +118,11 @@ class Job:
         finally:
             self._end_all()
             shutil.rmtree(self._folder, ignore_errors=True)
-            self.over = True
+            ended = "done" if self.done == self.total else "broke" if self.error else "stopped"
+            try:
+                conn.execute("UPDATE stress_batch SET ended = ? WHERE batch = ?", (ended, self.batch))
+            finally:
+                self.over = True
 
     def stop(self) -> None:
         self.stopping = True

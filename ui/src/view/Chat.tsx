@@ -7,7 +7,7 @@ import { wholeOf } from "../lib/whole.ts";
 import { money, when } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sayNext } from "../lib/guides.ts";
-import { buildActs, buildLine, finding, plainKey, tooLate, type Act } from "../lib/story.ts";
+import { buildActs, buildLine, finding, plainKey, tooLate, whoSaid, type Act } from "../lib/story.ts";
 import { callsOf, named } from "../lib/words.ts";
 import { Icon } from "./bits.tsx";
 import { because } from "./Chose.tsx";
@@ -100,7 +100,7 @@ function Ask({ a }: { a: Approval }) {
   const why = useMemo(() => callsOf(snap.events.filter((e) => e.run_id === a.run_id && e.step === a.step)).find((c) => c.state === "held")?.because ?? "", [snap.events, a.run_id, a.step]);
   const limit = /is over (£[\d,]+)\.00/.exec(why)?.[1];
   const q = question(a, `${limit ? `It is over your ${limit} limit.` : ""}${/was for something else/.test(why) ? `\n${cap(because(why.replace(/^.*?decides\. /, "")))}.` : ""}`.trim());
-  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{a.state === "expired" && tooLate(snap.events, a.id) ? "Your answer came too late" : DONE[a.state]}</b>{a.state === "expired" ? (q.big ? `, so ${q.big} was not paid` : "") : q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
+  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{a.state === "expired" && tooLate(snap.events, a.id) ? "Your answer came too late" : whoSaid(DONE[a.state], a)}</b>{a.state === "expired" ? (q.big ? `, so ${q.big} was not paid` : "") : q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
   // The clock of the lab can jump, so a question can run out while you read it.
   const gone = !!a.expires_at && snap.session!.clock.now > a.expires_at, before = run?.approvals.findLast((x) => x.state === "expired" && x.args_hash === a.args_hash);
   const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined).catch((e: Error) => { throw /already expired/.test(e.message) ? new Error("This question ran out. If it is still needed, it asks you again.") : e; }));

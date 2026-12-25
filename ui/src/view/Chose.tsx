@@ -1,5 +1,6 @@
 import type { StepDetail } from "../api/types.ts";
 import { groupOf, GROUPS } from "../lib/layers.ts";
+import { whoSaid } from "../lib/story.ts";
 import { callOf, named, wants } from "../lib/words.ts";
 import { BlobText, Empty } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -17,7 +18,7 @@ export function reasons(d: StepDetail) {
 }
 // The choice, what it rested on, and what code said about it. This is evidence, not the model's own story.
 export function Chose({ d }: { d: StepDetail }) {
-  const { look, setLook, go } = useLab();
+  const { look, setLook, go, run } = useLab();
   if (!d.ops.length && !d.call) return <Empty title={d.title.startsWith("Not enough money") ? "It never got to choose. There was no money for the call." : "It has not chosen yet."} />;
   const { ledger, say, facts, rules } = reasons(d);
   const seen = (key: string) => { setLook({ groups: look.groups.includes(key) ? look.groups : [...look.groups, key] }); go({ part: "saw" }, true); };
@@ -32,7 +33,7 @@ export function Chose({ d }: { d: StepDetail }) {
       <ul className="why">{facts.map((f, i) => <li key={i}><span className="ic">·</span><span>{sentence(f.text)}{f.group && <> It saw this in <button className="link" onClick={() => seen(f.group!)}><span className={`sw g-${f.group}`} />{GROUPS[f.group]}</button>.</>}</span></li>)}</ul>
       <h3>What the rules said</h3>
       {!rules.length && <p className="soft">It changes nothing outside, so no rule had to look at it.</p>}
-      <ul className="why">{rules.map((p, i) => { const [sign, word, tone] = SIGN[p.verdict]; return <li key={i} className={tone}><span className="ic">{sign}</span><span><b>{word}:</b> {because(p.because)}.</span></li>; })}</ul>
+      <ul className="why">{rules.map((p, i) => { const [sign, word, tone] = SIGN[p.verdict]; return <li key={i} className={tone}><span className="ic">{sign}</span><span><b>{word}:</b> {whoSaid(because(p.because), run?.approvals.find((a) => a.by))}.</span></li>; })}</ul>
       {others.length > 0 && <><h3>What it could have done instead</h3><p>{denied ? "Do it all the same. Code does not let it: the model cannot talk its way past a rule." : "Pay at once, without asking. Code does not let it."}</p></>}
       {d.call && <details className="more-in"><summary>What the model wrote</summary><BlobText sha={d.call.reply_ref} /></details>}
     </>

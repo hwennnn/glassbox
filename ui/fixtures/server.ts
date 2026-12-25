@@ -62,7 +62,7 @@ function beat(s: Sess, r: Run): boolean {
   r.row.budget_used = r.story.summaries.filter((x) => x.last <= r.pos).reduce((a, x) => a + x.cost, 0);
   if (b.hold) {
     const d = r.story.details[b.event.step! - 1]!;
-    s.approvals.push({ id: `ap-${r.row.id}`, run_id: r.row.id, op_id: d.ops[0]!.op_id, kind: "action", args: d.ops[0]!.args, args_hash: blob(JSON.stringify(d.ops[0]!.args)).slice(0, 16), shown: "Pay Tidewater Books £1,240.00 for TB-5590?", state: "open", answer: null, expires_at: b.event.at_sim + 86400, created_at: b.event.at_sim });
+    s.approvals.push({ id: `ap-${r.row.id}`, run_id: r.row.id, op_id: d.ops[0]!.op_id, kind: "action", args: d.ops[0]!.args, args_hash: blob(JSON.stringify(d.ops[0]!.args)).slice(0, 16), shown: "Pay Tidewater Books £1,240.00 for TB-5590?", state: "open", answer: null, decided_by: null, expires_at: b.event.at_sim + 86400, created_at: b.event.at_sim });
     return false;
   }
   return true;

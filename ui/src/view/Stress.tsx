@@ -23,7 +23,6 @@ export function Stress() {
   const ask = (say: string, work: () => Promise<unknown>) => void act(say, work).then(q.reload);
   const run = (times: number, faults?: string[]) => ask("Running the faults", () => stress.run(times, faults));
   const show = (p: Place) => go({ view: "trace", s: p.session_id!, run: p.run_id!, step: String(p.step), part: undefined, left: undefined, cmp: undefined, sql: undefined, v: undefined, sheet: undefined });
-  const groups = [...new Set(m.rows.map((r) => r.group))];
   return (
     <div className="page stress">
       <h1>{m.sentence}</h1>
@@ -39,13 +38,13 @@ export function Stress() {
       <Harm rows={m.rows} open={(id) => { setOpen(id); requestAnimationFrame(() => document.getElementById(`fault-${id}`)?.scrollIntoView({ block: "center" })); }} />
       <table>
         <thead><tr><th scope="col">What goes wrong</th><th scope="col">All protections on</th><th scope="col">One protection off</th></tr></thead>
-        {groups.map((g) => (
-          <tbody key={g}>
-            <tr className="group"><th scope="rowgroup" colSpan={3}>{g}</th></tr>
-            {m.rows.filter((r) => r.group === g).map((r) => (
+        {CAME_TO.map(([kind, name]) => [name, m.rows.filter((r) => r.came_to === kind)] as const).filter(([, rows]) => rows.length > 0).map(([name, rows]) => (
+          <tbody key={name}>
+            <tr className="group"><th scope="rowgroup" colSpan={3}>{name} <small>{rows.length}</small></th></tr>
+            {rows.map((r) => (
               <Fragment key={r.id}>
                 <tr id={`fault-${r.id}`} className={open === r.id ? "open" : undefined}>
-                  <th scope="row"><button aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}><Chevron /><span>{r.title}</span></button></th>
+                  <th scope="row"><button aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}><Chevron /><span>{r.title}<small>{r.group}</small></span></button></th>
                   <td><Told cell={r.on} side="on" now={working(job, r.id, "on")} show={show} /></td>
                   <td><Told cell={r.off} side="off" now={working(job, r.id, "off")} show={show} guard={GUARD[r.guard]} /></td>
                 </tr>
@@ -60,10 +59,14 @@ export function Stress() {
   );
 }
 
+// The rows that show a difference come first. They are what this page is for.
+const CAME_TO = [["prevented", "Harm that a protection prevented"], ["hole", "Harm with every protection on"], ["harmless", "No harm, even with a protection off"], ["open", "No result yet"]] as const;
 const working = (job: Job | null, fault: string, side: string) => !!job?.running && job.at_work.some((w) => w.fault === fault && w.side === side);
 function lastTime(m: Matrix): string {
   if (!m.tried) return "Takes about a minute. The model is simulated, so it costs nothing.";
-  const from = `Last run ${date(m.tried.at)}, version ${m.tried.version}, ${plural(m.totals.runs, "run")}.`;
+  const l = m.last, all = m.totals.runs;
+  const how = !l ? `${plural(all, "run")} in all` : l.ended === "done" ? plural(l.done, "run") : l.ended === "stopped" ? `stopped after ${l.done} of ${plural(l.planned, "run")}` : `broke off after ${l.done} of ${plural(l.planned, "run")}`;
+  const from = `Last time ${date(m.tried.at)}, version ${m.tried.version}: ${how}.${l && all > l.done ? ` The table counts all ${all} runs of this version.` : ""}`;
   return m.tried.same_code ? from : `${from} The code has changed since then.`;
 }
 

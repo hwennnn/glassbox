@@ -90,8 +90,8 @@ FOUND_OUT = {
     "settle unknown, late": "looked at the bank first, because it had forgotten the key",
     "find in outbox": "looked in the outbox",
     "swap again": "looked at the version of the order",
-    "a person said it happened": "you said it arrived",
-    "a person said it did not happen, so it was done now": "you said it had not arrived, so it was sent now",
+    "a person said it happened": "the answer was that it arrived",
+    "a person said it did not happen, so it was done now": "the answer was that it had not arrived, so it was sent now",
     "a read: just asked again": "a read, so it was just asked again",
 }
 
@@ -210,8 +210,8 @@ def asked(shown: str) -> str:
     return f"Asked you: {short(shown, 90)}"
 
 
-def answered(state: str) -> str:
-    return {
+def answered(state: str, by: str = "owner") -> str:
+    words = {
         "approved": "You said yes",
         "denied": "You said no",
         "expired": "The answer came too late",
@@ -219,6 +219,7 @@ def answered(state: str) -> str:
         "not_landed": "You said it had not arrived",
         "answered": "You answered",
     }.get(state, state)
+    return words.replace("You ", "The test ", 1) if by == "test" else words
 
 
 def who(worker: str) -> str:

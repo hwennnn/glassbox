@@ -16,7 +16,7 @@ All of it takes about a minute, costs nothing, and uses at most four processes a
 
 1. It gets a lab of its own: an empty folder, its own services, its own workers, its own clock.
 2. The fault is armed at a named point. A crash is a real `SIGKILL`, a freeze is a real `SIGSTOP`.
-3. The run goes on until nothing moves. A stand-in for you answers what is asked, and wakes a frozen worker at the end, when another has done the job.
+3. The run goes on until nothing moves. A stand-in for you answers what is asked, and wakes a frozen worker at the end, when another has done the job. The trace says "The test said yes" there, not "You".
 4. `lab/stress/judge.py` reads the database of the bank, the mail, the texts and the orders. **It never asks the agent.** The engine is asked only how the run ended and whether a person was told.
 5. The rows are copied into the app under the same ids. So a click on a result opens the trace of that very run, at the step where it went wrong or was saved.
 
@@ -42,6 +42,12 @@ Two rows are red, and they are right to be. A worker looks at its lease, and fre
 No check of ours can close this gap, because each check comes before the sending. Only the receiver can. The bank does, by the key. The order does, by its version. Mail and texts have neither, so they go out twice. If a second message would do real damage, use a service that takes a key.
 
 The page calls a failure like this a known hole. Any other harm with every protection on is shown as a bug, and the command line ends with an error.
+
+## How to read the page
+
+- The headline is the difference: faults that did harm with one protection off, and none with all of them on. Those rows come first.
+- With two harms, each has the step in which it was noticed. "Nobody noticed" means that no check failed because of it.
+- If you press Stop, the page says how many runs of that press were done. The table counts all runs of the same code.
 
 ## What it does not prove
 

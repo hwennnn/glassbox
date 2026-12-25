@@ -106,10 +106,15 @@ DECISIONS = {
 }
 
 
+# Who answers when nobody else is named. The process of a stress run sets this to "test": there, no person says yes.
+answers_here = "owner"
+
+
 def decide(
-    conn: sqlite3.Connection, approval_id: str, decision: str, args_hash: str, by: str = "owner", answer: str = ""
+    conn: sqlite3.Connection, approval_id: str, decision: str, args_hash: str, by: str = "", answer: str = ""
 ) -> dict[str, Any]:
     """The hash must be the one on the card. If the request changed under the person's eyes, their yes is void."""
+    by = by or answers_here
     with tx(conn):
         row = conn.execute("SELECT * FROM approval WHERE id = ?", (approval_id,)).fetchone()
         if row is None:

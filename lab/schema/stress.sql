@@ -1,5 +1,11 @@
 -- The stress page: every run of the matrix, one row each. The traces of the newer ones are in the tables of the engine.
 
+CREATE TABLE IF NOT EXISTS stress_batch(        -- one press of the button
+    batch INTEGER PRIMARY KEY,
+    code TEXT NOT NULL,
+    planned INTEGER NOT NULL,                   -- runs it was to do. The rows of stress_run say how many it did
+    ended TEXT CHECK (ended IN ('done','stopped','broke'))  -- null: under way, or its process was killed
+);
 CREATE TABLE IF NOT EXISTS stress_run(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     batch INTEGER NOT NULL,                     -- the press of the button it belongs to
