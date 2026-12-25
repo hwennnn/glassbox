@@ -30,7 +30,7 @@ def wake_due(conn: sqlite3.Connection) -> None:
     """Timers that rang, and mail that came. The run is told why it woke."""
     waits = conn.execute(
         "SELECT wait.*, run.session_id FROM wait JOIN run ON run.id = wait.run_id"
-        " WHERE wait.state = 'open' AND run.state = 'parked'"
+        " WHERE wait.state = 'open' AND run.state = 'parked' AND wait.wake_at IS NOT NULL"
     ).fetchall()
     for wait in waits:
         now, match = clock.now(conn), json.loads(wait["match_json"])
@@ -94,12 +94,16 @@ def next_moment(conn: sqlite3.Connection, dead: set[str]) -> float | None:
             if sender:
                 arrival = client.ask(conn, row["session_id"], "inbox", "next", {"sender": sender})
                 moments += [arrival] if arrival else []
+    if _has_bot():
+        moments += importlib.import_module("lab.bot.triggers").next_moments(conn)
     future = [moment for moment in moments if moment is not None and moment > now]
     return min(future) if future else None
 
 
 def bot_tick() -> Callable[[sqlite3.Connection], None] | None:
     """The bot's own triggers, if that part of the app is there."""
-    if importlib.util.find_spec("lab.bot") and importlib.util.find_spec("lab.bot.triggers"):
-        return importlib.import_module("lab.bot.triggers").tick
-    return None
+    return importlib.import_module("lab.bot.triggers").tick if _has_bot() else None
+
+
+def _has_bot() -> bool:
+    return bool(importlib.util.find_spec("lab.bot") and importlib.util.find_spec("lab.bot.triggers"))

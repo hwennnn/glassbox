@@ -50,8 +50,9 @@ class Agent:
     deliver: Callable[[sqlite3.Connection, Session, Run], list[Note]] = lambda conn, session, run: []
     # Phase "recall": memory for this step. `query` is the task and the newest words, as text.
     recall: Callable[[sqlite3.Connection, Session, Run, str], Recalled] = lambda conn, session, run, query: Recalled()
-    # After a compaction is saved, in the same transaction. The bot clears its receipts here.
-    compacted: Callable[[sqlite3.Connection, Session, Run], None] = lambda conn, session, run: None
+    # After a compaction is saved, in the same transaction. The bot clears its receipts here. What it
+    # returns is told at once, so the call that follows the compaction does not go out without it.
+    compacted: Callable[[sqlite3.Connection, Session, Run], list[Note]] = lambda conn, session, run: []
     # At the end of a step, in the checkpoint transaction. The bot puts lost memory lines back here.
     # `reply` is the text the model wrote in this step.
     step_ended: Callable[[sqlite3.Connection, Session, Run, str], None] = lambda conn, session, run, reply: None

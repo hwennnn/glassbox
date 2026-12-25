@@ -1,18 +1,17 @@
 // The live picture of one session. Events arrive by stream; the rest is read again when
 // events say something changed. Closing this page changes nothing in the lab.
 import { api, ApiError } from "./client.ts";
-import type { Approval, LabEvent, RunDetail, Session, World } from "./types.ts";
+import type { LabEvent, RunDetail, Session, World } from "./types.ts";
 
 export type Snapshot = {
   session: Session | null;
   events: LabEvent[];
   runs: Record<string, RunDetail>;
   world: World | null;
-  approvals: Approval[];
   link: "connecting" | "live" | "lost";
   error: { message: string; gone: boolean } | null;
 };
-export const EMPTY: Snapshot = { session: null, events: [], runs: {}, world: null, approvals: [], link: "connecting", error: null };
+export const EMPTY: Snapshot = { session: null, events: [], runs: {}, world: null, link: "connecting", error: null };
 
 export class LiveSession {
   id: string;
@@ -97,9 +96,9 @@ export class LiveSession {
     }
     this.refreshing = true;
     try {
-      const [session, world, approvals] = await Promise.all([api.session(this.id), api.world(this.id), api.approvals(this.id)]);
+      const [session, world] = await Promise.all([api.session(this.id), api.world(this.id)]);
       const details = await Promise.all(session.runs.map((r) => api.run(r.id)));
-      if (!this.closed) this.set({ session, world, approvals, runs: Object.fromEntries(details.map((d) => [d.run.id, d])), error: null });
+      if (!this.closed) this.set({ session, world, runs: Object.fromEntries(details.map((d) => [d.run.id, d])), error: null });
     } catch (err) {
       if (!this.closed) this.set({ error: { message: (err as Error).message, gone: err instanceof ApiError && err.status === 404 } });
     } finally {

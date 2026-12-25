@@ -148,8 +148,15 @@ class ModelCall:
                         clock.now(self.conn),
                     ),
                 )
-                self.agent.compacted(self.conn, self.session, self.run)
+                again = [asdict(note) for note in self.agent.compacted(self.conn, self.session, self.run)]
+                told = None
+                if again:
+                    given = {"notes": again, "home": []}
+                    words = f"Told again after the summary: {', '.join(note['title'] for note in again)}"
+                    told = self._journal(f"{op_id}:told", "deliver", "result", given, "phase.compact", words)
             apply(self.state, entry)
+            if told:
+                apply(self.state, told)
         built = assemble(self.state, parts)
         self.conn.execute(
             "UPDATE compaction SET tokens_after = ? WHERE run_id = ? AND up_to_event = ?",

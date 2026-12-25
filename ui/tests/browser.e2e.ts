@@ -1,5 +1,5 @@
-// The owner's path through the app in a real Chrome. By default it runs on the stand-in server;
-// GLASSBOX_URL=http://127.0.0.1:4700 runs the parts that make sense on the real one.
+// Screen behaviour in a real Chrome, on the stand-in server: fast, and the same every time.
+// tests/real.e2e.ts walks the owner's path on the real lab.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -30,7 +30,7 @@ const until = async (what: string, ok: () => Promise<boolean>) => { for (let i =
 
 test("lesson 1: one step at a time, and the context of a step", async () => {
   await lesson(/First run/);
-  await page.getByText("No step yet.").waitFor();
+  await page.getByText("Nothing has run yet.").waitFor();
   await page.getByRole("button", { name: "Next step" }).hover();
   await page.getByText("one model call and the actions it asks for").waitFor();
   for (const n of [1, 2, 3]) { await page.keyboard.press("n"); await page.getByRole("listitem").nth(n).waitFor(); }
@@ -58,7 +58,7 @@ test("kill, resume, approve; the bank has each payment one time", async () => {
   const ask = page.getByRole("article", { name: "Your yes is needed" });
   await ask.waitFor();
   const s = hash("s");
-  const paid = async () => ((await get(`/api/world?session=${s}`)) as { bank: { ref: string }[] }).bank.map((r) => r.ref).sort();
+  const paid = async () => ((await get(`/api/world?session=${s}`)) as { bank: { payments: { reference: string }[] } }).bank.payments.map((r) => r.reference).sort();
   assert.deepEqual(await paid(), ["INV-0877", "INV-2041", "INV-311"]);
   await ask.getByRole("button", { name: "Approve" }).click();
   await until("the run is done", async () => /^Done/.test(await page.locator(".say").innerText()));

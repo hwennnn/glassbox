@@ -16,7 +16,7 @@ export function span(seconds: number): string {
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
 export const num = (n: number) => Math.round(n).toLocaleString("en-GB");
-export const cost = (n: number) => (n === 0 ? "0" : n < 0.01 ? n.toFixed(5) : n.toFixed(4));
+export const cost = (n: number) => (n === 0 ? "$0" : `$${n.toFixed(4)}`);
 export const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const bytes = (n: number) => (n < 1000 ? `${n} B` : n < 1e6 ? `${(n / 1000).toFixed(1)} kB` : `${(n / 1e6).toFixed(1)} MB`);
 export const plural = (n: number, one: string, many = one + "s") => `${num(n)} ${n === 1 ? one : many}`;

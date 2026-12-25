@@ -1,10 +1,10 @@
-import type { Lesson } from "../api/types.ts";
+import type { Lab } from "../api/types.ts";
 import type { Loaded } from "../lib/hooks.ts";
 import { words } from "../lib/format.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
-export function LessonList({ lessons }: { lessons: Loaded<Lesson[]> }) {
+export function LessonList({ lessons }: { lessons: Loaded<Lab> }) {
   const { startLesson } = useLab();
   if (lessons.error) return <Failed what="The lessons" error={lessons.error} retry={lessons.reload} />;
   if (!lessons.data) return <Empty title="Reading the lessons…" busy />;
@@ -13,7 +13,7 @@ export function LessonList({ lessons }: { lessons: Loaded<Lesson[]> }) {
       <h1>Choose a lesson</h1>
       <p className="dim">Each one starts a fresh shop with its own agent. Nothing outside this computer is touched.</p>
       <ol>
-        {lessons.data.map((l) => (
+        {lessons.data.lessons.map((l) => (
           <li key={l.id}>
             <button onClick={() => void startLesson(l.id)}>
               <span className="n mono">{l.n}</span>

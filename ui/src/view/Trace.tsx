@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api/client.ts";
 import type { StepSummary } from "../api/types.ts";
-import { buildAxis, buildBars, buildItems, MARKS, runWord, seqAt, xOf, kindOf, GAP, type Filter, type Item } from "../lib/derive.ts";
+import { buildAxis, buildBars, buildItems, MARKS, runWord, seqAt, tokensSent, xOf, kindOf, GAP, type Filter, type Item } from "../lib/derive.ts";
 import { clockTime, cost, day, dayTime, num, plural, span } from "../lib/format.ts";
 import { Empty } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -15,6 +16,7 @@ export function Trace() {
   const runs = snap.session!.runs;
   const focus = only && runs.length > 1 ? (run?.run.id ?? null) : null;
   const items = useMemo(() => buildItems(snap.events, steps, focus, filter, search), [snap.events, steps, focus, filter, search]);
+  const tokens = useMemo(() => tokensSent(snap.events), [snap.events]);
   const open = route.step && run ? Number(route.step) : null;
   const parent = run?.run.parent_run_id;
   return (
@@ -35,16 +37,27 @@ export function Trace() {
             </select>
           </label>
         )}
+        <Replay />
         {parent && <button onClick={() => go({ cmp: parent, step: undefined })}>Compare with {parent}</button>}
         <span className="grow" />
         <Live shown={items.length} />
       </div>
       <div className={open ? "split" : "split closed"}>
-        <List items={items} slim={!!open} many={!focus && runs.length > 1} filtered={filter !== "all" || !!search} />
+        <List items={items} tokens={tokens} slim={!!open} many={!focus && runs.length > 1} filtered={filter !== "all" || !!search} />
         {open && run && <StepView key={run.run.id} runId={run.run.id} step={open} />}
       </div>
     </div>
   );
+}
+
+// Replay reads the journal and checks it. It is not a second run.
+function Replay() {
+  const { run, act } = useLab();
+  const [said, setSaid] = useState<{ run: string; text: string; ok: boolean } | null>(null);
+  const id = run?.run.id;
+  if (!id || !run.run.step) return null;
+  const go = () => void act("The replay", async () => { const r = await api.replay(id); setSaid({ run: id, ok: r.ok, text: r.ok ? `Same state at ${r.checkpoints.same} of ${r.checkpoints.of} checkpoints, same bytes in ${r.prompts.same} of ${r.prompts.of} prompts. No call was made.` : r.differences.join(" ") }); });
+  return <><button title="Read the journal again and check that it gives the same state and the same prompts. Calls no model and no service." onClick={go}>Check by replay</button>{said?.run === id && <span role="status" className={said.ok ? "dim" : "warnt"}>{said.ok ? "✓" : "✕"} {said.text}</span>}</>;
 }
 
 function Live({ shown }: { shown: number }) {
@@ -63,7 +76,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
   const forks = snap.session!.runs.length > 1;
   const lanes = useMemo(() => { const m = new Map<string, { run: string; worker: string }>(); for (const b of bars) m.set(`${b.run_id}/${b.worker}`, { run: b.run_id, worker: b.worker }); return [...m.values()]; }, [bars]);
   const gaps = useMemo(() => events.flatMap((e, i) => { const p = events[i - 1]; return p && e.at_sim - p.at_sim >= GAP ? [{ from: p, to: e }] : []; }), [events]);
-  const signs = useMemo(() => events.flatMap((e) => { const k = kindOf(e.type); return ["crash", "frozen", "compaction", "approval", "unknown", "refused", "stop"].includes(k) ? [{ e, k }] : []; }).slice(-200), [events]);
+  const signs = useMemo(() => events.flatMap((e, i) => { const k = kindOf(e); if (k === "compaction" && kindOf(events[i + 1] ?? e) === k) return []; return ["crash", "frozen", "compaction", "approval", "unknown", "refused", "stop"].includes(k) ? [{ e, k }] : []; }).slice(-200), [events]);
   if (!events.length) return null;
   const first = events[0]!, last = events.at(-1)!;
   const pct = (seq: number) => `${(xOf(axis, seq) * 100).toFixed(3)}%`;
@@ -88,7 +101,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
           {shown.map((l) => (
             <div key={l.run + l.worker} className="lane">
               {bars.filter((b) => b.run_id === l.run && b.worker === l.worker).map((b) => (
-                <button key={b.from} tabIndex={-1} aria-hidden="true" className={`${badOf(b) ? "bad" : ""} ${route.step === String(b.step) && run?.run.id === b.run_id ? "on" : ""}`} title={`${b.worker}, step ${b.step}`}
+                <button key={b.from} tabIndex={-1} aria-hidden="true" className={`${badOf(b) ? "bad" : ""} ${route.step === String(b.step) && run?.run.id === b.run_id ? "on" : ""}`} title={`${b.worker}, step ${b.step}: ${steps[b.run_id]?.find((s) => s.step === b.step)?.title ?? ""}`}
                   style={{ left: pct(b.from), width: `max(2px, calc(${((xOf(axis, b.to) - xOf(axis, b.from)) * 100).toFixed(3)}% - 1px))` }} onClick={() => openStep(b.run_id, b.step)} />
               ))}
             </div>
@@ -105,7 +118,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
 
 const ROW = 30;
 // Only the rows in view are in the page, so 5,000 events scroll as smoothly as 50.
-function List({ items, slim, many, filtered }: { items: Item[]; slim: boolean; many: boolean; filtered: boolean }) {
+function List({ items, tokens, slim, many, filtered }: { items: Item[]; tokens: Map<string, number>; slim: boolean; many: boolean; filtered: boolean }) {
   const { route, run, at } = useLab();
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, h: 800 });
@@ -136,7 +149,7 @@ function List({ items, slim, many, filtered }: { items: Item[]; slim: boolean; m
         <div style={{ height: items.length * ROW, position: "relative" }}>
           {items.slice(from, to).map((item, i) => (
             <div key={item.key} role="listitem" aria-setsize={items.length} aria-posinset={from + i + 1} className="at" style={{ top: (from + i) * ROW, height: ROW }}>
-              <ItemRow item={item} slim={slim} many={many} open={item.key === openKey} later={at !== null && item.seq > at} />
+              <ItemRow item={item} tokens={item.kind === "step" ? tokens.get(item.key) : undefined} slim={slim} many={many} open={item.key === openKey} later={at !== null && item.seq > at} />
             </div>
           ))}
         </div>
@@ -145,7 +158,7 @@ function List({ items, slim, many, filtered }: { items: Item[]; slim: boolean; m
   );
 }
 
-function ItemRow({ item, slim, many, open, later }: { item: Item; slim: boolean; many: boolean; open: boolean; later: boolean }) {
+function ItemRow({ item, tokens, slim, many, open, later }: { item: Item; tokens?: number; slim: boolean; many: boolean; open: boolean; later: boolean }) {
   const { openStep, setAt } = useLab();
   const dimmed = later ? " later" : "";
   if (item.kind === "step") {
@@ -154,9 +167,9 @@ function ItemRow({ item, slim, many, open, later }: { item: Item; slim: boolean;
       <button className={`step${dimmed}`} aria-current={open ? "true" : undefined} onClick={() => openStep(item.run_id, s.step)}>
         <span className="n mono">{s.step}</span>
         {!slim && <span className="time mono">{clockTime(s.at_sim)}</span>}
-        <span className="title">{many && <i className="mono">{item.run_id} </i>}{s.title}{!slim && s.badges.map((b) => <Badge key={b} b={b} />)}</span>
+        <span className="title">{many && <i className="mono">{item.run_id} </i>}{s.inherited_from && <i title={`This step was run by ${s.inherited_from}, before the fork`}>from {s.inherited_from}: </i>}{s.title}{!slim && s.badges.map((b) => <Badge key={b} b={b} />)}</span>
         {!slim && <><span className="phases" aria-label={plural(s.phases.length, "phase")}>{s.phases.map((p, i) => <i key={i} className={p.status} title={`${p.name}: ${p.status}`} />)}</span>
-          <span className="r mono">{num(s.tokens)}</span><span className="r mono">{cost(s.cost)}</span></>}
+          <span className="r mono">{tokens ? num(tokens) : "–"}</span><span className="r mono">{cost(s.cost)}</span></>}
         {slim && s.badges.length > 0 && <Badge b={s.badges[0]!} />}
       </button>
     );

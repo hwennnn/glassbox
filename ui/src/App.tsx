@@ -18,7 +18,7 @@ const NO_SESSION = { subscribe: () => () => {}, get: () => EMPTY };
 
 export function App() {
   const [route, go] = useRoute();
-  const lessons = useLoad("lessons", 0, api.lessons);
+  const lessons = useLoad("lab", 0, api.lab);
   const [live, setLive] = useState<LiveSession | null>(null);
   const [atRaw, setAt] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -50,11 +50,11 @@ export function App() {
     }
   }, [live]);
 
-  const list = lessons.data ?? [];
+  const list = lessons.data?.lessons ?? [];
   const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
-  const startLesson: Lab["startLesson"] = (id, guards) =>
+  const startLesson: Lab["startLesson"] = (id, guards, settings) =>
     act("Starting the lesson", async () => {
-      const made = await api.start(id, guards);
+      const made = await api.start(id, guards, settings);
       const view = list.find((l) => l.id === id)?.view ?? "run";
       go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined });
     });
@@ -64,9 +64,9 @@ export function App() {
   const at = atRaw !== null && atRaw < (snap.events.at(-1)?.seq ?? 0) ? atRaw : null;
   const atSim = useMemo(() => (at === null ? null : (snap.events.findLast((e) => e.seq <= at)?.at_sim ?? null)), [at, snap.events]);
   const lab: Lab = {
-    snap, route, go, lesson, at, atSim, setAt, act, startLesson,
+    snap, route, go, catalog: lessons.data, lesson, at, atSim, setAt, act, startLesson,
     run: runId ? (snap.runs[runId] ?? null) : null,
-    openStep: (run, step, tab) => { go({ run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
+    openStep: (run, step, tab, session) => { go({ ...(session ? { s: session } : {}), run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
   };
   useKeys(lab, () => keysOpen[1]((v) => !v));
 
@@ -101,7 +101,7 @@ export function App() {
       <div className="app">
         <TopBar lessons={list} openKeys={() => keysOpen[1](true)} />
         {snap.link === "lost" && !snap.error?.gone && <div className="strip warn" role="status">The line to the lab is down. Trying again every second. The agent does not need this page to go on.</div>}
-        {snap.session?.stopped && <div className="strip bad" role="status">Everything is stopped: runs, timers and workers. Start the lesson again to go on.</div>}
+        {snap.session?.stopped && <div className="strip bad" role="status">The kill switch is on: no run, no wake-up and no effect, in any session. Press Allow everything again to go on.</div>}
         {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="quiet" onClick={() => setNotice(null)}>Close</button></div>}
         {body}
         {keysOpen[0] && <Keys close={() => keysOpen[1](false)} />}

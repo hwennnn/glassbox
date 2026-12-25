@@ -1,4 +1,5 @@
-import type { Approval, BotView, ControlAction, ImproveView, Lesson, RunDetail, RunStateAt, Session, StepDetail, Volume, World } from "./types.ts";
+import * as adapt from "./adapt.ts";
+import type { BotView, ControlAction, ImproveView, StepDetail } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -33,23 +34,24 @@ const post = <T>(path: string, body?: unknown) => call<T>(path, { method: "POST"
 const e = encodeURIComponent;
 
 export const api = {
-  lessons: () => get<Lesson[]>("/api/lessons"),
-  start: (lesson: string, guards?: Record<string, boolean>) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson, guards }),
-  session: (id: string) => get<Session>(`/api/sessions/${e(id)}`),
-  run: (id: string) => get<RunDetail>(`/api/runs/${e(id)}`),
+  lab: () => get<adapt.RawLab>("/api/lessons").then(adapt.lab),
+  // It starts paused, so that nothing has happened before you look.
+  start: (lesson: string, guards?: Record<string, boolean>, settings?: object) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson: Number(lesson), guards, settings, paused: true }),
+  session: (id: string) => get<adapt.RawSession>(`/api/sessions/${e(id)}`).then(adapt.session),
+  run: (id: string) => get<adapt.RawRun>(`/api/runs/${e(id)}`).then(adapt.run),
   step: (run: string, n: number) => get<StepDetail>(`/api/runs/${e(run)}/steps/${n}`),
-  stateAt: (run: string, seq: number) => get<RunStateAt>(`/api/runs/${e(run)}/state?at=${seq}`),
+  stateAt: (run: string, seq: number) => get<adapt.RawState>(`/api/runs/${e(run)}/state?at=${seq}`).then(adapt.state),
   control: (run: string, action: ControlAction) => post(`/api/runs/${e(run)}/control`, { action }),
-  fork: (run: string, body: { step: number; drop_block?: string; guards?: Record<string, boolean> }) => post<{ run_id: string }>(`/api/runs/${e(run)}/fork`, body),
-  replay: (run: string) => post<{ ok: boolean; say: string }>(`/api/runs/${e(run)}/replay`),
+  fork: (run: string, body: { step: number; drop_block?: { layer: string; title: string }; guards?: Record<string, boolean> }) => post<{ run_id: string; session_id: string }>(`/api/runs/${e(run)}/fork`, body),
+  replay: (run: string) => post<{ ok: boolean; checkpoints: { same: number; of: number }; prompts: { same: number; of: number }; differences: string[] }>(`/api/runs/${e(run)}/replay`),
   message: (session: string, to: string, text: string) => post("/api/messages", { session, to, text }),
   advance: (session: string, by: { seconds: number } | { to: "next_wake" }) => post("/api/clock/advance", { session, ...by }),
   fault: (session: string, point: string, match: unknown, times: number) => post("/api/faults", { session, point, match, times }),
-  approvals: (session: string) => get<Approval[]>(`/api/approvals?session=${e(session)}`),
-  decide: (id: string, decision: "approve" | "deny", args_hash: string) => post(`/api/approvals/${e(id)}`, { decision, args_hash }),
-  world: (session: string) => get<World>(`/api/world?session=${e(session)}`),
-  volume: (run: string, path?: string) => get<Volume>(`/api/volume/${e(run)}${path ? `?path=${e(path)}` : ""}`),
-  volumeDo: (run: string, what: "checkpoint" | "clone" | "sleep") => post(`/api/volume/${e(run)}/${what}`),
+  decide: (id: string, decision: "approve" | "deny" | "landed" | "not_landed" | "answer", args_hash: string, answer?: string) => post(`/api/approvals/${e(id)}`, { decision, args_hash, answer }),
+  world: (session: string) => get<adapt.RawWorld>(`/api/world?session=${e(session)}`).then(adapt.world),
+  volume: (run: string) => get<adapt.RawVolume>(`/api/volume/${e(run)}`).then(adapt.volume),
+  file: (run: string, path: string) => get<{ text: string }>(`/api/volume/${e(run)}?path=${e(path)}`),
+  volumeDo: (run: string, what: "checkpoint" | "clone" | "lose") => post<{ run_id?: string; session_id?: string }>(`/api/volume/${e(run)}/${what}`),
   bot: (session: string, agent: string) => get<BotView>(`/api/bot/${e(agent)}?session=${e(session)}`),
   botFile: (session: string, agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { session, path, text } }),
   botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),

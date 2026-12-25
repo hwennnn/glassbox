@@ -3,6 +3,7 @@ import { api } from "../api/client.ts";
 import type { StepDetail } from "../api/types.ts";
 import { did, differs, runWord } from "../lib/derive.ts";
 import { cost } from "../lib/format.ts";
+import { useLoad } from "../lib/hooks.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { Args } from "./WorldSide.tsx";
 import { useLab } from "./context.ts";
@@ -10,7 +11,10 @@ import { useLab } from "./context.ts";
 // Two runs side by side. The rows line up by step number; the first row that differs is marked.
 export function Compare() {
   const { snap, route, run, go, openStep } = useLab();
-  const a = snap.runs[route.cmp ?? ""], b = run;
+  const other = route.cmp ?? "";
+  // A fork lives in a session of its own, so the run it came from is usually not in this one.
+  const far = useLoad(other && !snap.runs[other] ? other : null, 0, () => api.run(other));
+  const a = snap.runs[other] ?? far.data, b = run;
   const forked = b?.run.forked_at_step ?? 1;
   const last = Math.max(a?.steps.at(-1)?.step ?? 0, b?.steps.at(-1)?.step ?? 0);
   const versions = `${a?.steps.length}/${b?.steps.length}/${a?.steps.at(-1)?.last_seq}/${b?.steps.at(-1)?.last_seq}`;
@@ -32,6 +36,7 @@ export function Compare() {
     })();
     return () => { live = false; };
   }, [key, versions]);
+  if (far.loading) return <Empty title="Reading the other run…" busy />;
   if (!a || !b) return <Empty title="One of the two runs is missing." action={<button onClick={() => go({ cmp: undefined })}>Back to the trace</button>} />;
   if (details?.error) return <Failed what="The comparison" error={details.error} />;
   const got = details?.key === key ? details.rows : null;
@@ -57,7 +62,7 @@ export function Compare() {
               return [
                 <tr key={n} className={n === first ? "first" : isDiff(n) ? "differs" : n < forked ? "shared" : ""}>
                   <th scope="row" className="mono">{n === first ? <span className="tag warn">≠ {n}</span> : isDiff(n) ? `≠ ${n}` : n}</th>
-                  {row.map((s, i) => <td key={i}>{s ? <button className="textb" onClick={() => openStep([a, b][i]!.run.id, n, "context")}>{s.title}</button> : <span className="dim">not there</span>}</td>)}
+                  {row.map((s, i) => <td key={i}>{s ? <button className="textb" onClick={() => openStep([a, b][i]!.run.id, n, "context", [a, b][i]!.run.session_id)}>{s.title}</button> : <span className="dim">not there</span>}</td>)}
                 </tr>,
                 n === first && pair && <tr key="why" className="first why"><td />{pair.map((d, i) => <td key={i}>{d?.ops.length ? d.ops.map((o) => <div key={o.op_id}><b className="mono">{o.tool}</b> <span className="tag">{o.phase}</span><Args value={o.args} /></div>) : <span className="dim">no action</span>}{d && d.why.policy.map((p, k) => <p key={k} className="dim">{p.rule}: {p.verdict}, {p.because}</p>)}</td>)}</tr>,
               ];

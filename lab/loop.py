@@ -266,9 +266,13 @@ class Worker:
         return [f for f in broken if not any(f["found"] in shown for shown in known)]
 
     def _park(self, wait: dict[str, Any], counts: dict[str, int]) -> None:
-        wake_at = clock.now(self.conn) + wait["hours"] * clock.HOUR
+        if wait["hours"] is None:  # a chat: only mail wakes it, and no clock runs for it
+            wake_at, until = None, "Wakes when mail comes"
+        else:
+            wake_at = clock.now(self.conn) + wait["hours"] * clock.HOUR
+            until = f"Wakes at {clock.show(wake_at)} at the latest"
         kind = "event" if wait["mail_from"] else "timer"
-        words = f"Asleep: {wait['reason']}. No worker, no tokens. Wakes at {clock.show(wake_at)} at the latest"
+        words = f"Asleep: {wait['reason']}. No worker, no tokens. {until}"
         # The copy of the disk is made before the run lets go, while the disk is surely ours.
         volume.sleep(self.conn, self.session.id, self.run.id, self.run.step)
         with tx(self.conn):
@@ -449,7 +453,7 @@ class Worker:
         context = Context(self.conn, self.session, self.run, self.run.step, op_id or self.op("check"))
         approvals.ask(context, "question", None, {"question": question}, question, None)
 
-    def _add_wait(self, kind: str, match: dict[str, Any], wake_at: float, reason: str) -> None:
+    def _add_wait(self, kind: str, match: dict[str, Any], wake_at: float | None, reason: str) -> None:
         self.conn.execute(
             "INSERT INTO wait(id, run_id, kind, match_json, wake_at, reason) VALUES (?, ?, ?, ?, ?, ?)",
             (new_id(self.conn, "w"), self.run.id, kind, blobs.canonical(match), wake_at, reason),

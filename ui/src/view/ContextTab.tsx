@@ -29,12 +29,9 @@ export function ContextTab({ d }: { d: StepDetail }) {
   const total = c.blocks.reduce((a, b) => a + b.tokens, 0) || 1;
   const free = Math.max(0, c.window - c.reserved_output - total);
   const fresh = c.blocks.filter((b) => b.changed === "new").length, edited = c.blocks.filter((b) => b.changed === "edited").length;
-  // Growing at the end is how a prompt should change. Any earlier difference costs money for everything after it.
-  const at = c.blocks[c.broke_at_block ?? -1];
-  const normal = !!at && (look(at.layer).key === "tail" || (look(at.layer).key === "recent" && at.changed === "new"));
-  const fork = (title: string) => () => void act("The fork", async () => {
-    const made = await api.fork(d.run_id, { step: d.step, drop_block: title });
-    go({ run: made.run_id, cmp: d.run_id, step: undefined });
+  const fork = (b: Block) => () => void act("The fork", async () => {
+    const made = await api.fork(d.run_id, { step: d.step, drop_block: { layer: b.layer, title: b.title } });
+    go({ s: made.session_id, run: made.run_id, cmp: d.run_id, step: undefined });
   });
   return (
     <div className="ctx">
@@ -49,20 +46,20 @@ export function ContextTab({ d }: { d: StepDetail }) {
       </p>
       <p className="changes">{before ? <>Since step {d.step - 1}: {plural(fresh, "new block")}, {edited} edited, {gone.length} gone.</> : d.step === 1 ? "The first call of the run, so everything is new." : null}
         <span className="grow" /><button className="textb" aria-pressed={whole} onClick={() => setWhole(!whole)}>{whole ? "Show the blocks" : "Show the raw prompt"}</button></p>
-      {whole ? <Whole blocks={c.blocks} /> : (
+      {whole ? <><p className="dim">The exact bytes that were sent, saved before sending.</p><BlobText sha={c.request_ref} /></> : (
         <div className="stack-and-list">
           <div className="stack" aria-hidden="true">
-            {c.blocks.map((b) => <button key={b.no} tabIndex={-1} title={`${b.title}, ${num(b.tokens)} tokens, ${CACHE[b.cache].word}`} className={`l-${look(b.layer).key} c-${b.cache} ${open === b.no ? "on" : ""} ${c.broke_at_block === b.no && !normal ? "broke" : ""}`} style={{ flexGrow: b.tokens }} onClick={() => setOpen(open === b.no ? null : b.no)}>{b.tokens / total > 0.045 && look(b.layer).code}</button>)}
+            {c.blocks.map((b) => <button key={b.no} tabIndex={-1} title={`${b.title}, ${num(b.tokens)} tokens, ${CACHE[b.cache].word}`} className={`l-${look(b.layer).key} c-${b.cache} ${open === b.no ? "on" : ""} ${c.broke_at_block === b.no ? "broke" : ""}`} style={{ flexGrow: b.tokens }} onClick={() => setOpen(open === b.no ? null : b.no)}>{b.tokens / total > 0.045 && look(b.layer).code}</button>)}
           </div>
           <ol className="blocks">
             {c.blocks.map((b) => (
               <li key={b.no} id={`block-${b.no}`}>
-                {c.broke_at_block === b.no && <p className={normal ? "broke usual" : "broke"}><b>{normal ? "The cached part ends here, as it should." : "Something broke the cache here."}</b> {c.broke_why}</p>}
+                {c.broke_at_block === b.no && <p className="broke"><b>The cache broke here.</b> From this block on nothing was read from it. {c.broke_why}</p>}
                 <button className="block" aria-expanded={open === b.no} onClick={() => setOpen(open === b.no ? null : b.no)}>
                   <Swatch layer={b.layer} /><span className="t">{b.title}</span><span className="why">{b.reason}</span>
                   <span className={`chg ${b.changed}`}>{b.changed === "same" ? "" : b.changed}</span><span className="cache"><i className={`key c-${b.cache}`} />{CACHE[b.cache].word}</span><span className="r mono">{num(b.tokens)}</span>
                 </button>
-                {open === b.no && <Opened b={b} was={before?.blocks.find((x) => x.layer === b.layer && x.title === b.title) ?? null} step={d.step} fork={fork(b.title)} />}
+                {open === b.no && <Opened b={b} was={before?.blocks.find((x) => x.layer === b.layer && x.title === b.title) ?? null} step={d.step} fork={fork(b)} />}
               </li>
             ))}
           </ol>
@@ -86,7 +83,7 @@ function Opened({ b, was, step, fork }: { b: Block; was: Block | null; step: num
       <p className="meta">{look(b.layer).name}, here because: {b.reason}. It was {CACHE[b.cache].say}. {origin ? <>From event <button className="textb" onClick={() => setAt(origin.seq)}>{origin.seq}</button>, {origin.type}: {origin.summary}</> : "Not made by an event of this run."}</p>
       {canDiff && <div className="seg" role="group" aria-label="View"><button aria-pressed={diff} onClick={() => setDiff(true)}>Changes since step {step - 1}</button><button aria-pressed={!diff} onClick={() => setDiff(false)}>Text</button></div>}
       {diff && was ? <Diff a={was.text_ref} b={b.text_ref} /> : <BlobText sha={b.text_ref} />}
-      <p className="forkline"><button onClick={fork}>Drop this block and fork from here</button> <span className="dim">A new run starts at step {step} without this block and calls the model again. Its effects go to its own copy of the world.</span></p>
+      <p className="forkline"><button onClick={fork}>Drop this block and fork from here</button> <span className="dim">A new run starts at step {step} without this block and calls the model again. It has its own copy of the world and of the disk.</span></p>
     </div>
   );
 }
@@ -97,7 +94,4 @@ function Diff({ a, b }: { a: string; b: string }) {
 }
 export function DiffLines({ lines }: { lines: Line[] }) {
   return <pre className="wrap diff" tabIndex={0}>{lines.map((l, i) => <span key={i} className={l.op}>{{ same: "  ", add: "+ ", del: "- " }[l.op]}{l.text}{"\n"}</span>)}</pre>;
-}
-function Whole({ blocks }: { blocks: Block[] }) {
-  return <div className="whole">{blocks.map((b) => <div key={b.no} className={`l-${look(b.layer).key}`}><BlobText sha={b.text_ref} /></div>)}</div>;
 }

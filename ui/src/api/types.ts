@@ -1,20 +1,22 @@
-// What the app reads from the server. docs/ARCHITECTURE.md is the contract; where it
-// names an endpoint without spelling the answer out, this file is the exact shape.
+// What the screen draws. adapt.ts makes these from the server's answers; StepDetail, BotView and
+// ImproveView come as they are in docs/ARCHITECTURE.md.
 // Times are simulated seconds since 1970 (at_real is real milliseconds).
 
 export type RunState = "ready" | "running" | "parked" | "needs_you" | "done" | "failed" | "cancelled";
 
+export type Variant = { name: string; guards_off: string[]; expect: string; settings: Record<string, unknown> };
 export type Lesson = {
   id: string;
   n: number;
   title: string;
   one_line: string;
   view: "run" | "bot" | "improve";
+  look_at: string[];
+  variants: Variant[]; // ways to run it: usually once with the guard off, once with it on
   guards: string[]; // the guards this lesson is about
-  faults: { point: string; say: string; match?: Record<string, unknown>; times?: number }[];
-  guide: { do: string[]; watch: string[]; off: { guard: string; say: string } | null };
-  doc: string | null; // path of the lesson page in the repo
+  faults: { point: string; match: Record<string, unknown>; times: number }[]; // already armed when it starts
 };
+export type Lab = { lessons: Lesson[]; guards: Record<string, string>; faults: [string, string][]; live_model: string | null };
 
 export type RunRow = {
   id: string;
@@ -27,7 +29,7 @@ export type RunRow = {
   lease_owner: string | null;
   lease_gen: number;
   lease_expires_at: number | null;
-  pause_mode: "play" | "pause" | "step" | "phase" | null;
+  pause_mode: "play" | "paused" | "step" | "phase";
   budget_limit: number;
   budget_reserved: number;
   budget_used: number;
@@ -58,6 +60,7 @@ export type LabEvent = {
   step: number | null;
   type: string;
   actor: string;
+  status: PhaseStatus | "info";
   summary: string;
   payload_ref: string | null;
   at_sim: number;
@@ -70,13 +73,12 @@ export type StepSummary = {
   at_sim: number;
   first_seq: number;
   last_seq: number;
-  worker: string | null;
   phases: { name: string; status: PhaseStatus }[];
   badges: string[];
   cost: number;
-  tokens: number;
+  inherited_from: string | null; // a fork's past belongs to the run it came from
 };
-export type RunDetail = { run: RunRow; steps: StepSummary[] };
+export type RunDetail = { run: RunRow; worker: { id: string; state: string } | null; approvals: Approval[]; steps: StepSummary[] };
 
 export type PhaseStatus = "ok" | "fail" | "skipped" | "unknown";
 
@@ -98,6 +100,7 @@ export type StepContext = {
   window: number;
   reserved_output: number;
   estimate: number;
+  request_ref: string; // the exact bytes that were sent
   blocks: Block[];
   dropped: Dropped[];
   broke_at_block: number | null;
@@ -111,6 +114,8 @@ export type Op = {
   phase: string;
   replayed: boolean;
   result_ref: string | null;
+  result_text: string | null;
+  how: string | null; // the way out of unknown, if there was one
   world_rows: string[];
 };
 
@@ -141,10 +146,10 @@ export type StepDetail = {
 
 export type RunStateAt = {
   at: number;
-  plan: { text: string; state: "todo" | "doing" | "done" | "blocked" }[];
+  plan: string[];
   pinned: { key: string; value: string; origin_event: number | null }[];
-  budget: { limit: number; reserved: number; used: number };
-  journal: { seq: number; op_id: string; step: number; tool: string; phase: string; lease_gen: number }[];
+  budget: { limit: number; used: number };
+  journal: { seq: number; op_id: string; step: number; tool: string | null; phase: string; lease_gen: number }[];
 };
 
 export type Approval = {
@@ -152,10 +157,12 @@ export type Approval = {
   run_id: string;
   op_id: string;
   step: number;
+  kind: "action" | "outcome" | "question"; // may I do this; did this happen; what should I do
   args: unknown;
   args_hash: string;
   shown_text: string;
-  state: "waiting" | "approved" | "denied" | "expired" | "used";
+  state: "open" | "approved" | "used" | "denied" | "expired" | "landed" | "not_landed" | "answered";
+  answer: string | null;
   expires_at: number | null;
   at_sim: number;
 };
@@ -176,18 +183,18 @@ export type World = {
   texts: WorldRow[]; // to, text
   orders: WorldRow[]; // title, status, version
   inbox: WorldRow[]; // from, subject, trust
-  documents: WorldRow[]; // title, trust
+  documents: WorldRow[]; // title
+  breakers: { service: string; state: string }[];
 };
 
 export type Volume = {
-  state: "awake" | "asleep";
-  files: { path: string; bytes: number; at_sim: number }[];
-  checkpoints: { id: string; at_sim: number; bytes: number; note: string }[];
-  text?: string; // when ?path= was given
+  state: "awake" | "asleep" | "lost";
+  note: string;
+  files: { path: string; bytes: number }[];
+  checkpoints: { id: string; at_sim: number; bytes: number; note: string; journal_seq: number }[];
 };
 
-export type ControlAction =
-  | "play" | "pause" | "step" | "phase" | "cancel" | "kill_worker" | "freeze_worker" | "stop_all";
+export type ControlAction = "play" | "pause" | "step" | "phase" | "cancel" | "kill_worker" | "freeze_worker" | "thaw_worker" | "stop_all" | "start_all";
 
 // The bot and improve views, copied from docs/ARCHITECTURE.md.
 export type BotView = {

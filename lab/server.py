@@ -175,7 +175,7 @@ def message(r: Request) -> Any:
     to, text = r.body["to"], r.body["text"]
     run = next((x for x in runs.in_session(r.conn, r.body["session"]) if to in (x.id, x.agent)), None)
     bot = _part("lab.bot.api")
-    if bot and hasattr(bot, "message") and (run is None or run.agent == "bot"):
+    if bot and hasattr(bot, "message") and (run is None or run.agent in bot.AGENTS):
         return bot.message(r.conn, r.body["session"], to, text)
     if run is None:
         raise HttpError(404, f"nobody called {to}")

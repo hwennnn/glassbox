@@ -50,7 +50,7 @@ function count(id: string, s: StepDetail) {
 }
 
 const SAY: Record<string, string> = {
-  claim: "take the run", deliver: "bring mail and wake reason", recall: "look in memory", assemble: "choose the blocks", fit: "stay inside the window", send: "call the model", decide: "read its answer",
+  claim: "take the run", deliver: "bring mail and wake reason", recall: "look in memory", assemble: "choose the blocks", compact: "sum up old turns", fit: "stay inside the window", send: "call the model", decide: "read its answer",
   gate: "check policy and approval", intent: "write down the plan to act", perform: "act on the world", result: "write down the answer", checkpoint: "save the step", check: "is it going well", reconcile: "find out what happened",
 };
 const MARK = { ok: "✓", fail: "✕", skipped: "–", unknown: "?" };
@@ -98,7 +98,7 @@ function Actions({ d }: { d: StepDetail }) {
       <header><b className="mono">{o.tool}</b> <span className={`tag ${o.phase === "unknown" ? "warn" : o.phase === "failed" ? "bad" : ""}`}>{o.phase}</span> <span className="tag">{o.replayed ? "read from the journal" : "performed"}</span></header>
       <p className="dim">{PHASE_SAY[o.phase] ?? o.phase}. Operation <Id>{o.op_id}</Id></p>
       <h4>Arguments</h4><Args value={o.args} />
-      <h4>Result</h4>{o.result_ref ? <BlobText sha={o.result_ref} /> : <p className="none">No result is saved.</p>}
+      <h4>Result</h4>{o.how && <p>Settled by: {o.how}</p>}{o.result_text !== null ? <pre className="wrap" tabIndex={0}>{o.result_text}</pre> : <p className="none">No result is saved.</p>}
       {o.world_rows.length > 0 && <p>In the world: {o.world_rows.map((w) => <Id key={w}>{w} </Id>)}</p>}
     </article>
   ))}</>;

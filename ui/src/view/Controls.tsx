@@ -6,25 +6,9 @@ import { runWord } from "../lib/derive.ts";
 import { Menu } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
-const FAULTS: [string, string][] = [
-  ["before_intent", "The worker dies before it writes down what it wants to do. Nothing was sent."],
-  ["after_intent", "The worker dies after the intent is saved, before the call is sent."],
-  ["service_committed_no_reply", "The service does the work; the worker dies before the answer arrives."],
-  ["reply_not_saved", "The answer arrives; the worker dies before it is saved."],
-  ["after_result", "The worker dies after the result is saved."],
-  ["mid_compaction", "The worker dies while old turns are being summed up."],
-  ["before_checkpoint", "The worker dies just before the step is saved."],
-  ["after_claim_pause", "The worker freezes after it takes the run, and wakes up late."],
-  ["slow", "The next call to a service takes very long."],
-  ["error_500", "The next call to a service fails with a server error."],
-  ["rate_limited", "The next call to a service is told to wait."],
-  ["says_ok_does_nothing", "The service says OK and does nothing."],
-  ["lost_reply", "The service does the work and the answer is lost."],
-];
-
 // One line under the buttons says what the button under the pointer or the focus will do.
 export function Controls() {
-  const { snap, run, act, lesson } = useLab();
+  const { snap, run, act } = useLab();
   const [say, setSay] = useState<string | null>(null);
   const s = snap.session!;
   const r = run?.run;
@@ -33,6 +17,7 @@ export function Controls() {
   const playing = r?.pause_mode === "play" && !off;
   const ctl = (label: string, action: ControlAction) => () => r && void act(label, () => api.control(r.id, action));
   const read = (e: { target: EventTarget }) => setSay((e.target as HTMLElement).closest<HTMLElement>("[data-say]")?.dataset.say ?? null);
+  const frozen = run?.worker?.state === "frozen";
   const guardsOff = Object.values(s.guards).filter((v) => !v).length;
   return (
     <div className="controls" role="toolbar" aria-label="Controls" onMouseOver={read} onMouseLeave={() => setSay(null)} onFocus={read} onBlur={() => setSay(null)}>
@@ -44,13 +29,17 @@ export function Controls() {
         <button disabled={off} data-say="Next phase: one part of a step, for example only the policy check, then pause." onClick={ctl("Next phase", "phase")}>Next phase</button>
         <i className="sep" />
         <button disabled={off} data-say="Kill the worker: a real SIGKILL to the process. Another worker takes over when the lease runs out." onClick={ctl("Kill the worker", "kill_worker")}>Kill the worker</button>
-        <button disabled={off} data-say="Freeze the worker: it stops moving but does not die. It may wake up later and think it still owns the run." onClick={ctl("Freeze the worker", "freeze_worker")}>Freeze it</button>
+        {frozen
+          ? <button className="marked" disabled={off} data-say="Thaw the worker: it moves again from where it stopped, and still thinks the run is its own." onClick={ctl("Thaw the worker", "thaw_worker")}>Thaw it</button>
+          : <button disabled={off} data-say="Freeze the worker: a real SIGSTOP. It does not move and does not die, so nobody is told. Its lease runs out with the clock." onClick={ctl("Freeze the worker", "freeze_worker")}>Freeze it</button>}
         <i className="sep" />
         <Clock />
-        <Faults lessonFaults={lesson?.faults ?? []} />
+        <Faults />
         <Guards key={s.id} session={s} off={guardsOff} />
         <span className="grow" />
-        <button className="danger" disabled={s.stopped} data-say="Stop everything: ends all runs, timers and workers of this session. This cannot be taken back." onClick={ctl("Stop everything", "stop_all")}>Stop everything</button>
+        {s.stopped
+          ? <button className="main" disabled={!r} data-say="Allow everything again: runs and timers go on from where they stood." onClick={ctl("Allow everything", "start_all")}>Allow everything again</button>
+          : <button className="danger" disabled={!r} data-say="Stop everything: the kill switch, outside all runs and for every session. No run, no wake-up and no effect until you allow it again." onClick={ctl("Stop everything", "stop_all")}>Stop everything</button>}
       </div>
       <p className="say" aria-live="polite">{say ?? <Status />}</p>
     </div>
@@ -86,21 +75,17 @@ function Clock() {
   );
 }
 
-function Faults({ lessonFaults }: { lessonFaults: { point: string; say: string; match?: unknown; times?: number }[] }) {
-  const { snap, act } = useLab();
+function Faults() {
+  const { snap, act, catalog } = useLab();
   const s = snap.session!;
-  const rest = FAULTS.filter(([p]) => !lessonFaults.some((f) => f.point === p));
   const armed = s.faults.filter((f) => f.times_left > 0);
-  const arm = (point: string, match: unknown, times: number, close: () => void) => () => { close(); void act("Arming the fault", () => api.fault(s.id, point, match, times)); };
+  const arm = (point: string, close: () => void) => () => { close(); void act("Arming the fault", () => api.fault(s.id, point, {}, 1)); };
   return (
     <Menu label={armed.length ? `Faults: ${armed.length} armed` : "Faults"} mark={armed.length > 0} title="Arm one failure. It strikes once, the next time the run passes that point.">
       {(close) => (
         <div className="list wide">
-          {armed.length > 0 && <p className="note">Armed: {armed.map((f) => `${words(f.point)} (${f.times_left})`).join(", ")}</p>}
-          {lessonFaults.length > 0 && <h4>For this lesson</h4>}
-          {lessonFaults.map((f) => <button key={f.point + f.say} onClick={arm(f.point, f.match ?? null, f.times ?? 1, close)}><b>{words(f.point)}</b><span>{f.say}</span></button>)}
-          <h4>Any time</h4>
-          {rest.map(([p, d]) => <button key={p} onClick={arm(p, null, 1, close)}><b>{words(p)}</b><span>{d}</span></button>)}
+          {armed.length > 0 && <p className="note">Armed now: {armed.map((f) => `${words(f.point)}${f.match && Object.keys(f.match).length ? ` for ${Object.values(f.match).join(", ")}` : ""}, ${f.times_left} left`).join("; ")}</p>}
+          {(catalog?.faults ?? []).map(([p, d]) => <button key={p} onClick={arm(p, close)}><b>{words(p)}</b><span>{d}</span></button>)}
         </div>
       )}
     </Menu>
@@ -108,7 +93,7 @@ function Faults({ lessonFaults }: { lessonFaults: { point: string; say: string; 
 }
 
 function Guards({ session, off }: { session: Session; off: number }) {
-  const { startLesson, lesson } = useLab();
+  const { startLesson, lesson, catalog } = useLab();
   const [draft, setDraft] = useState(session.guards);
   const changed = Object.keys(draft).filter((g) => draft[g] !== session.guards[g]);
   const mine = new Set(lesson?.guards ?? []);
@@ -120,7 +105,7 @@ function Guards({ session, off }: { session: Session; off: number }) {
           <p className="note">A guard is fixed for a whole session, so a change starts the lesson again.</p>
           <fieldset><legend className="sr">Guards</legend>
             {names.map((g) => (
-              <label key={g} className="check"><input type="checkbox" checked={draft[g]} onChange={(e) => setDraft({ ...draft, [g]: e.target.checked })} /><span>{words(g)}</span>{mine.has(g) && <em>this lesson</em>}{changed.includes(g) && <em className="warnt">changed</em>}</label>
+              <label key={g} className="check"><input type="checkbox" checked={draft[g]} onChange={(e) => setDraft({ ...draft, [g]: e.target.checked })} /><span><b>{words(g)}</b>{mine.has(g) && <em> this lesson</em>}{changed.includes(g) && <em className="warnt"> changed</em>}<small>{catalog?.guards[g]}</small></span></label>
             ))}
           </fieldset>
           <button className="main" disabled={!changed.length} onClick={() => { close(); void startLesson(session.lesson, draft); }}>Start again with these guards</button>
