@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { RunRow } from "../api/types.ts";
-import { runWord } from "../lib/derive.ts";
+import { isOver, runWord } from "../lib/derive.ts";
 import { wayOf } from "../lib/guides.ts";
 import { differsBy } from "../lib/ways.ts";
 import { cost, hour, day, num, plural, secs, span } from "../lib/format.ts";
 import { useStored } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
+import { brokenSay, glanceOf, isBroken, type Purse } from "../lib/glance.ts";
 import { buildLine } from "../lib/story.ts";
-import { axisOf, buildTrace, KINDS, spansIn, workingTime, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
+import { axisOf, buildTrace, KINDS, spansIn, worked, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
 import { Chevron, Switch } from "./bits.tsx";
 import { Own, OWN } from "./Own.tsx";
 import { useLab } from "./context.ts";
@@ -38,13 +39,31 @@ export function Trace({ chat }: { chat: ReactNode }) {
         {runs.length > 1 && (runs.length < 4
           ? <div className="seg" role="group" aria-label="Which run">{runs.map((r, i) => <button key={r.id} data-tip={`run-${i}`} aria-pressed={run?.run.id === r.id} onClick={() => go({ run: r.id, step: undefined })}>{names[i]}</button>)}</div>
           : <label data-tip={runs.map((_, i) => `run-${i}`).join(" ")}><span className="sr">Which run</span><select value={run?.run.id} onChange={(e) => go({ run: e.target.value, step: undefined })}>{runs.map((r, i) => <option key={r.id} value={r.id}>{names[i]}, {runWord(r).toLowerCase()}</option>)}</select></label>)}
-        {spans.length > 0 && <p className="totals"><span><b>{num(run!.steps.length)}</b> {run!.steps.length === 1 ? "step" : "steps"}</span><span><b>{secs(workingTime(spans))}</b> working</span>{last - first > workingTime(spans) * 1.2 && <span className="in-all"><b>{span(last - first)}</b> in all</span>}<span><b>{cost(run!.steps.reduce((a, s) => a + s.cost, 0))}</b></span>{all > 0 && <span><b>{Math.round((read / all) * 100)}%</b> cached</span>}</p>}
+        {spans.length > 0 && <p className="totals"><span><b>{num(run!.steps.length)}</b> {run!.steps.length === 1 ? "step" : "steps"}</span><span><b>{secs(worked(spans))}</b> working</span>{last - first > worked(spans) * 1.2 && <span className="in-all"><b>{span(last - first)}</b> in all</span>}<span><b>{cost(run!.steps.reduce((a, s) => a + s.cost, 0))}</b></span>{all > 0 && <span><b>{Math.round((read / all) * 100)}%</b> cached</span>}</p>}
         <span className="grow" />
         {mode === "steps" && !special && spans.length > 0 && <span className="words"><Switch on={!!words} set={(v) => setWords(v ? "yes" : "")}>The agent’s words</Switch></span>}
         <div className="seg" role="group" aria-label="View">{MODES.map(([id, name]) => <button key={id} aria-pressed={!special && mode === id} data-tip={id === "steps" && special ? "steps" : undefined} onClick={() => { setMode(id); setOwn(false); }}>{name}</button>)}{own && <button data-tip="own" aria-pressed={special} onClick={() => { setOwn(true); setLook({ done: [...look.done, "own"] }); }}>{own}</button>}</div>
       </div>
-      {special ? <Own names={names} /> : !items.length ? <Before /> : mode === "steps" ? <><Lane axis={axis} spans={spans} /><Tree axis={axis} items={items} words={!!words} /></> : <Lanes mode={mode} names={names} />}
+      {special ? <Own names={names} /> : !items.length ? <Before /> : mode === "steps" ? <><Story /><Lane axis={axis} spans={spans} /><Tree axis={axis} items={items} words={!!words} /></> : <Lanes mode={mode} names={names} />}
     </section>
+  );
+}
+// First of all: how it stands, and where something cut in or put it right. Each mark leads to its step.
+const SIGN: Record<string, string> = { bad: "✕", ok: "✓", ask: "?", warn: "!", sleep: "z", "": "·" };
+function usePurse(): Purse | null {
+  const { snap } = useLab(), limit = snap.session?.budget_limit;
+  return limit ? { limit, used: snap.session!.runs.reduce((a, r) => a + r.budget_used, 0), runs: snap.session!.runs.length } : null;
+}
+function Story() {
+  const { run, items, snap, openStep, route } = useLab();
+  const purse = usePurse();
+  const g = useMemo(() => glanceOf(run!, items, snap.world, 7, purse), [run, items, snap.world, purse?.used]);
+  const quiet = (n: number) => n > 0 && <li className="quiet">{plural(n, "step")}</li>;
+  return (
+    <div className="story">
+      <p className={g.tone}>{g.head}</p>
+      {g.marks.length > 0 && <ol aria-label="What cut in, and what put it right">{g.marks.map((m) => <Fragment key={m.key}>{quiet(m.steps)}<li><button className={m.look || "plain"} disabled={!m.to} aria-current={m.to && route.step === String(m.to.step) ? "true" : undefined} title={m.small || undefined} onClick={() => m.to && openStep(run!.run.id, m.to.step, m.to.part)}><i aria-hidden="true">{SIGN[m.look]}</i>{m.text}</button></li></Fragment>)}{quiet(g.after)}{g.more > 0 && <li className="quiet">and {g.more} more below</li>}</ol>}
+    </div>
   );
 }
 const HANDS: Record<string, string> = { tidy: "Nightly tidy-up", pip: "Pip", pip_alone: "Pip", lead: "Lead", reader: "Helper", reader_writer: "Helper", planner: "Planner", checker: "Checker" };
@@ -70,7 +89,7 @@ function Lane({ axis, spans }: { axis: Axis; spans: Span[] }) {
   const top = calls.reduce((a, c) => Math.max(a, c.total), 1);
   return (
     <div className="lane">
-      <span>Context per step<small>striped: read from the cache</small><small>the highest: {num(top)} tokens</small></span>
+      <span>Context per step<small>up to {num(top)} tokens. Striped: cached</small></span>
       <div className="bars">
         {axis.gaps.map((g) => <i key={g.from} className="gap" style={{ left: at(axis, g.from), width: wide(axis, g.from, g.to) }} />)}
         {calls.map(({ s, p, total, cached, squeezed }) => (
@@ -93,7 +112,7 @@ function Clock({ axis }: { axis: Axis }) {
 const opens = (s: Span) => s.tries > 1 || s.pieces.some((p) => p.bad);
 type Line = { key: string; el: ReactNode };
 function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolean }) {
-  const { route, openStep, run, view } = useLab();
+  const { route, openStep, run, view } = useLab(), purse = usePurse();
   const [turned, setTurned] = useState<Record<string, boolean>>({}); // rows a person has opened or closed
   const box = useRef<HTMLDivElement>(null);
   const step = route.step ? Number(route.step) : null;
@@ -104,8 +123,10 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
   const lit = halves.find((s) => s.key === picked) ?? halves.at(-1);
   const flip = (key: string, to: boolean) => setTurned((old) => ({ ...old, [key]: to }));
   useEffect(() => { const el = box.current?.querySelector('[aria-current="true"]'); el?.scrollIntoView({ block: "nearest" }); }, [step, route.run]);
-  // Follow the newest row, unless a step is open: then nothing may move under the reader.
-  useEffect(() => { const el = box.current; if (el && step === null) el.scrollTo({ top: el.scrollHeight }); }, [items.length, step]);
+  // Follow the newest row, unless a step is open: then nothing may move under the reader. A run that was over
+  // when it was opened is read from its beginning.
+  const over = !!run && isOver(run.run), live = useRef(!over);
+  useEffect(() => { live.current ||= !over; const el = box.current; if (el && step === null && live.current) el.scrollTo({ top: el.scrollHeight }); }, [items.length, step]);
   // Right opens the parts of the chosen step and left closes them, as in a file list.
   const now = useRef({ items, step, isOpen, flip });
   now.current = { items, step, isOpen, flip };
@@ -136,7 +157,7 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
     else if (i.type === "step") span_(i, false);
     else { const open = isOpen(i); lines.push({ key: i.key, el: <Group key={i.key} m={i} axis={axis} open={open} flip={() => flip(i.key, !open)} /> }); if (open) i.spans.forEach((s) => span_(s, true)); }
   }
-  return <><Clock axis={axis} /><div className="tree" ref={box} role="list" aria-label="Steps">{lines.map((l) => l.el)}</div></>;
+  return <><Clock axis={axis} /><div className="tree" ref={box} role="list" aria-label="Steps">{lines.map((l) => l.el)}{isBroken(purse) && <div role="listitem" className="ev bad"><span><b>The limit is broken</b><small>{brokenSay(purse!).replace("The limit is broken: ", "").replace(/\.$/, "")}. Nobody stopped it</small></span></div>}</div></>;
 }
 const Price = ({ time, price }: { time: number; price: number | null }) => <>{secs(time)}{price !== null && <span>{price === 0 ? "$0" : cost(price)}</span>}</>;
 // The bar of a step is made of its parts, so its colours say where the time went.
@@ -156,7 +177,7 @@ function Row({ s, axis, inside, open, here, flip, press }: { s: Span; axis: Axis
       <button className="chev" tabIndex={-1} aria-label={`${open ? "Close" : "Open"} the parts of step ${s.step.step}`} aria-expanded={open} onClick={flip} disabled={!s.pieces.length}>{s.pieces.length > 0 && <Chevron />}</button>
       <button className="go" aria-current={here === "true" ? "true" : undefined} data-tip={s.last ? `step-${s.step.step}` : undefined} title={s.worker ? `Worker ${s.worker}` : undefined} onClick={press}>
         <span className="n"><em>{s.step.step}</em><span className={`dot k-${s.kind}`} /><span className="t">{s.text}{s.small && <small>{s.small}</small>}</span></span>
-        <span className="w"><Bars axis={axis} from={s.from} to={s.to} pieces={s.pieces} /><s {...beside(axis, s.from, s.to)}>{s.step.inherited_from ? "copied" : <Price time={s.to - s.from} price={s.cost} />}</s></span>
+        <span className="w"><Bars axis={axis} from={s.from} to={s.to} pieces={s.pieces} /><s {...beside(axis, s.from, s.to)}>{s.step.inherited_from ? "copied" : <Price time={worked([s])} price={s.cost} />}</s></span>
       </button>
     </div>
   );
@@ -168,7 +189,7 @@ function Group({ m, axis, open, flip }: { m: Many; axis: Axis; open: boolean; fl
       <button className="chev" tabIndex={-1} aria-label={`${open ? "Close" : "Open"} these steps`} aria-expanded={open} onClick={flip}><Chevron /></button>
       <button className="go" aria-expanded={open} onClick={flip} data-tip={open ? undefined : m.spans.map((s) => `step-${s.step.step}`).join(" ")}>
         <span className="n"><em>{a.step.step}</em><span className={`dot k-${m.kind}`} /><span className="t">{m.text}<small>{m.small}</small></span></span>
-        <span className="w">{m.spans.map((s) => <Bars key={s.key} axis={axis} from={s.from} to={s.to} pieces={s.pieces} />)}<s {...beside(axis, a.from, b.to)}><Price time={workingTime(m.spans)} price={m.spans.reduce((x, s) => x + (s.cost ?? 0), 0)} /></s></span>
+        <span className="w">{m.spans.map((s) => <Bars key={s.key} axis={axis} from={s.from} to={s.to} pieces={s.pieces} />)}<s {...beside(axis, a.from, b.to)}><Price time={worked(m.spans)} price={m.spans.reduce((x, s) => x + (s.cost ?? 0), 0)} /></s></span>
       </button>
     </div>
   );
@@ -226,7 +247,7 @@ function Lanes({ mode, names }: { mode: "timeline" | "workers"; names: string[] 
 // One step under the lanes: what it was, how long it took, what it cost.
 function Hand({ s }: { s: Span }) {
   const { openStep, route } = useLab();
-  return <button aria-current={route.step === String(s.step.step) && route.run === s.run ? "true" : undefined} onClick={() => openStep(s.run, s.step.step)}><em>{s.step.step}</em><span className={`dot k-${s.kind} ${s.back ? "hollow" : ""}`} /><span className="t">{s.text}</span><small><Price time={s.to - s.from} price={s.cost} /></small></button>;
+  return <button aria-current={route.step === String(s.step.step) && route.run === s.run ? "true" : undefined} onClick={() => openStep(s.run, s.step.step)}><em>{s.step.step}</em><span className={`dot k-${s.kind} ${s.back ? "hollow" : ""}`} /><span className="t">{s.text}</span><small><Price time={worked([s])} price={s.cost} /></small></button>;
 }
 const PARTS = [["Saw", "The exact text the model was given, and what was left out."], ["Chose", "One action, the facts behind it, and the rules that looked at it."], ["Did", "The call, the answer, and what went wrong."], ["Saved", "So that another worker can go on from here."]];
 // Before the first step there is room to say what a step is.

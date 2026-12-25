@@ -19,7 +19,7 @@ from lab.traces import blocks, explore, table, titles, trace
 from tests.conftest import Lab
 from tests.many import multiply, play_into
 
-LESSONS = ((2, 2), (3, 2), (5, 2), (7, 1), (8, 1), (11, 4))
+LESSONS = ((2, 2), (3, 2), (5, 2), (7, 1), (8, 1), (11, 4), (3, 1))
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +95,13 @@ def test_a_step_cut_by_a_crash_is_there_twice_and_the_bank_paid_once(lab, played
     assert pay_2["title"].endswith("(asked the bank again with the same key)")
     assert [f"payment {p['id']}" for p in game.world()["payment"]] == pay_2["world_rows"]
     assert tree["gaps"][0]["why"] == "no_worker"
+
+
+def test_a_payment_that_was_sent_again_with_a_new_key_is_not_called_the_same_key(lab, played):
+    game = played[3, 1]
+    pays = [s for s in named(told(lab, game), "tool") if s["tool"] == "bank_pay"]
+    assert len(game.world()["payment"]) == 2
+    assert "with a new key" in pays[-1]["title"] and "same key" not in pays[-1]["title"]
 
 
 def test_a_sleep_a_question_and_a_lost_disk_are_lines_of_their_own(lab, played):

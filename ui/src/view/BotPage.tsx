@@ -5,7 +5,7 @@ import { HomeFiles, Memory, useBot } from "./Home.tsx";
 import { Shop } from "./Shop.tsx";
 import { Work } from "./Work.tsx";
 import { Empty } from "./bits.tsx";
-import { num, plural } from "../lib/format.ts";
+import { plural } from "../lib/format.ts";
 
 // What the agent keeps: its files on the disk, what the model holds of them, and its work.
 export function BotPage() {
@@ -19,7 +19,7 @@ export function BotPage() {
   const old = v.holds.filter((h) => h.state === "stale").length, busy = v.items.filter((i) => i.status !== "done" && i.status !== "cancelled").length, waits = v.mailbox.mail.filter((m) => m.state === "queued").length;
   return (
     <section className="page flat" aria-label="Bot">
-      <div className="strip-bar"><p className="totals"><span><b>{v.name}</b></span><span className={old ? "t-old" : ""}>{old ? <><b>{num(old)}</b> {old === 1 ? "copy is" : "copies are"} old</> : "The model holds the newest files"}</span><span><b>{busy}</b> open {busy === 1 ? "item" : "items"}</span><span><b>{waits}</b> {waits === 1 ? "mail waits" : "mails wait"}</span></p><span className="grow" /><small>{v.context_gen > 1 ? `${plural(v.context_gen - 1, "time")} squeezed` : "Never squeezed"}</small></div>
+      <div className="says"><h1 className={old ? "warn" : ""}>{old ? `${v.name} still works with ${old === 1 ? "an old copy of one file" : `old copies of ${old} files`}.` : `${v.name} knows the newest version of its files.`}</h1><p>{busy ? <><b>{plural(busy, "piece")}</b> of work {busy === 1 ? "is" : "are"} open</> : "No work is open"}, {waits ? <><b>{plural(waits, "mail")}</b> {waits === 1 ? "waits" : "wait"}</> : "no mail waits"}. {v.context_gen > 1 ? `Its memory was squeezed ${plural(v.context_gen - 1, "time")}.` : "Its memory was never squeezed."} Change a file, and see how it finds out.</p></div>
       <HomeFiles v={v} bot={bot} />
       <Work bot={bot} />
       <Memory v={v} bot={bot} />

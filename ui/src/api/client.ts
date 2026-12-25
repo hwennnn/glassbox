@@ -1,5 +1,5 @@
 import * as adapt from "./adapt.ts";
-import type { BotView, Cockpit, ControlAction, Explore, ImproveView, SessionRow, SqlAnswer, SqlSchema, StepDetail } from "./types.ts";
+import type { BotView, Cockpit, ControlAction, Explore, ImproveView, LabEvent, SessionRow, SqlAnswer, SqlSchema, StepDetail } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -48,6 +48,7 @@ export const api = {
   // It starts paused, so that nothing has happened before you look.
   start: (lesson: string, variant?: number, guards?: Record<string, boolean>) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson: Number(lesson), variant, guards, paused: true }),
   session: (id: string) => get<adapt.RawSession>(`/api/sessions/${e(id)}`).then(adapt.session),
+  events: (id: string) => get<LabEvent[]>(`/api/events?session=${e(id)}&after=0`),
   run: (id: string) => get<adapt.RawRun>(`/api/runs/${e(id)}`).then(adapt.run),
   step: (run: string, n: number) => get<StepDetail>(`/api/runs/${e(run)}/steps/${n}`),
   cockpit: (run: string) => get<Cockpit>(`/api/runs/${e(run)}/cockpit`),

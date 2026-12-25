@@ -4,7 +4,7 @@ import type { Approval, RunDetail } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
 import { money, when } from "../lib/format.ts";
 import { sayNext } from "../lib/guides.ts";
-import { buildActs, buildLine, finding, plainKey, type Act } from "../lib/story.ts";
+import { buildActs, buildLine, finding, plainKey, tooLate, type Act } from "../lib/story.ts";
 import { callsOf, named } from "../lib/words.ts";
 import { Icon } from "./bits.tsx";
 import { because } from "./Chose.tsx";
@@ -68,7 +68,7 @@ function Said({ i: { kind, text, note, step }, run }: { i: { kind: "me" | "it"; 
   return <article className={kind} aria-label={kind === "me" ? "You" : "The agent"}>{note && <small>{note}</small>}{text}{step && <button className="ref" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
 }
 
-const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "Nobody answered in time", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
+const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "The question ran out", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
 type Pay = { amount?: number; payee?: string; reference?: string };
 // Code reads this answer, not the model: only the word "accept" at the start lets damage stand. So it is a button.
 const HOW = / Begin your answer with "accept".*$/;
@@ -83,20 +83,23 @@ function question(a: Approval, reason: string): { lead: string; big?: string; te
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Ask({ a }: { a: Approval }) {
-  const { act, openStep, atSim, snap } = useLab();
+  const { act, openStep, atSim, snap, run } = useLab();
   const [answer, setAnswer] = useState("");
   const why = useMemo(() => callsOf(snap.events.filter((e) => e.run_id === a.run_id && e.step === a.step)).find((c) => c.state === "held")?.because ?? "", [snap.events, a.run_id, a.step]);
   const limit = /is over (£[\d,]+)\.00/.exec(why)?.[1];
   const q = question(a, `${limit ? `It is over your ${limit} limit.` : ""}${/was for something else/.test(why) ? `\n${cap(because(why.replace(/^.*?decides\. /, "")))}.` : ""}`.trim());
-  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{DONE[a.state]}</b>{q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
+  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{a.state === "expired" && tooLate(snap.events, a.id) ? "Your answer came too late" : DONE[a.state]}</b>{a.state === "expired" ? (q.big ? `, so ${q.big} was not paid` : "") : q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
+  // The clock of the lab can jump, so a question can run out while you read it.
+  const gone = !!a.expires_at && snap.session!.clock.now > a.expires_at, before = run?.approvals.findLast((x) => x.state === "expired" && x.args_hash === a.args_hash);
   const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined));
   const button = (d: Parameters<typeof api.decide>[1], name: string, main = false) => <button className={main ? "btn pri" : "btn line"} disabled={atSim !== null || (d === "answer" && !answer.trim())} onClick={decide(d)}>{name}</button>;
   return (
     <article className="ask" data-tip="ask" aria-label="It asks you">
       <p>{q.lead}</p>{q.big && <div className="big">{q.big}</div>}<p className={q.big ? "" : "strong"}>{q.text}</p>
+      {gone ? <p className="late">This question ran out on {when(a.expires_at!)}. If you answer now, nothing is done, and it asks you again.</p> : <>{before && <p className="late">{tooLate(snap.events, before.id) ? "Your last answer came too late, so I ask again." : "The last question ran out, so I ask again."}</p>}{a.expires_at && <p>Your answer counts until {when(a.expires_at)}.</p>}</>}
       {a.kind === "question" && <input aria-label="Your answer" placeholder="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && answer.trim()) decide("answer")(); }} />}
       <div className="row">{a.kind === "action" ? <>{button("approve", "Approve", true)}{button("deny", "Refuse")}</> : a.kind === "outcome" ? <>{button("landed", "It arrived", true)}{button("not_landed", "It did not")}</> : <>{HOW.test(a.shown_text) && !answer && <button className="btn pri" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "Accept. Leave it as it is."))}>Take it as it is</button>}{button("answer", "Send", !HOW.test(a.shown_text))}{!answer && !HOW.test(a.shown_text) && <button className="btn line" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "No. Leave it as it is."))}>No, leave it</button>}</>}</div>
-      {a.kind !== "question" && <details><summary>Details</summary>{a.kind === "action" && <p>Your yes counts once, for exactly this{a.expires_at ? `, until ${when(a.expires_at)}` : ""}.</p>}<dl className="kv">{Object.entries((a.args ?? {}) as Record<string, unknown>).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}{k === "amount" && " pence"}</dd></div>)}<div><dt>fingerprint</dt><dd>{a.args_hash.slice(0, 16)}</dd></div></dl></details>}
+      {a.kind !== "question" && <details><summary>Details</summary>{a.kind === "action" && <p>Your yes counts once, for exactly this.</p>}<dl className="kv">{Object.entries((a.args ?? {}) as Record<string, unknown>).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}{k === "amount" && " pence"}</dd></div>)}<div><dt>fingerprint</dt><dd>{a.args_hash.slice(0, 16)}</dd></div></dl></details>}
     </article>
   );
 }

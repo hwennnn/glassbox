@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from lab import runs
+from lab.tools.bank import KEY_LIFE
 from lab.traces import titles
 
 Event = dict[str, Any]
@@ -73,12 +74,12 @@ def of_run(conn: sqlite3.Connection, run_id: str) -> tuple[runs.Run, list[Span]]
     events = _events(conn, run)
     parts = _parts(events)
     calls = _calls(conn, run_id)
-    writes_intents = runs.get_session(conn, run.session_id).on("journal")
+    session = runs.get_session(conn, run.session_id)
     known: dict[str, titles.Op] = {}
     spans: list[Span] = []
     for (step, worker), inside in parts.items():
         last = run.state == "running" and inside is list(parts.values())[-1]
-        spans += Part(run_id, step, worker, inside, calls, known, last, writes_intents).spans()
+        spans += Part(run_id, step, worker, inside, calls, known, last, session).spans()
     steps = [s for s in spans if s.name == "step"]
     spans += _lines(run, events, steps)
     for paused in steps[:-1]:
@@ -151,13 +152,13 @@ class Part:
         calls: dict[tuple[int, str], list[sqlite3.Row]],
         known: dict[str, titles.Op],
         running: bool,
-        writes_intents: bool,
+        session: runs.Session,
     ):
         self.id = f"{run_id}:{step}/{worker}"
         self.step, self.worker, self.events, self.calls, self.known = step, worker, events, calls, known
         self.types = {e["type"] for e in events}
         self.running = running and "phase.check" not in self.types
-        self.writes_intents = writes_intents
+        self.writes_intents, self.keys = session.on("journal"), session.on("idempotency_keys")
         self.cut = bool(self.types & {"fault.kill", "fault.freeze"})
         self.children: list[Span] = []
 
@@ -278,7 +279,9 @@ class Part:
         result = closed[-1]["data"].get("result") if closed else None
         result = result or (op.get("result") if back else None)
         op["result"], op["cut"] = result, False
-        op["how"] = closed[-1]["data"].get("how") if closed else None
+        op.setdefault("began", events[0]["at_sim"])
+        late = bool(closed) and closed[-1]["at_sim"] - op["began"] >= KEY_LIFE
+        op["how"] = titles.settled(closed[-1]["data"].get("how"), self.keys, late) if closed else None
         op["status"] = "read_back" if back else self._status(op, events, closed, result)
         last = closed[-1] if closed else events[-1]
         if not closed and (self.cut or self.running):
@@ -367,10 +370,11 @@ class Part:
         status = self._step_status(ops, choices, back)
         main = titles.main_op(ops)
         area = titles.AREA.get(main["tool"], "engine") if main else "model"
+        no_money = "budget.refused" in self.types
         span = self._span(
             "step", "model" if main is None else "person" if area == "people" else "tool",
-            titles.step(ops, says or "", status, back), self.events[0], self.events[-1], parent=None, area=area,
-            status=status, says=says, tool=main["tool"] if main else None,
+            titles.step(ops, says or "", status, back, no_money), self.events[0], self.events[-1],
+            parent=None, area=area, status=status, says=says, tool=main["tool"] if main else None,
             detail=next((c.detail for c in tools if main and c.tool == main["tool"]), None),
         )  # fmt: skip
         span.id, span.end = self.id, None if self.running else span.end
@@ -382,12 +386,18 @@ class Part:
         span.world_rows = [row for c in tools for row in c.world_rows]
         span.marks = self._marks(tools, back)
         span.ended = titles.ended(span.marks, status, len([e for e in self._of("attempt") if _waited(e)]))
+        if no_money:
+            span.ended = "no money left"
+        elif "run.cancelled" in self.types:
+            span.ended = "you stopped the run" if status != "done" else "done, then you stopped the run"
         return span
 
     def _step_status(self, ops: list[titles.Op], choices: list[Span], back: bool) -> str:
         if self.running:
             return "running"
         if self.cut or "phase.check" not in self.types:
+            if "run.cancelled" in self.types and ops and all(op["status"] in ("done", "read_back") for op in ops):
+                return "done"  # what was under way was settled first, and only then the run ended
             # The step stopped half way. If a call is open, nobody knows; else nothing is lost, and the next goes on.
             if "run.needs_you" in self.types:
                 return "waiting"

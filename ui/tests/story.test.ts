@@ -19,7 +19,7 @@ test("a kill with a journal: the line says that nothing was done twice", () => {
   assert.equal(all.filter((t) => /was killed/.test(t)).length, 2, "two workers died, and each death is one row");
 });
 test("a kill without a journal: the line says that it was done again", () => {
-  assert.ok(words(lesson("2.0").rows).some((t) => /^A new worker took over: nothing was written down, so it did the step again/.test(t)), words(lesson("2.0").rows).join("\n"));
+  assert.ok(words(lesson("2.0").rows).some((t) => /^A new worker took over: nobody had written that it was about to act, so it did the last thing again/.test(t)), words(lesson("2.0").rows).join("\n"));
 });
 test("a payment that went out twice is a broken rule, in words", () => {
   assert.ok(words(lesson("3.0").rows).some((t) => /was paid 2 times/.test(t)), words(lesson("3.0").rows).join("\n"));

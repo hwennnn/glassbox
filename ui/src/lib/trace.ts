@@ -36,7 +36,7 @@ function callLine(tool: string, line: string, state: Call["state"]): string {
 const SETTLED: Record<string, string> = { "settle unknown": "asked again, with the same key", "find in outbox": "found in the outbox, not sent again", "settle refund": "asked again, with the same key", "settle say": "nobody can know, so it is not sent again" };
 
 // The parts of one attempt. Quiet phases stay out: they take no time, and the tab "Did" lists them all.
-function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys: boolean): Piece[] {
+function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys: boolean, late: boolean): Piece[] {
   const out: Piece[] = [];
   const add = (p: Omit<Piece, "key">) => out.push({ key: `${key}:${out.length}`, ...p });
   let send: LabEvent | null = null, squeeze: LabEvent | null = null, call: { tool: string; at: number } | null = null;
@@ -65,7 +65,7 @@ function piecesOf(evs: LabEvent[], key: string, end: number, cut: boolean, keys:
       if (!m || /^(WAITING FOR APPROVAL|DENIED)/.test(m[3]!)) { call = null; continue; }
       const state: Call["state"] = e.status === "fail" && !/^UNKNOWN/.test(m[3]!) ? "failed" : /^UNKNOWN/.test(m[3]!) ? "unknown" : "done";
       const slow = call && at - call.at > 60;
-      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : /^settle (unknown|refund)$/.test(m[1]) && !keys ? "sent again, with a new key" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
+      add({ kind: ["wait", "finish", "plan_set"].includes(m[2]!) ? "system" : m[2] === "say" ? "person" : "tool", text: callLine(m[2]!, m[3]!, state), small: m[1] ? (/simply done again/.test(m[1]) ? "done again, without looking" : /^settle (unknown|refund)$/.test(m[1]) && !keys ? "sent again, with a new key" : m[1] === "settle refund" && late ? "looked at the bank first" : m[1] === "settle unknown" && late ? "looked at the bank first: it was paid" : (SETTLED[m[1]] ?? lower(named(m[1])))) : slow ? "the service was slow" : "", from: call?.at ?? at, to: at, bad: state === "failed", back: m[1] === "find in outbox" });
       call = null;
     } else if (e.type === "phase.checkpoint" && e.status === "ok") add({ kind: "system", text: "Saved the step", small: "", from: at, to: at });
   }
@@ -94,10 +94,12 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
       const part = evs.slice(from, cuts[i + 1]), lastOne = i === cuts.length - 1, first = part[0]!;
       const work = part.filter((e) => /^(phase|attempt|fault|breaker)/.test(e.type)), start = (work[0] ?? first).at_sim, end = (work.at(-1) ?? first).at_sim;
       const late = !!thaw && first.seq > thaw.seq && first.type !== "phase.claim";
-      const cut = !lastOne && !late, pieces = piecesOf(part, `${s.step}.${i}`, end, cut, guards.idempotency_keys !== false);
+      // After a day the bank has forgotten the key, so the engine looks before it pays.
+      const began = evs.find((e) => e.type === "phase.intent")?.at_sim, long = began !== undefined && end - began >= 86400;
+      const cut = !lastOne && !late, pieces = piecesOf(part, `${s.step}.${i}`, end, cut, guards.idempotency_keys !== false, long);
       const asked = pieces.some((p) => p.asked), again = i > 0 && !asked, some = (re: RegExp) => part.some((e) => re.test(e.summary));
       const own = i > 0 || cut ? callsOf(part) : calls, d = i > 0 || cut ? tell(own, s.title) : did;
-      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? "Asked again, then went on" : some(/Settled/) ? "Could not find out, and went on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
+      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? (guards.idempotency_keys === false ? "Paid again, without knowing" : long ? "Looked at the bank, then went on" : "Asked again, then went on") : some(/Settled/) ? "Could not find out, and went on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
       const who = late ? workerIn(thaw!.summary) : workerIn(mine.findLast((e) => e.type === "phase.claim" && e.seq <= (part.find((x) => x.type === "phase.claim") ?? first).seq)?.summary ?? "");
       return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, by: who ?? "", pieces, cost: null, back: again, last: lastOne };
     });
@@ -147,7 +149,10 @@ export function axisOf(pieces: { from: number; to: number }[]): Axis {
     },
   };
 }
-// Seconds in which something was going on, without the time between.
+// Seconds in which something was going on, without the time between. Somebody can move the clock by days in the
+// middle of a step. That is time that passed, and nobody worked in it.
+const JUMP = 3600;
+export const worked = (spans: Span[]) => workingTime(spans.flatMap((s) => (s.to - s.from < JUMP ? [s] : s.pieces.filter((p) => p.to - p.from < JUMP))));
 export function workingTime(spans: { from: number; to: number }[]): number {
   let sum = 0, until = -Infinity;
   for (const s of [...spans].sort((a, b) => a.from - b.from)) { if (s.to > until) { sum += s.to - Math.max(s.from, until); until = s.to; } }

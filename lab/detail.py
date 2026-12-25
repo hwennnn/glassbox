@@ -163,6 +163,7 @@ def _context(conn: sqlite3.Connection, call: sqlite3.Row) -> Row:
         "request_ref": call["request_ref"],
         "window": call["window"],
         "reserved_output": call["reserved_output"],
+        "ceiling": _ceiling(conn, call),
         "estimate": call["estimate"],
         "blocks": [
             {
@@ -178,6 +179,15 @@ def _context(conn: sqlite3.Connection, call: sqlite3.Row) -> Row:
         "broke_at_block": call["broke_at_block"],
         "broke_why": call["broke_why"],
     }  # fmt: skip
+
+
+def _ceiling(conn: sqlite3.Connection, call: sqlite3.Row) -> float | None:
+    """How full the prompt may get before older steps become a summary. The engine wrote it down when it measured."""
+    row = conn.execute(
+        "SELECT payload_ref FROM event WHERE run_id = ? AND step = ? AND type = 'phase.fit' ORDER BY seq DESC LIMIT 1",
+        (call["run_id"], call["step"]),
+    ).fetchone()
+    return blobs.get_json(conn, row["payload_ref"]).get("ceiling") if row and row["payload_ref"] else None
 
 
 def _call(call: sqlite3.Row) -> Row:

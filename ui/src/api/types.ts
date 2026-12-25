@@ -106,6 +106,7 @@ export type StepContext = {
   call_id: string;
   window: number;
   reserved_output: number;
+  ceiling?: number | null; // above this the oldest steps become a summary
   estimate: number;
   request_ref: string; // the exact bytes that were sent
   blocks: Block[];

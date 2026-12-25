@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { WorldRow } from "../api/types.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
-import { paidRows } from "../lib/facts.ts";
+import { books, cap, twiceSaid } from "../lib/facts.ts";
 import { clockTime, day, money, plural, when } from "../lib/format.ts";
 import { who } from "../lib/words.ts";
 import { Empty } from "./bits.tsx";
@@ -20,9 +20,10 @@ const KINDS: { key: Key; title: string; none: string; main: Col; more: Col[] }[]
 export function ShopPage() {
   const { snap, atSim } = useLab();
   const w = useMemo(() => snap.world && worldAt(snap.world, atSim), [snap.world, atSim]);
+  const twice = w ? twiceSaid({ events: [], runs: [], world: w }) : "";
   return (
     <section className="page flat" aria-label="Shop">
-      <div className="strip-bar"><p className="totals">{w && <>{w.bank_balance !== null && <span><b>{money(w.bank_balance)}</b> in the bank</span>}<span><b>{paidRows(w).length}</b> paid</span><span><b>{w.mail.length}</b> {w.mail.length === 1 ? "mail" : "mails"} sent</span></>}</p><span className="grow" /><small>From the services’ own books, not from what the agent says</small></div>
+      {w && <div className="says"><h1 className={twice ? "bad" : ""}>{twice ? `${cap(twice)}.` : `${cap(books(w)) || "Nothing was paid or sent"}${books(w) ? ". Nothing was done twice." : atSim === null ? " yet." : "."}`}</h1><p>{twice && `The shop has ${books(w)}. `}{w.bank_balance !== null && <><b>{money(w.bank_balance)}</b> is left in the bank. </>}This page reads the shop’s own books, not what the agent says.</p></div>}
       <Shop />
     </section>
   );

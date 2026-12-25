@@ -83,13 +83,24 @@ CUT = {
 # How an unknown was settled. The key is what lab/ops.py writes in `how`.
 FOUND_OUT = {
     "settle unknown": "asked the bank again with the same key",
-    "settle refund": "asked the bank again to pay it back",
+    "settle refund": "asked the bank again to pay it back, with the same key",
+    "settle refund, new key": "asked for the money back again with a new key, so the bank could not know it",
+    "settle refund, late": "looked at the bank first, because it had forgotten the key",
+    "settle unknown, new key": "sent the payment again with a new key, so the bank could not know it",
+    "settle unknown, late": "looked at the bank first, because it had forgotten the key",
     "find in outbox": "looked in the outbox",
     "swap again": "looked at the version of the order",
     "a person said it happened": "you said it arrived",
     "a person said it did not happen, so it was done now": "you said it had not arrived, so it was sent now",
     "a read: just asked again": "a read, so it was just asked again",
 }
+
+
+def settled(how: str | None, keys: bool, late: bool) -> str | None:
+    """The engine writes one word for three ways to settle a payment. The guard and the time say which it was."""
+    if how not in ("settle unknown", "settle refund"):
+        return how
+    return f"{how}, new key" if not keys else f"{how}, late" if late else how
 
 
 def tool(op: Op) -> str:
@@ -118,8 +129,10 @@ def main_op(ops: list[Op]) -> Op | None:
     return min(ops, key=lambda op: WEIGHT.index(op["tool"]) if op["tool"] in WEIGHT else len(WEIGHT), default=None)
 
 
-def step(ops: list[Op], says: str, status: str, read_back: bool) -> str:
+def step(ops: list[Op], says: str, status: str, read_back: bool, no_money: bool = False) -> str:
     """A step is named after the thing in it that matters most."""
+    if no_money and not ops:
+        return "Stopped before the call: no money left"
     if read_back:
         settled = next((op for op in ops if op.get("how")), None)
         if settled:

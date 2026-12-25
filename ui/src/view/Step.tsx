@@ -6,10 +6,10 @@ import { useLoad } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { spansIn } from "../lib/trace.ts";
 import { plainKey, type Part } from "../lib/story.ts";
-import { callOf, named, tell, wants, who } from "../lib/words.ts";
+import { callOf, named, tell, who } from "../lib/words.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
-import { Chose } from "./Chose.tsx";
+import { Chose, reasons } from "./Chose.tsx";
 import { Happened, timesDone } from "./Happened.tsx";
 import { Saved, savedRows } from "./Saved.tsx";
 import { Saw } from "./Saw.tsx";
@@ -33,15 +33,17 @@ export function Step({ runId, step }: { runId: string; step: number }) {
   const did = row?.did[0] ?? (d && tell(calls, d.title));
   if (!d) return <section className="d" aria-label={`Step ${step}`}>{q.error ? <Failed what="This step" error={q.error} retry={q.reload} /> : <Empty title="Reading the step…" busy />}</section>;
   const main = mainOp(d), none = broke(d) ? "no call was made" : "nothing yet";
-  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens` : none, chose: main ? short(main) : none, happened: d.ops.some((o) => timesDone(snap.world, o.op_id) > 1) ? "it happened twice" : outcome(d), saved: plural(savedRows(d).length, "change") };
+  const over = d.ops.some((o) => timesDone(snap.world, o.op_id) > 1), squeezed = d.phases.some((p) => p.name === "compact" && /->/.test(p.summary));
+  // The step in four answers: what it knew, what it chose, what the code allowed, what was saved.
+  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : outcome(d)].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
   return (
     <section className="d" aria-label={`Step ${step}`}>
       <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
         <span className="hop">{view === "explore" && <button className="btn line" onClick={() => go({ view: "trace", left: undefined })}>Open the trace</button>}<button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
       <Hands step={step} />
-      <div className="tabs" role="tablist" aria-label="Parts of the step">
-        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" title={under[id]} onClick={() => go({ part: id }, true)}>{name}{/failed|twice|refused|held|nobody|no money|did not/.test(under[id]) && <small> · {under[id]}</small>}</button>)}
+      <div className="four" role="tablist" aria-label="Parts of the step" aria-orientation="vertical">
+        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" onClick={() => go({ part: id }, true)}><b>{name}</b> <span className={id === "happened" && /failed|twice|a rule said no|nobody|no money|did not/.test(under[id]) ? "bad" : ""}>{under[id]}</span></button>)}
       </div>
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
@@ -60,9 +62,10 @@ function Hands({ step }: { step: number }) {
 }
 const RANK = ["bank_pay", "ask_owner", "start_worker", "helpers_start", "skill_write", "verdict", "digest", "plan_write", "mail_send", "text_send", "say", "order_set", "wait"];
 export const mainOp = (d: StepDetail): Op | undefined => [...d.ops].sort((a, b) => (RANK.indexOf(a.tool) + 99) % 99 - (RANK.indexOf(b.tool) + 99) % 99)[0];
-function short(o: Op): string {
-  const a = (o.args ?? {}) as Record<string, string>;
-  return o.tool === "bank_pay" ? `pay ${a.reference}` : o.tool === "mail_send" ? "write a mail" : o.tool === "wait" ? "sleep" : o.tool === "doc_search" ? "search" : o.tool === "file_append" ? "write the ledger" : wants(o);
+// What the rules of the code said, before anything went out.
+function allowed(d: StepDetail): string {
+  const said = reasons(d).rules.map((r) => r.verdict);
+  return said.includes("deny") ? "a rule said no" : said.includes("ask") ? "a rule asked for you" : said.length ? "the rules allowed it" : "";
 }
 // Stopped by its budget before the call went out. The step has a number, and nothing else.
 export const broke = (d: StepDetail) => !d.call && /^Not enough money/.test(d.title);
@@ -71,7 +74,7 @@ function outcome(d: StepDetail): string {
   const calls = d.ops.map(callOf), has = (s: string) => calls.some((c) => c.state === s);
   const crash = d.phases.some((p) => /took over/.test(p.summary));
   if (d.phases.some((p) => p.name === "check" && p.status === "fail")) return "a check failed";
-  return has("held") ? "held for your yes" : has("denied") ? "refused by the rules" : has("unknown") ? "nobody knows yet" : crash ? "a new worker finished it" : has("failed") ? "it did not work" : has("open") ? "under way" : calls.length ? "done" : "nothing yet";
+  return has("held") ? "held for your yes" : has("denied") ? "so it was not done" : has("unknown") ? "nobody knows yet" : crash ? "a new worker finished it" : has("failed") ? "it did not work" : has("open") ? "under way" : calls.length ? "done" : "nothing yet";
 }
 // One sentence under the title. Usually the model's own words; when the rules stepped in, what they did.
 function gloss(d: StepDetail, o?: Op) {

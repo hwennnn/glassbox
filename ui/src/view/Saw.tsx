@@ -7,7 +7,6 @@ import { useBlob, useLoad } from "../lib/hooks.ts";
 import { lifeOf, priceOf, sinceOf } from "../lib/details.ts";
 import { blockName, groupOf, GROUPS, groupsOf, sum, type Group, type GroupKey } from "../lib/layers.ts";
 import { BlobText, Empty, Switch } from "./bits.tsx";
-import { because, reasons } from "./Chose.tsx";
 import { useLab } from "./context.ts";
 import { useStep } from "./Step.tsx";
 
@@ -35,8 +34,9 @@ export function Saw({ d }: { d: StepDetail }) {
       <Notice d={d} c={c} />
       <div className="win" role="img" aria-label={`${num(used)} of ${num(c.window)} tokens: ${groups.map((g) => `${g.name} ${num(g.tokens)}`).join(", ")}`}>
         {pieces.map((p) => <i key={p.key} className={`g-${p.group} ${p.hit ? "hit" : ""} ${look.cost && p.broke ? "broke" : ""}`} style={{ width: `${(p.tokens / c.window) * 100}%` }} title={`${GROUPS[p.group]}, ${num(p.tokens)} tokens${p.hit ? ", from the cache" : ""}`} />)}
+        {c.ceiling && <s style={{ left: `${(c.ceiling / c.window) * 100}%` }} title={`Above ${num(c.ceiling)} tokens the oldest steps become a summary`} />}
       </div>
-      <div className="under"><span>{num(used)} tokens, {Math.round((cached / used) * 100)}% from the cache{look.cost && d.call && `, ${cost(d.call.cost)}`}</span><span>{num(c.window)} fit</span></div>
+      <div className="under"><span>{num(used)} tokens, {Math.round((cached / used) * 100)}% from the cache{look.cost && d.call && `, ${cost(d.call.cost)}`}</span><span>{c.ceiling ? `squeezed above ${num(c.ceiling)}, ` : ""}{num(c.window)} fit</span></div>
       <div className="switches"><Switch on={look.cost} set={(v) => setLook({ cost: v })} tip="cost">Show cost</Switch>{before && <Switch on={look.diff} set={(v) => setLook({ diff: v })} tip="diff">Compare with the step before</Switch>}</div>
       {look.cost && <p className="costs"><b><i className="key hit" /> Striped</b> was read from the cache, for a tenth of the price. <b><i className="key" /> Solid</b> was paid in full.{c.broke_at_block !== null && <> The cache broke at <b>{groups.find((g) => g.blocks.some((b) => b.no === c.broke_at_block))?.name}</b>: {why(c.broke_why)}.</>} The $ is what the model costs, in made-up prices. The £ is the shop’s own money.</p>}
       {squeezed && <Squeezed a={squeezed} b={c} />}
@@ -44,28 +44,16 @@ export function Saw({ d }: { d: StepDetail }) {
       {groups.map((g) => <GroupRow key={g.key} g={g} d={d} before={before} {...row(g.key)} />)}
       {look.diff && gone.length > 0 && <Extra name="Gone since the step before" say={plural(gone.length, "piece")} tokens={sum(gone)} {...row("gone")}>{gone.map((b) => <li key={b.no}>{blockName(b)}<span>{num(b.tokens)}</span></li>)}</Extra>}
       {c.dropped.length > 0 && <Extra name="Left out" say={leftOut(c)} tokens={sum(c.dropped)} {...row("left")}>{c.dropped.map((b, i) => <li key={i}>{blockName({ ...b, no: i, cache: "none", changed: "same", text_ref: "" })} <em>{b.reason.replace(/ c\d+$/, "")}</em><span>{num(b.tokens)}</span></li>)}</Extra>}
-      <So d={d} />
       <p className="raw"><button className="link" aria-expanded={raw} onClick={() => setRaw(!raw)}>{raw ? "Hide" : "Show"} the raw prompt</button></p>
       {raw && <div className="open"><p className="soft">The exact bytes that were sent, saved before sending.</p><BlobText sha={c.request_ref} /></div>}
     </>
-  );
-}
-// The reason stands right under what it saw, so that nobody has to look for it.
-function So({ d }: { d: StepDetail }) {
-  if (!d.call) return null;
-  const { say, facts, rules } = reasons(d), stop = rules.find((r) => r.verdict !== "allow"), f = facts[0];
-  return (
-    <div className="so"><h3>{say.replace(/^It chose/, "So it chose")}</h3>
-      {f && <p><b>Because</b> {f.text.replace(/\.$/, "")}{f.group && <>, says <span className={`sw g-${f.group}`} /> {GROUPS[f.group]}</>}.</p>}
-      {stop && <p><b>{stop.verdict === "ask" ? "Held for you:" : "Stopped by a rule:"}</b> {because(stop.because)}.</p>}</div>
   );
 }
 // A squeeze is the one moment when the memory gets smaller. Both sides at the same scale.
 function Squeezed({ a, b }: { a: StepContext; b: StepContext }) {
   const was = groupsOf(a), now = groupsOf(b), top = Math.max(sum(a.blocks), sum(b.blocks));
   const Side = ({ name, list, total }: { name: string; list: Group[]; total: number }) => (
-    <div><p><b>{name}</b><span>{num(total)}</span></p><div className="win slim">{list.map((g) => <i key={g.key} className={`g-${g.key}`} style={{ width: `${(g.tokens / top) * 100}%` }} title={`${g.name}, ${num(g.tokens)}`} />)}</div>
-      <ul>{list.map((g) => <li key={g.key}><span className={`sw g-${g.key}`} />{g.name}<span>{num(g.tokens)}</span></li>)}</ul></div>
+    <div><p><b>{name}</b><span>{num(total)}</span></p><div className="win slim">{list.map((g) => <i key={g.key} className={`g-${g.key}`} style={{ width: `${(g.tokens / top) * 100}%` }} title={`${g.name}, ${num(g.tokens)}`} />)}</div></div>
   );
   const facts = now.find((g) => g.key === "facts"), summed = b.dropped.filter((x) => /summary/.test(x.reason)).length, out = b.dropped.length - summed;
   return (
@@ -82,7 +70,8 @@ function Notice({ d, c }: { d: StepDetail; c: StepContext }) {
   const stands = groupsOf(c).find((g) => g.key === "sum")?.say.replace("for steps ", "") ?? "";
   const slices = c.dropped.filter((x) => x.layer === "spill").length;
   const outside = c.blocks.some((b) => /home/.test(b.layer)) && d.phases.some((p) => p.name !== "gate" && /outside|untrusted/.test(p.summary));
-  if (facts) return <p className={facts[1] === facts[2] ? "note" : "note bad"}>The context was almost full, so steps {stands} became <b>one summary</b>. {facts[1] === facts[2] ? facts[2] === "0" ? "There were no exact facts to keep." : `All ${facts[2]} exact facts were kept beside it.` : `${Number(facts[2]) - Number(facts[1])} of ${facts[2]} exact facts are gone.`}</p>;
+  const over = /because (\d+) tokens, over (\d+)/.exec(d.phases.filter((p) => p.name === "compact").map((p) => p.summary).join(" "));
+  if (facts) return <p className={facts[1] === facts[2] ? "note" : "note bad"}>{over ? `The context had ${num(Number(over[1]))} tokens, and ${num(Number(over[2]))} is the line,` : "This lesson squeezes the memory here on purpose,"} so steps {stands} became <b>one summary</b>. {facts[1] === facts[2] ? facts[2] === "0" ? "There were no exact facts to keep." : `All ${facts[2]} exact facts were kept beside it.` : `${Number(facts[2]) - Number(facts[1])} of ${facts[2]} exact facts are gone.`}</p>;
   if (outside) return <p className="note">Some of this text came from a stranger. It is marked, but a mark stops nobody.</p>;
   if (slices && c.dropped.length === slices) return <p className="note">One answer was too long. <b>It is on the disk</b>, and only its end is here.</p>;
   return null;

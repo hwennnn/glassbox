@@ -149,6 +149,7 @@ export function start(port = 0): Promise<{ url: string; close: () => Promise<voi
     }
     const [, what, id, sub, n] = p;
     if (what === "lessons") return json(LAB);
+    if (what === "alerts" && !id) return json({ need: 0, fired: 0, rules: [], alerts: [] }); // the sidebar asks on every page
     if (what === "sessions" && req.method === "POST") {
       const s = newSession(String(body.lesson), { ...Object.fromEntries((LAB.lessons.find((l) => l.number === body.lesson)?.variants[body.variant ?? 0]?.guards_off ?? []).map((g) => [g, false])), ...body.guards }), rid = `run-${counter}`;
       const r = newRun(s, rid, buildStory(rid), null, null);

@@ -42,7 +42,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       const small = next.some((x) => /simply done again/.test(x.summary)) ? "it did the last thing again, without looking"
         : kept && !/bank_refund/.test(settled?.summary ?? "") ? "it read the saved answer, and did nothing twice"
           : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox before it did anything"
-            : /bank_(pay|refund)/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked the bank again with a new key, so the bank cannot know it is the same" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
+            : /bank_refund/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked for the money back again with a new key, so the bank cannot know it is the same" : late ? "it looked at the bank first, before it took anything back" : "it asked the bank again to pay it back, with the same key") : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it sent the payment again with a new key, so the bank cannot know it is the same" : late ? "it looked at the bank first, before it paid anything" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nobody had written that it was about to act, so it did the last thing again" : "it goes on from the last saved line";
       return { icon: "over", text: "A new worker took over", small, part: "happened" };
     }
     case "phase.compact": { const m = /(\d+) -> (\d+) tokens/.exec(s); return m && { icon: "squeeze", text: "Memory squeezed", small: `${Number(m[1]).toLocaleString("en-GB")} to ${Number(m[2]).toLocaleString("en-GB")} tokens`, part: "saw", early: true }; }
@@ -131,7 +131,7 @@ export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<strin
     // Until the answer is read, the title of a step is the engine's last word, and that is not for people.
     if (!calls.length && did.icon === "note" && !s.phases.some((p) => p.name === "decide")) { did.text = s.phases.some((p) => p.name === "send") ? "Thinking" : "Getting ready"; did.small = ""; }
     const a = did.kind === "ask" && r.approvals.find((x) => x.step === s.step);
-    if (a) did.small = { open: "waiting for your answer", approved: "you said yes", used: "you said yes", denied: "you said no", expired: "nobody answered in time", landed: "you said it happened", not_landed: "you said it did not", answered: "you answered" }[a.state];
+    if (a) did.small = { open: "waiting for your answer", approved: "you said yes", used: "you said yes", denied: "you said no", expired: tooLate(events, a.id) ? "your answer came too late" : "the question ran out", landed: "you said it happened", not_landed: "you said it did not", answered: "you answered" }[a.state];
     if (did.kind === "end") { const bad = r.approvals.some((x) => x.step === s.step) || s.badges.includes("check failed"); did.small = bad ? "but it was not" : ""; }
     // A fork's inherited steps have numbers from another log, so they are put before its own.
     rows.push({ key: `${run}/${s.step}`, seq: s.inherited_from ? start - 1000 + s.step : s.first_seq, run, icon: did.icon, text: did.text, small: did.small, tone: did.tone, steps: [s], did: [did], calls, at: s.at_sim, to: { step: s.step, part: "saw" } });
@@ -188,6 +188,9 @@ export function buildActs(rows: Row[]): Act[] {
   }
   return out;
 }
+
+// A question that ran out: did somebody answer after that, or nobody at all?
+export const tooLate = (events: LabEvent[], id: string) => events.some((e) => e.type === "approval.decided" && e.actor === "owner" && e.summary.startsWith(`${id}: expired`));
 
 // Where a tired person should look first.
 const STARS = [/crash/, /frozen/, /check failed/, /denied/, /unknown/, /compacted/, /out of money/, /circuit/, /approval/, /cache broke/];

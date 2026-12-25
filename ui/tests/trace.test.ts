@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { run, type RawRun } from "../src/api/adapt.ts";
 import type { LabEvent, WorldRow } from "../src/api/types.ts";
 import { diffLines, pairs } from "../src/lib/diff.ts";
+import { glanceOf } from "../src/lib/glance.ts";
 import { digestsOf, planOf, shelfOf } from "../src/lib/own.ts";
 import { buildLine } from "../src/lib/story.ts";
 import { axisOf, buildTrace, spansIn, workingTime, type Happening } from "../src/lib/trace.ts";
@@ -33,6 +34,16 @@ test("a death and a take-over are lines of their own, with the workers of this r
   const events = tree("2.1").items.filter((i): i is Happening => i.type === "event").map((e) => e.text);
   assert.ok(events.includes("Worker 1 was killed"), events.join("\n"));
   assert.ok(events.includes("Worker 2 took over"));
+});
+test("the glance names what cut in and what put it right, in order, and counts every quiet step once", () => {
+  const { r, items } = tree("2.1"), g = glanceOf(r, items, null), texts = g.marks.map((m) => m.text);
+  assert.ok(texts.indexOf("Worker 1 was killed") >= 0 && texts.indexOf("Worker 1 was killed") < texts.indexOf("Worker 2 took over"), texts.join("\n"));
+  assert.equal(g.marks.reduce((a, m) => a + m.steps, 0) + g.after, r.steps.length);
+  assert.equal(g.more, 0);
+  const few = glanceOf(r, items, null, 2);
+  assert.equal(few.marks.length, 2);
+  assert.equal(few.more, g.marks.length - 2);
+  assert.ok(few.marks.some((m) => m.look === "bad"), "what went wrong is the last to be left out");
 });
 test("idle time is cut out of the axis, and work never runs backwards", () => {
   // The recorded lesson does not sleep, so from its fifth step on it is moved to two days later.
