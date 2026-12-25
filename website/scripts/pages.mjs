@@ -32,6 +32,7 @@ const pages = [
   { from: 'docs/ARCHITECTURE.md', to: 'how/architecture', about: 'The processes, the tables, the clock, and what each fault must end in.', without: 'HTTP API' },
   { from: 'docs/ARCHITECTURE.md', to: 'reference/api', section: 'HTTP API', title: 'HTTP API', about: 'Every address of the local server, and the JSON it answers.' },
   { from: 'README.md', to: 'reference/real-or-simulated', section: 'What is real, and what is not', about: 'Which parts are the real thing, and which are stand-ins.' },
+  { from: 'docs/STRESS.md', to: 'reference/stress', about: 'Every fault, with the protections on and off: what is proven, and what is not.' },
   { from: 'docs/LIMITS.md', to: 'reference/limits', about: 'What this lab does not do, and where it can still go wrong.' },
 ].filter((page) => {
   if (existsSync(path.join(root, page.from))) return true;

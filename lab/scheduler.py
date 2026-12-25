@@ -84,6 +84,8 @@ def next_moment(conn: sqlite3.Connection, dead: set[str]) -> float | None:
     rows = conn.execute(
         "SELECT run.*, wait.kind, wait.match_json, wait.wake_at AS until FROM run"
         " LEFT JOIN wait ON wait.run_id = run.id AND wait.state = 'open' WHERE run.pause_mode != 'paused'"
+        # Only these can have a next moment. A run that is over may also be cleaned up while we look.
+        " AND run.state IN ('running', 'parked')"
     ).fetchall()
     for row in rows:
         # Rows speak the time of their session. The lab's clock is the one that jumps.

@@ -14,6 +14,7 @@ from typing import Any
 
 from lab import blobs, clock, db, events, paths, runs, settings
 from lab.db import tx
+from lab.stress import NOT_A_TEST
 
 RECENT = 3600.0  # real seconds: a run that did nothing for longer is history, and rings no bell
 # Paused in the middle of a step, and its worker is dead. The supervisor leaves a paused run where it is.
@@ -123,9 +124,9 @@ def need(conn: sqlite3.Connection) -> int:
     """Runs that stand still without a person: a question is open, the worker of a paused run is dead, or nothing
     moves. For the count in the sidebar."""
     sql = (
-        f"SELECT count(*) AS n FROM run WHERE state = 'needs_you' OR ({ABANDONED})"
-        " OR (state NOT IN ('done', 'failed', 'cancelled')"
-        " AND id IN (SELECT run_id FROM alert WHERE rule = 'stuck' AND over_at IS NULL))"
+        f"SELECT count(*) AS n FROM run WHERE {NOT_A_TEST}"
+        f" AND (state = 'needs_you' OR ({ABANDONED}) OR (state NOT IN ('done', 'failed', 'cancelled')"
+        " AND id IN (SELECT run_id FROM alert WHERE rule = 'stuck' AND over_at IS NULL)))"
     )
     return conn.execute(sql).fetchone()["n"]
 
@@ -144,7 +145,8 @@ def look(conn: sqlite3.Connection) -> None:
     moved = [
         row["run_id"]
         for row in conn.execute(
-            "SELECT DISTINCT run_id FROM event WHERE seq > ? AND seq <= ? AND run_id IS NOT NULL AND at_real > ?",
+            "SELECT DISTINCT run_id FROM event WHERE seq > ? AND seq <= ? AND run_id IS NOT NULL AND at_real > ?"
+            f" AND {NOT_A_TEST}",
             (upto, newest, clock.real_now() - RECENT),
         )
     ]

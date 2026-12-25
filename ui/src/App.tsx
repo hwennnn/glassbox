@@ -30,6 +30,7 @@ import { Trace } from "./view/Trace.tsx";
 import { Page } from "./view/Page.tsx";
 import { StartDialog, type Pending } from "./view/StartDialog.tsx";
 import { Step } from "./view/Step.tsx";
+import { Stress, StressNote } from "./view/Stress.tsx";
 import { TopBar } from "./view/TopBar.tsx";
 import { Divider, Empty, Failed, Icon, Sheet } from "./view/bits.tsx";
 
@@ -124,7 +125,7 @@ export function App() {
   const details = useDetails(run);
   const view: View = (route.view as View) ?? (!route.s ? "lessons" : lesson?.view === "improve" ? "improve" : "trace");
   const visit = (to: View) => {
-    if (route.s || ["lessons", "guide", "explore", "monitor", "fleet"].includes(to)) return go({ view: to, left: undefined, cmp: undefined });
+    if (route.s || ["lessons", "guide", "explore", "monitor", "fleet", "stress"].includes(to)) return go({ view: to, left: undefined, cmp: undefined });
     // Without an open run these pages have nothing to show, so take the newest one.
     void api.sessions().then((all) => go({ view: to, s: all[0]?.id, left: undefined }), () => go({ view: to }));
   };
@@ -145,7 +146,7 @@ export function App() {
   useEffect(() => { document.title = `${lesson ? `${lesson.n}. ${lesson.title}` : "Lessons"} · Glassbox`; }, [lesson]);
 
   const step = route.step && run ? Number(route.step) : null;
-  const needsRun = !["lessons", "guide", "explore", "monitor", "fleet"].includes(view);
+  const needsRun = !["lessons", "guide", "explore", "monitor", "fleet", "stress"].includes(view);
   const fold = <button className="btn icon" aria-label={chat ? "Fold the chat" : "Open the chat"} title={chat ? "Fold the chat" : "Open the chat"} aria-expanded={!!chat} onClick={() => setChat(chat ? "" : "open")}><Icon name="chat" /></button>;
   let main;
   if (view === "lessons") main = <Lessons lessons={lessons} />;
@@ -153,6 +154,7 @@ export function App() {
   else if (view === "explore") main = <Explore />;
   else if (view === "monitor") main = <Monitor />;
   else if (view === "fleet") main = <Fleet />;
+  else if (view === "stress") main = <Stress />;
   else if (!route.s) main = <Empty title="Nothing has run yet." action={<button className="btn pri" onClick={() => go({ view: undefined })}>Choose a lesson</button>}>This page shows what a run did. Start a lesson first.</Empty>;
   else if (snap.error?.gone) main = <Empty title="This run is not in the lab any more." action={<button className="btn pri" onClick={() => go({ s: undefined, run: undefined, step: undefined, view: undefined })}>Choose a lesson</button>}>The lab’s data may have been cleared.</Empty>;
   else if (!snap.session) main = snap.error ? <Failed what="The run" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the run…" busy />;
@@ -168,11 +170,12 @@ export function App() {
         <Sidebar open={!small && !folded} flip={small ? null : () => setFolded(folded ? "" : "yes")} search={() => setFinding(true)} />
         <div className="stage">
           <TopBar openKeys={() => setKeys(true)} />
-          {route.s && snap.session && view !== "fleet" && <Cockpit key={`bar-${route.s}`} />}
+          {route.s && snap.session && !["fleet", "stress"].includes(view) && <Cockpit key={`bar-${route.s}`} />}
           {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
           {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
           {busy && <div className="strip" role="status">{busy}</div>}
           {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="btn" onClick={() => setNotice(null)}>Close</button></div>}
+          {ready && <StressNote />}
           {coach && !tipInChat && coach}
           {narrow && ready && view === "trace" && <div className="sides" role="tablist" aria-label="Pane">{([["chat", "Chat"], ["run", "Run"], ["step", step === null ? "Step" : `Step ${step}`]] as const).map(([id, name]) => <button key={id} role="tab" aria-selected={pane === id} disabled={id === "step" && step === null} onClick={() => setPane(id)}>{name}</button>)}</div>}
           <main className="cols" data-view={view}>

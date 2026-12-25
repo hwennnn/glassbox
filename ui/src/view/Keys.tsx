@@ -17,7 +17,7 @@ export function useKeys(lab: Lab, toggle: () => void, find: () => void) {
       const { route, run, go, act, openStep, snap, playAll, view } = now.current;
       if (e.key === "?") return toggle();
       if (e.key === "/" && view !== "explore") { e.preventDefault(); return find(); }
-      if (!run || !route.s || ["lessons", "guide", "monitor", "fleet"].includes(view)) return;
+      if (!run || !route.s || ["lessons", "guide", "monitor", "fleet", "stress"].includes(view)) return;
       const steps = run.steps.map((s) => s.step), here = route.step ? steps.indexOf(Number(route.step)) : -1;
       const down = e.key === "j" || e.key === "ArrowDown";
       if (view === "explore" && e.key !== "Escape" && !/^[1-4]$/.test(e.key)) return; // the table has its own

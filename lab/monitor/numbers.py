@@ -11,6 +11,7 @@ from typing import Any
 
 from lab import clock, runs
 from lab.monitor import alerts, stepped
+from lab.stress import NOT_A_TEST
 from lab.traces import explore, table
 
 Row = dict[str, Any]
@@ -131,7 +132,7 @@ def waiting(conn: sqlite3.Connection) -> list[Row]:
         "SELECT a.id, a.kind, a.shown, a.created_at, a.expires_at, a.run_id, run.session_id, event.step, event.at_real"
         " FROM approval a JOIN run ON run.id = a.run_id"
         " JOIN event ON event.run_id = a.run_id AND event.type = 'approval.asked' AND event.summary LIKE a.id || ':%'"
-        " WHERE a.state = 'open' AND run.state = 'needs_you' ORDER BY a.rowid"
+        f" WHERE a.state = 'open' AND run.state = 'needs_you' AND run.{NOT_A_TEST} ORDER BY a.rowid"
     )
     return [
         {
@@ -175,7 +176,7 @@ def run_list(conn: sqlite3.Connection) -> Row:
     rows = conn.execute(
         "SELECT run.id AS run_id, run.session_id, session.lesson, run.agent, run.goal, run.state, run.step,"
         " run.wait_reason, run.budget_used AS cost, json_extract(run.settings_json, '$.fleet_agent') AS fleet_agent"
-        " FROM run JOIN session ON session.id = run.session_id ORDER BY run.rowid DESC"
+        f" FROM run JOIN session ON session.id = run.session_id WHERE run.{NOT_A_TEST} ORDER BY run.rowid DESC"
     )
     out = []
     for row in rows.fetchall():

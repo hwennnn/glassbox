@@ -24,7 +24,7 @@ PAGES = [
     ROOT / "README.md",
     *(
         ROOT / "docs" / f"{name}.md"
-        for name in ("README", "START", "ONE-STEP", "BLOCKS", "ORCA-BOTS", "TRACES", "MONITOR", "LIMITS")
+        for name in ("README", "START", "ONE-STEP", "BLOCKS", "ORCA-BOTS", "TRACES", "MONITOR", "STRESS", "LIMITS")
     ),
     *LESSONS,
 ]

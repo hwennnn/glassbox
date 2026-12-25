@@ -12,7 +12,7 @@ Glassbox is a lab. It shows how the parts work, and it is not a service to build
 ## Where it can still go wrong
 
 - **A text message has no key and cannot be looked up.** If the answer is lost, nobody can know whether it was sent. The agent asks a person. See [lesson 3](lessons/03-did-the-payment-go-through.md).
-- **A worker that freezes in the last moment before the call.** It looked at its lease, it was still the owner, and then it stood still. When it goes on, the mail can be sent twice. The bank is safe, because it knows the key. See [lesson 4](lessons/04-two-workers-one-job.md) and the table in [Architecture](ARCHITECTURE.md#checks).
+- **A worker that freezes in the last moment before the call.** It looked at its lease, it was still the owner, and then it stood still. When it goes on, the mail can be sent twice. The bank is safe, because it knows the key. See [lesson 4](lessons/04-two-workers-one-job.md) and [the stress test](STRESS.md), which shows it happening.
 - **A spend cap can be passed by one call.** The size of a prompt is estimated before it is sent. The next call is refused.
 - **The bank forgets a key after 24 simulated hours.** After that the agent looks the payment up by its reference.
 

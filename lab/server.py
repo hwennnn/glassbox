@@ -23,6 +23,7 @@ from lab.heal import breaker
 from lab.lessons import base as lessons
 from lab.monitor import alerts, fleet
 from lab.policy import approvals
+from lab.stress import job as stress
 from lab.supervisor import DataInUse, Supervisor
 from lab.tools import client
 from lab.web import HttpError, Raw, Request, Router, as_json
@@ -67,11 +68,13 @@ def new_session(r: Request) -> Any:
 
 @router.get("/api/sessions")
 def list_sessions(r: Request) -> Any:
-    """`moving`: its runs that can still move the clock that all share: not over, not paused, not waiting for you."""
+    """`moving`: its runs that can still move the clock that all share: not over, not paused, not waiting for you.
+    The runs of the stress page are not here: that page lists them itself."""
     rows = r.conn.execute(
         "SELECT id, lesson, model, created_at, (SELECT count(*) FROM run WHERE run.session_id = session.id"
         " AND run.pause_mode != 'paused' AND run.state NOT IN (SELECT value FROM json_each(?))) AS moving"
-        " FROM session ORDER BY rowid DESC",
+        " FROM session WHERE id NOT IN (SELECT session_id FROM stress_run WHERE session_id IS NOT NULL)"
+        " ORDER BY rowid DESC",
         (json.dumps([*runs.FINAL, "needs_you"]),),
     )
     return [dict(row) for row in rows]
@@ -312,7 +315,7 @@ def _part(name: str) -> Any:
     return None
 
 
-for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit", "lab.monitor.api"):
+for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit", "lab.monitor.api", "lab.stress.api"):
     if _module := _part(_name):
         router.include(_module.router)
 
@@ -459,6 +462,7 @@ def main() -> None:
         http.shutdown()
         unwatch.set()
         watcher.join(timeout=5)
+        stress.shut_down()
         supervisor.stop()
 
 

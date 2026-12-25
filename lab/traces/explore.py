@@ -8,6 +8,7 @@ import sqlite3
 from typing import Any
 
 from lab.monitor import stepped
+from lab.stress import NOT_A_TEST
 from lab.traces import table, titles
 
 Row = dict[str, Any]
@@ -92,6 +93,8 @@ def conditions(query: dict[str, str]) -> list[Condition]:
             out.append((name, sql, [float(query[name])]))
     if query.get("guard"):
         out.append(("guard", stepped.steps_where(query["guard"]), []))
+    if not query.get("session") and not query.get("run"):
+        out.append(("", NOT_A_TEST, []))
     marks = [m for m in query.get("happened", "").split(",") if m]
     if marks:
         holes = ",".join("?" * len(marks))

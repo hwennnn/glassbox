@@ -64,7 +64,7 @@ eval_case(id, from_event, input_ref, expect_json, split, frozen_at)
 candidate(id, base_config, change_json, state, report_ref), config(version, body_json, state)
 ```
 
-`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, task_words, dispatch, eval_case, candidate`, and for lessons 17 to 19 `skill, digest, job, job_item, job_note`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
+`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, task_words, dispatch, eval_case, candidate`, and for lessons 17 to 19 `skill, digest, job, job_item, job_note`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. `lab/schema/stress.sql` holds `stress_run`: the verdicts of the stress page. The sessions named there are copies of finished runs, made in labs of their own; `/api/sessions` and Explore leave them out. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
 
 A run's state changes only by `UPDATE ... WHERE id=? AND version=? AND lease_gen=?`. Zero rows changed means someone else owns it: stop.
 
@@ -160,6 +160,8 @@ GET  /api/world?session=                 bank, mail, texts, orders, inbox, docum
 GET  /api/volume/:run?path=              files, checkpoints; POST .../checkpoint, .../clone, .../sleep, .../wake, .../lose
 GET  /api/bot/:agent                     home on disk, what the model holds (receipts), items, mailbox, tasks, triggers
 PUT  /api/bot/:agent/files               {path, text}   edit SOUL.md or MEMORY.md as the owner
+GET  /api/stress                         the matrix: rows (fault, guard, a cell for "on" and one for "off", each with its tries), totals, the job
+POST /api/stress/run                     {faults?: [id], times?: 1..10} -> {batch, total}; 409 when one is running. POST /api/stress/stop
 GET  /api/improve  POST /api/improve/... cases, clusters, candidates, gate reports, versions
 ```
 
