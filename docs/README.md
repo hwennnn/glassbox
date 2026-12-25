@@ -1,0 +1,34 @@
+# Reading order
+
+You can read this in an evening. Keep the app open beside it, and run each lesson before you read its page.
+
+1. **[One step](ONE-STEP.md).** A single step through every phase and file. Read it first: all lessons use its words.
+2. **Survive:** [2](lessons/02-killed-halfway.md), [3](lessons/03-did-the-payment-go-through.md), [4](lessons/04-two-workers-one-job.md). A crash, a lost answer, a second worker. These three belong together, in this order.
+3. **Remember:** [5](lessons/05-forgetting-safely.md), [6](lessons/06-the-price-of-a-changed-byte.md), [7](lessons/07-asleep-for-two-days.md). What fits, what it costs, and what is left after two days.
+4. **Decide:** [8](lessons/08-yes-to-what-exactly.md), [9](lessons/09-the-invoice-that-gives-orders.md), [12](lessons/12-money-for-one.md). Who may say yes, to what, and with whose money.
+5. **Notice:** [10](lessons/10-it-said-ok.md), [11](lessons/11-going-in-circles.md). It says it is done, and it is not. It is busy, and nothing moves.
+
+[Lesson 1](lessons/01-first-run.md) is the healthy run with everything on. See it at the start, and again at the end: by then you know why each line is there.
+
+If you have only half an hour: *One step*, then lesson 3.
+
+| Lesson | The question |
+|---|---|
+| [1. First run](lessons/01-first-run.md) | What does it do all day, and what is in its head? |
+| [2. Killed halfway](lessons/02-killed-halfway.md) | What does the next process know? |
+| [3. Did the payment go through?](lessons/03-did-the-payment-go-through.md) | We never heard back. Pay again? |
+| [4. Two workers, one job](lessons/04-two-workers-one-job.md) | What can a late worker break? |
+| [5. Forgetting safely](lessons/05-forgetting-safely.md) | What may be forgotten? |
+| [6. The price of a changed byte](lessons/06-the-price-of-a-changed-byte.md) | Why did the bill double? |
+| [7. Asleep for two days](lessons/07-asleep-for-two-days.md) | Who is right after waking up? |
+| [8. Yes to what, exactly?](lessons/08-yes-to-what-exactly.md) | Does your yes cover this? |
+| [9. The invoice that gives orders](lessons/09-the-invoice-that-gives-orders.md) | The model is fooled. What holds? |
+| [10. It said OK](lessons/10-it-said-ok.md) | Is it really done? |
+| [11. Going in circles](lessons/11-going-in-circles.md) | Is it moving, or only busy? |
+| [12. Money for one](lessons/12-money-for-one.md) | Two runs, one purse. Who may spend? |
+
+Lessons 13 to 16 are about the second agent, a chat bot that lives for months.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
+
+The code and the output on these pages are checked. `tests/test_docs.py` compares each quoted block with the source, or with a real run of that lesson, and fails when they differ.

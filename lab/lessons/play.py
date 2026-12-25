@@ -160,6 +160,19 @@ def show_world(world: dict[str, list[dict[str, Any]]], out: Callable[[str], None
         out("  nothing happened")
 
 
+def show(lesson: Lesson, number: int, out: Callable[[str], None] = print, full: bool = False) -> dict[str, Any]:
+    """Run one variant and print all of it: the trace, then the world. The lesson pages quote this text."""
+    variant = lesson.variants[number - 1]
+    out(f"\n=== Lesson {lesson.number}: {lesson.title}. {number}: {variant.name}")
+    out(f"Guards off: {', '.join(variant.off) or 'none'}")
+    result = play(lesson, variant, out, full)
+    show_world(result["world"], out)
+    for run in result["runs"]:
+        out(f"\nRUN {run.id} is {run.state} after {run.step - 1} steps, ${run.budget_used:.4f} (made-up prices)")
+    out(f"EXPECTED: {variant.expect}")
+    return result
+
+
 def main(argv: list[str]) -> int:
     from lab.lessons.base import every, find
 
@@ -167,18 +180,10 @@ def main(argv: list[str]) -> int:
         lesson = find(int(argv[1]))
         full = "--full" in argv
         wanted = [a for a in argv[2:] if a.isdigit()]
-        for number, variant in enumerate(lesson.variants, 1):
+        for number in range(1, len(lesson.variants) + 1):
             if wanted and str(number) not in wanted:
                 continue
-            print(f"\n=== Lesson {lesson.number}: {lesson.title}. {number}: {variant.name}")
-            print(f"Guards off: {', '.join(variant.off) or 'none'}")
-            result = play(lesson, variant, full=full)
-            show_world(result["world"])
-            for run in result["runs"]:
-                print(
-                    f"\nRUN {run.id} is {run.state} after {run.step - 1} steps, ${run.budget_used:.4f} (made-up prices)"
-                )
-            print(f"EXPECTED: {variant.expect}")
+            show(lesson, number, full=full)
         return 0
     print("uv run python -m lab.lessons run <number> [variant] [--full]\n")
     for lesson in every():

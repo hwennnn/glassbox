@@ -7,17 +7,8 @@ import json
 
 import pytest
 
-from lab.lessons import base, play
-
-
-def run(number: int, variant: int):
-    lesson = base.find(number)
-    lines: list[str] = []
-    result = play.play(lesson, lesson.variants[variant - 1], out=lines.append, full=True)
-    result["trace"] = "\n".join(lines)
-    result["state"] = [r.state for r in result["runs"]]
-    result["cost"] = sum(r.budget_used for r in result["runs"])
-    return result
+from lab.lessons import base
+from tests.lesson_runs import run
 
 
 def paid(result) -> dict[str, list[int]]:

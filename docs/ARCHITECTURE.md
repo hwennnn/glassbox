@@ -303,7 +303,7 @@ lab/memory/ (store, recall, provenance, consolidate)                            
 lab/improve/ (cluster, cases, candidate, gate, rollout)                                           bot
 lab/lessons/*.py                                                                                  the owner of the mechanism
 ui/                                                                                               ui
-docs/lessons/*.md                                                                                 docs, after the mechanisms work
+docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)                   docs, after the mechanisms work
 ```
 
 ### Where the parts meet

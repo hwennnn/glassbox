@@ -4,6 +4,8 @@ import importlib
 import importlib.util
 from dataclasses import asdict, dataclass
 
+from lab.paths import ROOT
+
 
 @dataclass(frozen=True)
 class Concept:
@@ -15,7 +17,13 @@ class Concept:
 
     def as_json(self) -> dict[str, str]:
         full = asdict(self)
-        return {k: full[k] for k in ("id", "title", "one_line", "code")} | {"doc": f"docs/lessons/{self.lesson:02d}.md"}
+        return {k: full[k] for k in ("id", "title", "one_line", "code")} | {"doc": page(self.lesson)}
+
+
+def page(lesson: int) -> str:
+    """The page starts with the number of the lesson. The rest of the name is for people."""
+    found = sorted((ROOT / "docs" / "lessons").glob(f"{lesson:02d}-*.md"))
+    return str(found[0].relative_to(ROOT)) if found else f"docs/lessons/{lesson:02d}.md"
 
 
 _ALL = [
