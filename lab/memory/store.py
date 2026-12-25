@@ -80,14 +80,6 @@ def current(ctx: Ctx, key: str, scope: str = "shop") -> dict | None:
     return get(ctx, rows[0]["id"]) if rows else None
 
 
-def by_value(ctx: Ctx, key: str, value: str) -> dict | None:
-    """The best fact that says exactly this. Used to ask where a value in a payment came from."""
-    rows = ctx.rows("SELECT id FROM memory WHERE session_id=? AND key=? AND value=?", ctx.session_id, key, value)
-    facts = [fact for row in rows if (fact := get(ctx, row["id"]))]
-    facts.sort(key=lambda fact: (fact["state"] == "active", provenance.RANK[fact["trust"]]), reverse=True)
-    return facts[0] if facts else None
-
-
 def all_facts(ctx: Ctx) -> list[dict]:
     ids = ctx.rows("SELECT id FROM memory WHERE session_id=? ORDER BY rowid", ctx.session_id)
     return [fact for row in ids if (fact := get(ctx, row["id"]))]

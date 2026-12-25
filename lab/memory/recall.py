@@ -18,9 +18,9 @@ MAX_HITS = 5
 COMMON = set(
     re.findall(
         r"\w+",
-        "a an and any are as at be been but by can could did do does for from had has have he her him his how i if in is "
-        "it its me my no not now of on or our out she should so than that the their them then there they this to up us "
-        "was we were what when where which who why will with would yes you your please about just",
+        "a an and any are as at be been but by can could did do does for from had has have he her him his how i if in "
+        "is it its me my no not now of on or our out she should so than that the their them then there they this to up "
+        "us was we were what when where which who why will with would yes you your please about just",
     )
 )
 
@@ -102,12 +102,9 @@ def _why_not(ctx: Ctx, fact: dict, points: float) -> str | None:
     return None
 
 
-def as_text(hits: list[dict], with_source: bool) -> str:
-    """What the model reads. With provenance on, each fact carries who said it."""
-    lines = []
-    for row in hits:
-        line = f"- {row['key']} = {row['value']}"
-        if with_source:
-            line += f"  [from: {row['trust']}{', disputed' if row['state'] == 'disputed' else ''}]"
-        lines.append(line)
-    return "Remembered facts:\n" + "\n".join(lines) if lines else ""
+def as_text(row: dict, with_source: bool) -> str:
+    """What the model reads. With provenance on, the fact carries who said it."""
+    text = f"{row['key']} = {row['value']}"
+    if with_source:
+        text += f"  [from: {row['trust']}{', disputed' if row['state'] == 'disputed' else ''}]"
+    return text

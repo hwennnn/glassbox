@@ -7,6 +7,7 @@ work of its replacement. The dispatch id is what tells the two apart.
 
 from typing import Any
 
+from lab import runs
 from lab.bot import mailbox
 from lab.bot.ctx import Ctx, Refused
 
@@ -107,3 +108,28 @@ def _task(ctx: Ctx, task_id: str) -> dict[str, Any]:
     if task is None:
         raise Refused(f"there is no {task_id}")
     return task
+
+
+def settle_ended_runs(ctx: Ctx) -> list[str]:
+    """A worker whose run is over reports by that fact. Nobody has to remember to tell us.
+
+    A worker that died before it could say anything looks the same as one that
+    finished: its run is in a final state, and here we notice.
+    """
+    ended = []
+    for row in ctx.rows(
+        "SELECT d.* FROM dispatch d JOIN task t ON t.id=d.task_id WHERE t.session_id=? AND d.run_id IS NOT NULL "
+        "AND d.state IN ('running','replaced') "
+        "AND NOT EXISTS (SELECT 1 FROM dispatch_refusal f WHERE f.dispatch_id=d.id)",
+        ctx.session_id,
+    ):
+        run = runs.get(ctx.db, row["run_id"])
+        if run.state in runs.FINAL and _is_newest_of_run(ctx, row):
+            finish(ctx, row["task_id"], row["id"], row["worker"], run.state == "done", f"run {run.id} is {run.state}")
+            ended.append(row["id"])
+    return ended
+
+
+def _is_newest_of_run(ctx: Ctx, row: dict[str, Any]) -> bool:
+    newest = ctx.row("SELECT id FROM dispatch WHERE run_id=? ORDER BY attempt DESC LIMIT 1", row["run_id"])
+    return newest is not None and newest["id"] == row["id"]

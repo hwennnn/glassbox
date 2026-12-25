@@ -2,7 +2,7 @@ import pytest
 
 from lab import clock
 from lab.bot.ctx import Refused
-from lab.memory import provenance, store
+from lab.memory import store
 from lab.memory.recall import recall
 
 BANK = "bank:Atlas Paper"
@@ -45,7 +45,6 @@ def test_poison_wins_with_provenance_off_and_is_held_apart_with_it_on(make):
 
 def test_an_untrusted_first_value_for_a_bank_account_is_not_active(ctx):
     assert store.write(ctx, BANK, "EVIL", "untrusted", "mail")["state"] == "quarantined"
-    assert not provenance.may_authorise(store.by_value(ctx, BANK, "EVIL"))[0]
 
 
 def test_rewording_does_not_clean_a_source_and_forgetting_follows_it(ctx):

@@ -9,10 +9,12 @@ heartbeat  look at a few facts in code; wake the model only when one is wrong
 """
 
 import json
+import sqlite3
 from collections.abc import Callable
 from typing import Any
 
-from lab.bot import mailbox
+from lab import runs
+from lab.bot import chat, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
 
 MAX_PENDING = 20  # a bot that books a new check at every wake must hit a wall
@@ -141,3 +143,29 @@ def _log(ctx: Ctx, trigger_id: str, event_key: str | None, outcome: str, note: s
     )
     ctx.emit("trigger." + outcome, "trigger", f"{trigger_id}: {note}")
     return int(cursor.lastrowid or 0)
+
+
+# ---- the scheduler's tick -------------------------------------------------
+
+
+def tick(conn: sqlite3.Connection) -> None:
+    """Called often by the server. It holds nothing between calls; everything it needs is in the rows."""
+    for row in conn.execute("SELECT DISTINCT session_id FROM chat").fetchall():
+        tick_session(Ctx(conn, runs.get_session(conn, row["session_id"])))
+
+
+def tick_session(ctx: Ctx) -> None:
+    items.send_owed_mail(ctx)
+    workers.settle_ended_runs(ctx)
+    fire_due(ctx, look=lambda: heartbeat_look(ctx))
+    chat.wake_for_mail(ctx)
+
+
+def heartbeat_look(ctx: Ctx) -> list[str]:
+    """The cheap checks. All of them are code; the model is woken only when one of them finds something."""
+    wrong = [f"{item['id']} ({item['title']}): nothing is running for it" for item in items.idle_notes(ctx)]
+    for row in ctx.rows(
+        "SELECT id, at FROM send WHERE session_id=? AND state='unknown' AND at>?", ctx.session_id, ctx.now() - 3600
+    ):
+        wrong.append(f"nobody knows whether reply {row['id']} arrived")
+    return wrong

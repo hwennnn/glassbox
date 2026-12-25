@@ -8,6 +8,8 @@ moment the fact would be used to act.
 
 import re
 
+from lab.bot.ctx import Ctx
+
 RANK = {"owner": 3, "tool": 2, "model": 1, "untrusted": 0}
 
 # For a few kinds of fact another source knows best. The courier's system knows
@@ -67,12 +69,33 @@ def decide(key: str, trust: str, value: str, old: dict | None) -> tuple[str, str
     return "disputed", f"two {trust} sources disagree; ask, do not guess", "disputed"
 
 
-def may_authorise(fact: dict | None) -> tuple[bool, str]:
-    """May this fact choose where money goes? Anyone may inform; only the owner or a system of record may authorise."""
-    if fact is None:
-        return False, "no saved fact backs this value"
-    if fact["state"] != "active":
-        return False, f"the fact behind it is {fact['state']}: {fact['decided_by']}"
-    if fact["trust"] not in ("owner", "tool"):
-        return False, f"the fact behind it comes from a source of trust '{fact['trust']}': {fact['source'][:80]}"
-    return True, f"backed by {fact['id']}, from {fact['trust']}"
+def where_from(ctx: Ctx, value: str) -> tuple[str, str, int | None]:
+    """Who said this value? Looked up in what really came in, never asked of the model.
+
+    A model that read "our account is now X" will happily say the owner told it.
+    So we search the mail and the tool results of this session for the value
+    itself. The best source that contains it counts. If nobody said it, the
+    model made it up, or put it together, and that is its own kind of trust.
+    """
+    needle = _flat(value)
+    found: list[tuple[int, str, str, int | None]] = []
+    for mail in ctx.rows("SELECT * FROM mail WHERE session_id=? ORDER BY rowid", ctx.session_id):
+        text = ctx.get(mail["body_ref"])
+        if needle and needle in _flat(text):
+            found.append((RANK[mail["trust"]], mail["trust"], f"{mail['from_addr']}: {text}", mail["origin_event"]))
+    pieces = ctx.rows(
+        "SELECT e.* FROM evidence e JOIN run r ON r.id=e.run_id WHERE r.session_id=? ORDER BY e.rowid", ctx.session_id
+    )
+    for piece in pieces:
+        if needle and needle in _flat(piece["text"]):
+            trust = piece["trust"] if piece["trust"] in RANK else "tool"
+            found.append((RANK[trust], trust, f"{piece['source']}: {piece['text']}", piece["origin_event"]))
+    if not found:
+        return "model", "nobody said this; the model did", None
+    _, trust, source, event = max(found, key=lambda one: one[0])
+    return trust, source[:300], event
+
+
+def _flat(text: str) -> str:
+    """Spaces and capitals do not make another account number."""
+    return re.sub(r"\s+", "", text).lower()

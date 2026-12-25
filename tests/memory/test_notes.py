@@ -5,6 +5,7 @@ import pytest
 from lab.bot import home
 from lab.bot.ctx import Refused
 from lab.memory import consolidate, notes
+from lab.memory.tidy_model import tidy_draft
 from tests.bot.conftest import new_chat
 
 START = (
@@ -132,3 +133,14 @@ def test_a_line_written_meanwhile_survives_a_good_draft(ctx, chat):
         meanwhile=lambda: home.write(ctx, *chat, "MEMORY.md", MANY + "- New. (3 Mar)\n", "bot"),
     )  # fmt: skip
     assert state == "applied" and "- New. (3 Mar)" in home.read(chat[1], "MEMORY.md")
+
+
+def test_the_simulated_tidy_up_joins_doubles_and_its_mix_up_is_refused(ctx, chat):
+    double = "# Memory\n- Till is broken. (2 Mar)\n- Till is broken. (4 Mar)\n- Shop shuts at six. (2 Mar)\n"
+    begin(ctx, chat, double)
+    tidy_id = consolidate.draft(ctx, *chat, tidy_draft)
+    assert consolidate.apply(ctx, tidy_id, chat[1]) == "applied"
+    assert home.read(chat[1], "MEMORY.md").count("Till is broken") == 1
+    begin(ctx, chat, "- Alice prefers email. (2 Mar)\n- Alicia prefers phone. (3 Mar)\n")
+    tidy_id = consolidate.draft(ctx, *chat, tidy_draft)
+    assert consolidate.apply(ctx, tidy_id, chat[1]) == "refused"
