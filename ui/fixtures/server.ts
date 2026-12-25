@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { RawRun, RawWorld } from "../src/api/adapt.ts";
 import type { LabEvent, RunRow, WorldRow } from "../src/api/types.ts";
 import { blob, blobs, buildStory, GOAL, INBOX, PLAN, T0, type Story } from "./story.ts";
-import { BOT, GUARDS, IMPROVE, LAB } from "./extras.ts";
+import { BOT, GUARDS, IMPROVE, LAB, PAGE, SOURCE } from "./extras.ts";
 
 type Run = { row: RunRow; story: Story; pos: number; seqOf: number[]; rows: { service: string; row: WorldRow }[]; timer?: NodeJS.Timeout; worker: number; written: number };
 type Sess = { id: string; lesson: string; guards: Record<string, boolean>; now: number; faults: { id: string; point: string; match: null; times_left: number }[]; stopped: boolean; runs: Map<string, Run>; events: LabEvent[]; approvals: RawRun["approvals"]; streams: Set<ServerResponse> };
@@ -143,10 +143,16 @@ export function start(port = 0): Promise<{ url: string; close: () => Promise<voi
       if (body.lesson === "many-events") for (let i = 0; i < 5000; i++) emit(s, { run_id: rid, step: null, type: "heartbeat", actor: "server", summary: `checked 4 things, nothing to do (${i + 1})`, payload_ref: null, status: "info", at_sim: T0 + i * 30 });
       return json({ session_id: s.id, run_ids: [rid] });
     }
+    if (what === "sessions" && !id) return json([...sessions.values()].reverse().map((s) => ({ id: s.id, lesson: Number(s.lesson), created_at: s.now, moving: [...s.runs.values()].filter((r) => r.row.pause_mode !== "paused" && !["done", "failed", "cancelled"].includes(r.row.state)).length })));
+    if (what === "source") {
+      const file = q("path") === "lab/ops.py" ? SOURCE : /^docs\/.*\.md$/.test(q("path") ?? "") ? PAGE : null;
+      res.writeHead(file ? 200 : 404, { "content-type": file ? "text/plain; charset=utf-8" : "application/json" });
+      return void res.end(file ?? JSON.stringify({ error: "no page or source file at this path" }));
+    }
     if (what === "sessions") {
       const s = sessions.get(id ?? "");
       if (!s) return json({ error: "no such session" }, 404);
-      return json({ id: s.id, lesson: Number(s.lesson), guards: s.guards, model: "sim", clock: { now: s.now }, faults: s.faults, stopped: s.stopped, runs: [...s.runs.values()].map((r) => r.row) });
+      return json({ id: s.id, lesson: Number(s.lesson), guards: s.guards, model: "sim", clock: { now: s.now }, faults: s.faults, stopped: s.stopped, workers: [], runs: [...s.runs.values()].map((r) => r.row) });
     }
     if (what === "events" || what === "stream") {
       const s = sessions.get(q("session") ?? "");

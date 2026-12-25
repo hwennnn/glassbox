@@ -9,6 +9,8 @@ import { Controls } from "./view/Controls.tsx";
 import { ImproveView } from "./view/ImproveView.tsx";
 import { Keys, useKeys } from "./view/Keys.tsx";
 import { LabContext, type Lab } from "./view/context.ts";
+import { Page } from "./view/Page.tsx";
+import { StartDialog, type Pending } from "./view/StartDialog.tsx";
 import { LessonList } from "./view/LessonList.tsx";
 import { Trace } from "./view/Trace.tsx";
 import { TopBar } from "./view/TopBar.tsx";
@@ -27,6 +29,8 @@ export function App() {
   const [width, setWidth] = useStored("left", "420");
   const narrow = useMedia("(max-width: 1279px)");
   const keysOpen = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [pageWidth, setPageWidth] = useStored("page-width", "560");
 
   useEffect(() => {
     setAt(null);
@@ -53,27 +57,40 @@ export function App() {
 
   const list = lessons.data?.lessons ?? [];
   const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
-  const startLesson: Lab["startLesson"] = (id, variant, guards) =>
+  const begin: Lab["startLesson"] = (id, variant = 0, guards) =>
     act("Starting the lesson", async () => {
-      const next = list.find((l) => l.id === id);
-      // Start with the most guards on. Switching one off is the second act.
-      const offs = next?.variants.map((x) => x.guards_off.length) ?? [0];
-      const v = variant ?? offs.indexOf(Math.min(...offs));
-      const made = await api.start(id, v, guards);
-      const view = next?.view ?? "run";
-      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined, v: String(v) });
+      const made = await api.start(id, variant, guards);
+      const view = list.find((l) => l.id === id)?.view ?? "run";
+      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined, v: String(variant), doc: undefined, page: undefined, q: undefined });
     });
+  // Cancel is only a request: a worker settles what is under way first. So wait until it is over.
+  const stopSessions: Lab["stopSessions"] = async (rows) => {
+    const ids = new Set(rows.map((r) => r.id));
+    for (const r of rows) for (const run of (await api.session(r.id)).runs) if (!isOver(run)) await api.control(run.id, "cancel");
+    for (let i = 0; i < 40; i++) {
+      if (!(await api.sessions()).some((s) => ids.has(s.id) && s.moving > 0)) return;
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    throw new Error("One of them is still settling its last action. Try again in a moment.");
+  };
+  const startLesson: Lab["startLesson"] = async (id, variant, guards) => {
+    const others = await api.sessions().then((all) => all.filter((s) => s.moving > 0), () => []);
+    if (!others.length) return begin(id, variant, guards);
+    setPending({ others, start: () => void begin(id, variant, guards), stopFirst: () => void act("Stopping the other lesson", () => stopSessions(others)).then((ok) => ok && begin(id, variant, guards)) });
+    return false;
+  };
 
   const runs = snap.session?.runs ?? [];
   const runId = runs.some((r) => r.id === route.run) ? route.run! : runs[0]?.id;
   const at = atRaw !== null && atRaw < (snap.events.at(-1)?.seq ?? 0) ? atRaw : null;
   const atSim = useMemo(() => (at === null ? null : (snap.events.findLast((e) => e.seq <= at)?.at_sim ?? null)), [at, snap.events]);
   const lab: Lab = {
-    snap, route, go, catalog: lessons.data, lesson, at, atSim, setAt, act, startLesson,
+    snap, route, go, catalog: lessons.data, lesson, at, atSim, setAt, act, startLesson, stopSessions,
     playAll: (action) => void act(action === "play" ? "Play" : "Pause", () => Promise.all(runs.filter((r) => !isOver(r)).map((r) => api.control(r.id, action)))),
     run: runId ? (snap.runs[runId] ?? null) : null,
     openStep: (run, step, tab, session) => { go({ ...(session ? { s: session } : {}), run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
   };
+  useEffect(() => { if (route.doc) setSide("world"); }, [route.doc]); // on a narrow window, show the page that was asked for
   useKeys(lab, () => keysOpen[1]((v) => !v));
 
   const main = useRef<HTMLDivElement>(null);
@@ -89,14 +106,14 @@ export function App() {
         <Controls />
         {narrow && (
           <div className="sides" role="tablist" aria-label="Side">
-            {[["world", "Agent and world"], ["trace", view === "bot" ? "Bot" : view === "improve" ? "Improve" : "Trace"]].map(([id, name]) => (
+            {[["world", route.doc ? "Lesson page" : "Agent and world"], ["trace", view === "bot" ? "Bot" : view === "improve" ? "Improve" : "Trace"]].map(([id, name]) => (
               <button key={id} role="tab" aria-selected={side === id} onClick={() => setSide(id!)}>{name}</button>
             ))}
           </div>
         )}
-        <main ref={main} className={narrow ? "one" : "two"} style={{ "--left": `${width}px` } as React.CSSProperties}>
-          {(!narrow || side === "world") && <WorldSide />}
-          {!narrow && <Divider value={Number(width)} min={340} max={640} onChange={(v) => setWidth(String(v))} />}
+        <main ref={main} className={narrow ? "one" : "two"} style={{ "--left": `${route.doc ? pageWidth : width}px` } as React.CSSProperties}>
+          {(!narrow || side === "world") && (route.doc ? <Page /> : <WorldSide />)}
+          {!narrow && <Divider value={Number(route.doc ? pageWidth : width)} min={340} max={760} onChange={(v) => (route.doc ? setPageWidth : setWidth)(String(v))} />}
           {(!narrow || side === "trace") && <section className="right" aria-label={view === "run" ? "Trace" : view}>{right}</section>}
         </main>
       </>
@@ -110,6 +127,7 @@ export function App() {
         {snap.session?.stopped && <div className="strip bad" role="status">The kill switch is on: no run, no wake-up and no effect, in any session. Press Allow everything again to go on.</div>}
         {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="quiet" onClick={() => setNotice(null)}>Close</button></div>}
         {body}
+        {pending && <StartDialog pending={pending} lessons={list} close={() => setPending(null)} />}
         {keysOpen[0] && <Keys close={() => keysOpen[1](false)} />}
       </div>
     </LabContext>

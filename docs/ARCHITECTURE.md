@@ -127,7 +127,7 @@ Trace → failure cluster → frozen case → one candidate change → gate → 
 ```
 GET  /api/lessons                        list with guards, faults and what to look at
 POST /api/sessions                       {lesson, variant?: index, guards?: {name: bool}, model?, paused?, settings?} -> {session_id, run_ids}
-GET  /api/sessions                       all of them, newest first; `moving` is how many runs are neither over nor paused
+GET  /api/sessions                       all of them, newest first; `moving` is how many runs can still move the clock
 GET  /api/sessions/:id                   runs, guards, clock, faults
 GET  /api/events?session=&after=         page of events
 GET  /api/stream?session=&after=         the same as server-sent events; resumes by seq

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { ControlAction, Session } from "../api/types.ts";
-import { dayTime, words } from "../lib/format.ts";
+import { cost, dayTime, words } from "../lib/format.ts";
 import { isOver, runWord } from "../lib/derive.ts";
 import { Menu } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -18,7 +18,8 @@ export function Controls() {
   const which = left.length > 1 ? ` All ${left.length} runs.` : "";
   const ctl = (label: string, action: ControlAction) => () => r && void act(label, () => api.control(r.id, action));
   const read = (e: { target: EventTarget }) => setSay((e.target as HTMLElement).closest<HTMLElement>("[data-say]")?.dataset.say ?? null);
-  const frozen = run?.worker?.state === "frozen";
+  // A frozen worker may belong to a run that another worker has finished since. It can still be thawed.
+  const frozen = s.workers.findLast((w) => w.state === "frozen");
   const guardsOff = Object.values(s.guards).filter((v) => !v).length;
   return (
     <div className="controls" role="toolbar" aria-label="Controls" onMouseOver={read} onMouseLeave={() => setSay(null)} onFocus={read} onBlur={() => setSay(null)}>
@@ -31,8 +32,9 @@ export function Controls() {
         <i className="sep" />
         <button disabled={off} data-say="Kill the worker: a real SIGKILL to the process. Another worker takes over when the lease runs out." onClick={ctl("Kill the worker", "kill_worker")}>Kill the worker</button>
         {frozen
-          ? <button className="marked" disabled={off} data-say="Thaw the worker: it moves again from where it stopped, and still thinks the run is its own." onClick={ctl("Thaw the worker", "thaw_worker")}>Thaw it</button>
+          ? <button className="marked" disabled={s.stopped} data-say="Thaw the worker: it moves again from where it stopped, and still thinks the run is its own." onClick={() => void act("Thaw the worker", () => api.control(frozen.run_id, "thaw_worker"))}>Thaw it</button>
           : <button disabled={off} data-say="Freeze the worker: a real SIGSTOP. It does not move and does not die, so nobody is told. Its lease runs out with the clock." onClick={ctl("Freeze the worker", "freeze_worker")}>Freeze it</button>}
+        <button disabled={off} data-say="Cancel the run: nothing new starts, and what is under way is settled first." onClick={ctl("Cancel the run", "cancel")}>Cancel</button>
         <i className="sep" />
         <Clock />
         <Faults />
@@ -54,6 +56,7 @@ function Status() {
   const next = r.state === "needs_you" ? "It waits for your answer in the chat."
     : r.state === "parked" ? `It waits${r.wait_reason ? ` for: ${r.wait_reason}` : ""}${r.wake_at ? `, wakes ${dayTime(r.wake_at)}` : ""}. No worker and no tokens are used.`
     : r.state === "ready" && !run.steps.length ? "Nothing has run yet. Press Play or Next step."
+    : isOver(r) && r.state !== "failed" ? `It cost ${cost(r.budget_used)}, in made-up prices.`
     : r.state === "failed" ? (r.wait_reason ?? "")
     : r.pause_mode !== "play" && r.state === "running" ? "Paused." : "";
   return <><b>{runWord(r)}</b>{run.steps.length > 0 && `, step ${run.steps.at(-1)!.step}`}. {next}{r.lease_owner && ` Worker ${r.lease_owner}, lease generation ${r.lease_gen}.`}{snap.session!.faults.some((f) => f.times_left) && ` ${snap.session!.faults.filter((f) => f.times_left).length} fault armed.`}</>;
@@ -67,6 +70,7 @@ function Clock() {
     <Menu label="Clock" title="Move the simulated clock. Leases, cache entries, bank keys and timers all read it.">
       {(close) => (
         <div className="list">
+          <p className="note">One clock for all lessons. What is unfinished in another one moves too.</p>
           <button onClick={go("Moving the clock", { to: "next_wake" }, close)}><b>To the next wake-up</b><span>Jump to the next timer, so the agent wakes now.</span></button>
           <button onClick={go("Moving the clock", { seconds: 360 }, close)}><b>6 minutes</b><span>Longer than a lease and a 5-minute cache entry.</span></button>
           <button onClick={go("Moving the clock", { seconds: 3600 }, close)}><b>1 hour</b><span>Timers inside the hour go off.</span></button>

@@ -3,7 +3,7 @@ import { api } from "../api/client.ts";
 import type { Approval, LabEvent, RunRow, RunStateAt, Variant, WorldRow } from "../api/types.ts";
 import { bytes, clockTime, cost, dayTime, money, plural, show } from "../lib/format.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
-import { SAY, TO_DO } from "../lib/guides.ts";
+import { guideOf, SAY, seeStep } from "../lib/guides.ts";
 import { useLoad, useStored } from "../lib/hooks.ts";
 import { Empty, Failed, Section } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -24,30 +24,32 @@ export function WorldSide() {
 }
 
 function Guide() {
-  const { lesson, snap, startLesson, route, run, act, at } = useLab();
+  const { lesson, snap, startLesson, route, run, act, at, go, openStep } = useLab();
   const [open, setOpen] = useStored("guide", "open");
   if (!lesson) return null;
   const off = Object.entries(snap.session!.guards).flatMap(([g, on]) => (on ? [] : [g])).sort().join();
   const same = (v: Variant) => [...v.guards_off].sort().join() === off;
   // The address keeps which variant was started. Two of them can have the same guards and other faults.
-  const now = route.v !== undefined && lesson.variants[Number(route.v)] ? Number(route.v) : lesson.variants.findIndex(same);
+  const asked = route.v === undefined ? undefined : lesson.variants[Number(route.v)];
+  const now = asked && same(asked) ? Number(route.v) : lesson.variants.findIndex(same);
+  const variant = lesson.variants[now];
+  const guide = guideOf(lesson.n, now);
   const say = SAY[lesson.n] ?? [];
   const HAND = "By hand: ";
   const hints = lesson.look_at.filter((t) => t.startsWith(HAND)).map((t) => t.charAt(HAND.length).toUpperCase() + t.slice(HAND.length + 1));
-  const todo = hints.length ? hints : (TO_DO[lesson.n] ?? ["Press Play."]);
+  const todo = [...guide.todo, ...hints];
+  // The place where the point can be seen. With two runs it may be in either.
+  const places = guide.see.map((s) => { for (const r of [run, ...Object.values(snap.runs)]) { const step = r && seeStep(s, r.steps); if (step) return { ...s, run: r.run.id, step: step.step }; } return { ...s, run: null, step: 0 }; });
   return (
     <details className="guide" open={open === "open"} onToggle={(e) => setOpen(e.currentTarget.open ? "open" : "closed")}>
       <summary><b>{lesson.title}{lesson.title.endsWith("?") ? "" : "."}</b> <span className="dim">{lesson.one_line}</span></summary>
       <dl>
+        <dt>Now</dt><dd>{variant ? <><b>{variant.name}.</b> {variant.expect}</> : "Your own choice of guards."}</dd>
         <dt>Do</dt><dd><ol>{todo.map((t) => <li key={t}>{t}</li>)}</ol></dd>
         {say.length > 0 && <><dt>Say</dt><dd className="phrases">{say.map((t) => <button key={t} disabled={at !== null || !run} title={`Send it as the owner: ${t}`} onClick={() => void act("Sending the message", () => api.message(snap.session!.id, run!.run.id, t))}>{t}</button>)}</dd></>}
-        <dt>Watch</dt><dd><ul>{lesson.look_at.filter((t) => !t.startsWith(HAND)).map((t) => <li key={t}>{t}</li>)}</ul></dd>
-        {(lesson.variants.length > 1 || off) && <>
-          <dt>Then</dt>
-          <dd><ul>{lesson.variants.map((v, i) => {
-            const here = i === now && same(v);
-            return <li key={v.name}>{here ? <b>{v.name}, now</b> : <button className="textb" onClick={() => void startLesson(lesson.id, i)}>{v.guards_off.length ? `Now switch the guard off: ${v.name}` : `Start again: ${v.name}`}</button>}{v.expect && ` ${v.expect}`}</li>;
-          })}</ul></dd></>}
+        {places.length > 0 && <><dt>See</dt><dd><ul className="places">{places.map((p) => <li key={p.say}>{p.run ? <button className="textb" onClick={() => openStep(p.run!, p.step, p.tab)}>{p.say}</button> : <span className="dim">{p.say}{typeof p.at === "number" ? `, at step ${p.at}` : ""}</span>}</li>)}</ul></dd></>}
+        {lesson.variants.length > 1 && <><dt>Then</dt><dd><ul>{lesson.variants.map((v, i) => i !== now && <li key={v.name}><button className="textb" title={v.expect} onClick={() => void startLesson(lesson.id, i)}>{v.guards_off.length ? "Guard off" : "Guards on"}: {v.name}</button></li>)}</ul></dd></>}
+        <dt>Why</dt><dd><ul>{lesson.look_at.filter((t) => !t.startsWith(HAND)).map((t) => <li key={t}>{t}</li>)}</ul><button className="textb" onClick={() => go({ doc: lesson.page, page: undefined, q: undefined })}>Read the lesson page</button></dd>
       </dl>
     </details>
   );
@@ -148,7 +150,7 @@ function Ask({ a }: { a: Approval }) {
           {a.kind !== "question" && <Args value={a.args} />}
           {a.kind === "action" && <p className="dim">The yes covers exactly these values, one time{a.expires_at ? `, until ${dayTime(a.expires_at)}` : ""}. Fingerprint <span className="mono">{a.args_hash.slice(0, 12)}</span></p>}
           {a.kind === "outcome" && <p className="dim">This service cannot be asked, so only a person can look.</p>}
-          {a.kind === "question" && <input aria-label="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} />}
+          {a.kind === "question" && <input aria-label="Your answer" placeholder="For example: No. Leave it as it is." value={answer} onChange={(e) => setAnswer(e.target.value)} />}
           <div className="row">{a.kind === "action" ? <>{button("approve", "Approve", true)}{button("deny", "Refuse")}</> : a.kind === "outcome" ? <>{button("landed", "It happened")}{button("not_landed", "It did not")}</> : button("answer", "Answer", true)}</div>
         </>
       )}

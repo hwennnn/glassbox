@@ -16,7 +16,7 @@ export function TopBar({ lessons, openKeys }: { lessons: Lesson[]; openKeys: () 
   const view = route.view ?? "run";
   return (
     <header className="top">
-      <button className="name" onClick={() => go({ s: undefined, run: undefined, step: undefined, cmp: undefined, view: undefined })}>Glassbox</button>
+      <button className="name" onClick={() => go({ s: undefined, run: undefined, step: undefined, cmp: undefined, view: undefined, doc: undefined, page: undefined, q: undefined })}>Glassbox</button>
       {route.s && (
         <>
           <label className="pick"><span className="sr">Lesson</span>

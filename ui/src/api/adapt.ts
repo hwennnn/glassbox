@@ -3,7 +3,7 @@
 import type { Approval, Lab, Lesson, RunDetail, RunRow, RunStateAt, Session, StepSummary, Volume, World, WorldRow } from "./types.ts";
 
 type Row = Record<string, unknown>;
-type RawLesson = { number: number; title: string; question: string; look_at: string[]; faults: { point: string; match: Row; times: number }[]; variants: { name: string; guards_off: string[]; expect: string; settings: Row }[] };
+type RawLesson = { number: number; page: string; title: string; question: string; look_at: string[]; faults: { point: string; match: Row; times: number }[]; variants: { name: string; guards_off: string[]; expect: string; settings: Row }[] };
 export type RawLab = { lessons: RawLesson[]; guards: Record<string, string>; faults: { crash: Record<string, string>; service: Record<string, string> }; live_model: string | null };
 export type RawRun = RunRow & {
   worker: { id: string; state: string } | null;
@@ -18,7 +18,7 @@ export type RawVolume = { state: Volume["state"]; files: { path: string; size: n
 const BOT = [13, 14, 15], IMPROVE = 16;
 export const lab = (r: RawLab): Lab => ({
   lessons: r.lessons.map((l): Lesson => ({
-    id: String(l.number), n: l.number, title: l.title, one_line: l.question, look_at: l.look_at, variants: l.variants,
+    id: String(l.number), n: l.number, title: l.title, one_line: l.question, page: l.page, look_at: l.look_at, variants: l.variants,
     view: BOT.includes(l.number) ? "bot" : l.number === IMPROVE ? "improve" : "run",
     guards: [...new Set(l.variants.flatMap((v) => v.guards_off))],
     faults: l.faults,

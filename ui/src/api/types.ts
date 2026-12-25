@@ -10,6 +10,7 @@ export type Lesson = {
   n: number;
   title: string;
   one_line: string;
+  page: string; // the lesson page, a file under docs/
   view: "run" | "bot" | "improve";
   look_at: string[];
   variants: Variant[]; // ways to run it: usually once with the guard off, once with it on
@@ -41,6 +42,8 @@ export type RunRow = {
   created_at: number;
 };
 
+// `moving`: runs that are neither over nor paused. They can still move the clock that all sessions share.
+export type SessionRow = { id: string; lesson: number | null; moving: number; created_at: number };
 export type Fault = { id: string; point: string; match: Record<string, unknown> | null; times_left: number };
 
 export type Session = {
@@ -51,6 +54,7 @@ export type Session = {
   clock: { now: number };
   faults: Fault[];
   stopped: boolean;
+  workers: { id: string; run_id: string; state: string }[];
   runs: RunRow[];
 };
 

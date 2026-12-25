@@ -75,7 +75,7 @@ main > * { min-height: 0; min-width: 0; }
 .right { background: var(--panel); overflow: hidden; display: flex; flex-direction: column; }
 
 /* lesson list */
-.lessons { overflow: auto; padding: 28px 24px 60px; width: 100%; max-width: 1040px; } .lessons > .dim { margin: 4px 0 18px; }
+.lessons { overflow: auto; padding: 28px 24px 60px; width: 100%; max-width: 1040px; }
 .lessons ol { border-top: 1px solid var(--line2); }
 .lessons li button { display: grid; grid-template-columns: 28px 230px 1fr 210px; gap: 14px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 9px 6px; white-space: normal; }
 .lessons li button:hover { background: var(--panel); } .lessons .t { font-weight: 600; } .lessons .n, .lessons .g { color: var(--dim); } .lessons .t { color: var(--accent); }
@@ -192,3 +192,20 @@ dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--li
 .phrases button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 /* Forty cases must not push the candidate off the screen. */
 .improve .cols2 .cards { max-height: 300px; overflow: auto; }
+
+/* first screen */
+.lessons h1 { max-width: 34em; font-size: 19px; line-height: 1.35; text-wrap: balance; } .lessons .start { margin: 14px 0 30px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; } .lessons h2 { font-size: 13px; margin-bottom: 6px; }
+.lessons section { border-left: 3px solid var(--warn); padding: 2px 0 2px 12px; margin-bottom: 26px; } .unfinished { margin-bottom: 8px; } .unfinished li { padding: 2px 0; } .lessons .unfinished li button { display: inline; width: auto; border: 0; padding: 0; } .lessons .unfinished li button:hover { background: none; }
+#start-title { font-size: 15px; margin-bottom: 8px; } dialog:has(#start-title) { width: 460px; } dialog ul { margin-bottom: 8px; } dialog p { margin-bottom: 14px; }
+.guide .places li { padding: 1px 0 1px 12px; }
+
+/* a lesson page or a source file, beside the trace */
+.page { display: flex; flex-direction: column; background: var(--panel); } .page > header { display: flex; align-items: baseline; gap: 12px; padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--sunk); }
+.page-body { flex: 1; overflow: auto; } .page-body > .dim { padding: 8px 20px; }
+.md { padding: 16px 20px 60px; max-width: 74ch; font-size: 14px; line-height: 1.55; } .md > * + * { margin-top: 11px; } .md h2 { font-size: 19px; line-height: 1.3; } .md h3 { font-size: 15px; margin-top: 24px; } .md h4 { font-size: 14px; color: var(--ink); margin-top: 18px; }
+.md ul { list-style: disc; padding-left: 20px; } .md ol { list-style: decimal; padding-left: 22px; } .md li + li { margin-top: 5px; }
+.md code { font: 12.5px var(--mono); background: var(--sunk); border: 1px solid var(--line); border-radius: 2px; padding: 0 3px; overflow-wrap: anywhere; } .md .strong { font-weight: 600; }
+.md figcaption { font: 12px/1.6 var(--mono); color: var(--dim); } .md figcaption .textb { font: inherit; } .md details { border: solid var(--line); border-width: 1px 0; padding: 6px 0; } .md details + details { margin-top: -1px; } .md summary { cursor: pointer; font-weight: 600; } .md details > * + * { margin-top: 8px; }
+.wide-table { overflow-x: auto; } .wide-table th { white-space: normal; } .wide-table td, .sequence td { font-size: 13px; overflow-wrap: normal; } .sequence td:first-child, .sequence td:nth-child(2):not(:last-child) { white-space: nowrap; }
+.source { border: 0; background: none; padding: 0 0 40px; overflow: visible; width: max-content; min-width: 100%; } .source span { display: block; padding-right: 16px; } .source i { display: inline-block; width: 44px; margin-right: 12px; text-align: right; font-style: normal; color: var(--dim); user-select: none; }
+.source .marked { background: var(--pick); box-shadow: inset 3px 0 0 var(--accent); }

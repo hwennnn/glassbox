@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { StepDetail } from "../api/types.ts";
 import { cost, dayTime, num, plural, show, span } from "../lib/format.ts";
@@ -124,13 +123,11 @@ function SavedRow({ row }: { row: StepDetail["saved"][number] }) {
 }
 
 function Learn({ d }: { d: StepDetail }) {
+  const { go } = useLab();
+  const open = (doc: string, page?: string) => () => go({ doc, page, q: undefined });
   if (!d.concepts.length) return <Empty title="Nothing new to learn in this step." />;
   return <>{d.concepts.map((c) => (
     <article key={c.id} className="op"><header><b>{c.title}</b></header><p>{c.one_line}</p>
-      <dl className="kv"><div><dt>Lesson page</dt><dd><Path p={c.doc} /></dd></div><div><dt>Source file</dt><dd><Path p={c.code} /></dd></div></dl></article>
+      <div className="row"><button onClick={open(c.doc)}>Read the lesson page</button><button onClick={open(c.code, c.doc)}>Read the code</button><Id>{c.code}</Id></div></article>
   ))}</>;
-}
-function Path({ p }: { p: string }) {
-  const [done, set] = useState(false);
-  return <><Id>{p}</Id> <button className="textb" onClick={() => void navigator.clipboard.writeText(p).then(() => set(true))}>{done ? "copied" : "copy path"}</button></>;
 }

@@ -1,5 +1,5 @@
 import * as adapt from "./adapt.ts";
-import type { BotView, ControlAction, ImproveView, StepDetail } from "./types.ts";
+import type { BotView, ControlAction, ImproveView, SessionRow, StepDetail } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -33,7 +33,17 @@ const get = <T>(path: string) => call<T>(path);
 const post = <T>(path: string, body?: unknown) => call<T>(path, { method: "POST", body });
 const e = encodeURIComponent;
 
+// Lesson pages and source files are text, and they do not change while the lab runs.
+async function text(path: string): Promise<string> {
+  const res = await fetch(path).catch(() => { throw new ApiError(0, "The lab server does not answer."); });
+  const body = await res.text();
+  if (!res.ok) throw new ApiError(res.status, (JSON.parse(body) as { error: string }).error);
+  return body;
+}
+
 export const api = {
+  source: (path: string) => text(`/api/source?path=${e(path)}`),
+  sessions: () => get<SessionRow[]>("/api/sessions"),
   lab: () => get<adapt.RawLab>("/api/lessons").then(adapt.lab),
   // It starts paused, so that nothing has happened before you look.
   start: (lesson: string, variant?: number, guards?: Record<string, boolean>) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson: Number(lesson), variant, guards, paused: true }),

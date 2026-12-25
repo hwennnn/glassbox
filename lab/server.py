@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from lab import blobs, clock, db, detail, events, faults, guards, model, paths, replay, runs, settings, volume
-from lab.concepts import CONCEPTS
+from lab.concepts import CONCEPTS, page
 from lab.heal import breaker
 from lab.lessons import base as lessons
 from lab.policy import approvals
@@ -33,7 +33,7 @@ supervisor: Supervisor  # set in main
 @router.get("/api/lessons")
 def list_lessons(r: Request) -> Any:
     return {
-        "lessons": [lesson.as_json() for lesson in lessons.every()],
+        "lessons": [lesson.as_json() | {"page": page(lesson.number)} for lesson in lessons.every()],
         "guards": guards.GUARDS,
         "faults": {"crash": faults.CRASH_POINTS, "service": faults.SERVICE_FAULTS},
         "concepts": [c.as_json() for c in CONCEPTS.values()],
@@ -66,12 +66,12 @@ def new_session(r: Request) -> Any:
 
 @router.get("/api/sessions")
 def list_sessions(r: Request) -> Any:
-    """`moving`: its runs that are neither over nor paused. They can still move the clock that all share."""
+    """`moving`: its runs that can still move the clock that all share: not over, not paused, not waiting for you."""
     rows = r.conn.execute(
         "SELECT id, lesson, model, created_at, (SELECT count(*) FROM run WHERE run.session_id = session.id"
         " AND run.pause_mode != 'paused' AND run.state NOT IN (SELECT value FROM json_each(?))) AS moving"
         " FROM session ORDER BY rowid DESC",
-        (json.dumps(list(runs.FINAL)),),
+        (json.dumps([*runs.FINAL, "needs_you"]),),
     )
     return [dict(row) for row in rows]
 

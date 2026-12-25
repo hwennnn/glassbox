@@ -144,7 +144,7 @@ def test_step_by_step_pause_and_kill(app):
 def test_an_approval_needs_the_hash_on_the_card(app):
     made = app.call("/api/sessions", {"lesson": 8, "variant": 1, "settings": {"pace_ms": 0}})
     run = app.wait(made["run_ids"][0], "needs_you")
-    assert moving(app, made) == 1
+    assert moving(app, made) == 0, "a run that waits for the owner does not move the clock"
     [card] = [a for a in run["approvals"] if a["state"] == "open"]
     assert app.fails(f"/api/approvals/{card['id']}", {"decision": "approve", "args_hash": "x"}) == 400
     app.call(f"/api/approvals/{card['id']}", {"decision": "deny", "args_hash": card["args_hash"]})
