@@ -31,6 +31,7 @@ pre { font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywh
 .side:not(:has(.find kbd)) { width: 48px; }
 .side .logo { font-weight: 600; font-size: 15px; letter-spacing: -.01em; padding: 5px 9px 11px; display: flex; gap: 9px; align-items: center; }
 .side > div { display: flex; flex-direction: column; gap: 1px; margin-top: 12px; }
+.side h2 { font-size: 12px; font-weight: 500; color: var(--faint); padding: 0 9px 3px; }
 .side .item { display: flex; gap: 9px; align-items: center; padding: 0 9px; height: 30px; border-radius: 6px; color: var(--soft); white-space: nowrap; }
 .side [data-tip] { --ring-w: 0; position: relative; } .side [data-tip]::before { content: ""; position: absolute; left: 1px; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: var(--spot, 0); }
 .side .item:hover { background: var(--hover); }

@@ -15,6 +15,8 @@ from lab.guards import all_on
 
 STATES = ("ready", "running", "parked", "needs_you", "done", "failed", "cancelled")
 FINAL = ("done", "failed", "cancelled")
+# Dollars for one run that names no limit of its own. The longest lesson costs a quarter of it.
+DEFAULT_LIMIT = 0.5
 
 
 class LostRun(Exception):
@@ -133,7 +135,7 @@ def create(
     *,
     agent: str = "closer",
     acceptance: list[dict[str, Any]] | None = None,
-    budget_limit: float = 5.0,
+    budget_limit: float = DEFAULT_LIMIT,
     config_version: str = "v1",
     settings: dict[str, Any] | None = None,
     pause_mode: str = "play",

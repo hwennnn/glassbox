@@ -143,6 +143,8 @@ GET  /api/runs/:id/blocks                Blocks (below): what each part of the c
 GET  /api/sql/schema                     SqlSchema (below): the views, six ready questions, the limits
 POST /api/sql                            {sql} -> SqlAnswer (below), or 400 and {error}: which wall it met. Read only
 GET  /api/explore?q=&happened=&kind=...  Explore (below): steps over all sessions, with filters, counts and bars
+GET  /api/runs/:id/cockpit               the bar of the operator: context (line, layers, squeezes), budget, guards that stepped in, health
+POST /api/runs/:id/budget                {limit, shared?}: a new limit while it runs. Refused below what is spent or held
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
 GET  /api/source?path=                   one lesson page (docs/**.md) or source file (lab/**.py, .sql), read only, as text

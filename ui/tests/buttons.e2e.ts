@@ -66,7 +66,7 @@ test("copy a run, check it against the log, stop it, and start again", async () 
   assert.notEqual(copy, s);
   assert.deepEqual(await lab.paid(s), before, "the copy has a shop of its own");
   await page.goto(`${lab.base}/#s=${s}`);
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Take control" }).click();
   await page.getByRole("button", { name: /^Stop this run/ }).click();
   await until("it is stopped", async () => (await row()).state === "cancelled");
   await page.getByRole("button", { name: "Start again" }).click();

@@ -11,6 +11,7 @@ import { useDetails } from "./lib/details.ts";
 import { buildTrace } from "./lib/trace.ts";
 import { Agent } from "./view/Agent.tsx";
 import { BotPage } from "./view/BotPage.tsx";
+import { Cockpit } from "./view/Cockpit.tsx";
 import { Coach } from "./view/Coach.tsx";
 import { Compare } from "./view/Compare.tsx";
 import { Events } from "./view/Events.tsx";
@@ -158,6 +159,7 @@ export function App() {
         <Sidebar open={!small && !folded} flip={small ? null : () => setFolded(folded ? "" : "yes")} search={() => setFinding(true)} />
         <div className="stage">
           <TopBar openKeys={() => setKeys(true)} />
+          {route.s && snap.session && <Cockpit key={route.s} />}
           {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
           {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
           {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="btn" onClick={() => setNotice(null)}>Close</button></div>}

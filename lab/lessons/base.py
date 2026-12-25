@@ -31,7 +31,7 @@ class Task:
     goal: str
     acceptance: list[dict[str, Any]] = field(default_factory=list)
     owner_says: tuple[str, ...] = ()
-    budget_limit: float = 5.0
+    budget_limit: float = runs.DEFAULT_LIMIT
 
 
 @dataclass(frozen=True)
@@ -92,6 +92,11 @@ def find(number: int) -> Lesson:
     raise KeyError(f"no lesson {number}")
 
 
+def _ceiling(task: Task, share: float) -> float:
+    """With a live model the owner's cap decides. A lesson that is about money keeps its own limit if that is lower."""
+    return share if task.budget_limit == runs.DEFAULT_LIMIT else min(task.budget_limit, share)
+
+
 def start(
     conn: sqlite3.Connection,
     lesson: Lesson,
@@ -131,7 +136,7 @@ def start(
             session.id,
             task.goal,
             acceptance=task.acceptance,
-            budget_limit=min(task.budget_limit, cap / len(lesson.tasks)) if cap else task.budget_limit,
+            budget_limit=_ceiling(task, cap / len(lesson.tasks)) if cap else task.budget_limit,
             pause_mode="paused",
         )
         for words in task.owner_says:

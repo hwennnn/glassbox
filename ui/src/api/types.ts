@@ -195,6 +195,28 @@ export type World = {
   breakers: { service: string; state: string }[];
 };
 
+// What keeps the agent in line, for one run. The guards count over the whole session.
+export type Cockpit = {
+  run_id: string;
+  context: {
+    window: number; room: number; line: number; keep_steps: number;
+    calls: { step: number; tokens: number; layers: Record<string, number> }[];
+    squeezes: { id: string; step: number; up_to_step: number; why: string; before: number; after: number | null; gone: { title: string; tokens: number }[]; summary: string; kept: string[] }[];
+    refused: { step: number; summary: string }[];
+  };
+  budget: {
+    limit: number; used: number; held: number;
+    shared: { limit: number; used: number; held: number } | null; // one purse for all runs of the session
+    calls: { step: number; purpose: string; estimate: number; tok_input: number | null; tok_cached: number | null; tok_written: number | null; tok_output: number | null; cost: number | null; answered: boolean }[];
+    refused: { step: number; summary: string } | null;
+  };
+  guards: { name: string; about: string; on: boolean; without: string; hits: { run_id: string; step: number | null; event_seq: number; what: string }[] }[];
+  health: {
+    state: RunState; worker: { id: string; state: string; beat_at: number | null } | null; lease_left: number | null; lease_seconds: number;
+    wake_at: number | null; wait_reason: string | null; idle_steps: number; idle_limit: number; nudges: number; retries: number; takeovers: number; step: number; max_steps: number;
+  };
+};
+
 export type Volume = {
   state: "awake" | "asleep" | "lost";
   note: string;

@@ -1,5 +1,5 @@
 import * as adapt from "./adapt.ts";
-import type { BotView, ControlAction, Explore, ImproveView, SessionRow, SqlAnswer, SqlSchema, StepDetail } from "./types.ts";
+import type { BotView, Cockpit, ControlAction, Explore, ImproveView, SessionRow, SqlAnswer, SqlSchema, StepDetail } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -50,6 +50,8 @@ export const api = {
   session: (id: string) => get<adapt.RawSession>(`/api/sessions/${e(id)}`).then(adapt.session),
   run: (id: string) => get<adapt.RawRun>(`/api/runs/${e(id)}`).then(adapt.run),
   step: (run: string, n: number) => get<StepDetail>(`/api/runs/${e(run)}/steps/${n}`),
+  cockpit: (run: string) => get<Cockpit>(`/api/runs/${e(run)}/cockpit`),
+  setLimit: (run: string, limit: number, shared: boolean) => post<Cockpit["budget"]>(`/api/runs/${e(run)}/budget`, { limit, shared }),
   stateAt: (run: string, seq: number) => get<adapt.RawState>(`/api/runs/${e(run)}/state?at=${seq}`).then(adapt.state),
   control: (run: string, action: ControlAction) => post(`/api/runs/${e(run)}/control`, { action }),
   fork: (run: string, body: { step: number; drop_block?: { layer: string; title: string }; guards?: Record<string, boolean> }) => post<{ run_id: string; session_id: string }>(`/api/runs/${e(run)}/fork`, body),

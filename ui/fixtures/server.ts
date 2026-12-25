@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RawRun, RawWorld } from "../src/api/adapt.ts";
-import type { LabEvent, RunRow, WorldRow } from "../src/api/types.ts";
+import type { Cockpit, LabEvent, RunRow, WorldRow } from "../src/api/types.ts";
 import { blob, blobs, buildStory, GOAL, INBOX, PLAN, T0, type Story } from "./story.ts";
 import { BOT, GUARDS, IMPROVE, LAB, PAGE, SOURCE } from "./extras.ts";
 
@@ -107,6 +107,20 @@ function runPage(s: Sess, r: Run): RawRun {
   const steps = r.story.summaries.filter((x) => x.first <= r.pos).map(({ first: _first, last: _last, ...x }) => ({ ...x, phases: detail(r, x.step)!.phases.map(({ name, status, event_seq }) => ({ name, status, event_seq })) }));
   return { ...r.row, worker: { id: `w-${r.worker}`, state: "alive" }, approvals: s.approvals.filter((a) => a.run_id === r.row.id), steps };
 }
+// The operator's bar, from the same written story: what a step saw, what it cost, whom it asked.
+function cockpit(s: Sess, r: Run): Cockpit {
+  const seen = r.story.details.filter((_, i) => r.story.summaries[i]!.first <= r.pos), asked = s.approvals.filter((a) => a.run_id === r.row.id);
+  return {
+    run_id: r.row.id,
+    context: {
+      window: 6000, room: 5300, line: 3975, keep_steps: 4, squeezes: [], refused: [],
+      calls: seen.flatMap((d) => (d.context ? [{ step: d.step, tokens: d.context.blocks.reduce((a, b) => a + b.tokens, 0), layers: d.context.blocks.reduce<Record<string, number>>((a, b) => ({ ...a, [b.layer]: (a[b.layer] ?? 0) + b.tokens }), {}) }] : [])),
+    },
+    budget: { limit: r.row.budget_limit, used: r.row.budget_used, held: r.row.budget_reserved, shared: null, refused: null, calls: seen.flatMap((d) => (d.call ? [{ step: d.step, purpose: "step", estimate: d.call.tokens.input, tok_input: d.call.tokens.input, tok_cached: d.call.tokens.cached, tok_written: d.call.tokens.written, tok_output: d.call.tokens.output, cost: d.call.cost, answered: true }] : [])) },
+    guards: GUARDS.map((name) => ({ name, about: `${LAB.guards[name] ?? name}`, on: s.guards[name] ?? true, without: "The call would have gone out as the model asked for it.", hits: name === "permission_gate" ? asked.map(() => ({ run_id: r.row.id, step: r.row.step, event_seq: 1, what: "Asked you first" })) : [] })),
+    health: { state: r.row.state, worker: { id: `w-${r.worker}`, state: "alive", beat_at: null }, lease_left: r.row.state === "running" ? 30 : null, lease_seconds: 30, wake_at: r.row.wake_at, wait_reason: r.row.wait_reason, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: r.worker - 1, step: r.row.step, max_steps: 80 },
+  };
+}
 // Step details name beats by index; give the browser the sequence numbers that were really sent.
 function detail(r: Run, n: number) {
   const d = r.story.details[n - 1];
@@ -178,6 +192,8 @@ export function start(port = 0): Promise<{ url: string; close: () => Promise<voi
         const used = r.story.summaries.filter((x) => x.step < step).reduce((a, x) => a + x.cost, 0);
         return json({ at, plan: step ? PLAN : [], pinned: [{ key: "limit", text: "limit without approval: £500.00", event: 2 }], budget: { limit: 1, used }, journal: r.story.details.slice(0, step).map((d) => ({ seq: d.step, op_id: d.ops[0]!.op_id, step: d.step, tool: d.ops[0]!.tool, phase: d.ops[0]!.phase, lease_gen: 1 })) });
       }
+      if (sub === "cockpit") return json(cockpit(s, r));
+      if (sub === "budget") { r.row.budget_limit = body.limit; return json(cockpit(s, r).budget); }
       if (sub === "control") { control(s, r, body.action); return json({ ok: true, stopped: s.stopped }); }
       if (sub === "replay") return json({ ok: true, checkpoints: { same: r.row.step, of: r.row.step }, prompts: { same: r.row.step, of: r.row.step }, differences: [] });
       if (sub === "fork") {

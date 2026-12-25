@@ -34,16 +34,18 @@ def reserve(conn: sqlite3.Connection, session: Session, run: Run, worst: float) 
 
 def _hold(conn: sqlite3.Connection, session: Session, run: Run) -> None:
     """Once per run, and only where money is shared."""
-    if session.budget_limit is None or _balance(conn, "run", run.id)["budget_held"] > 0:
+    mine = _balance(conn, "run", run.id)  # read now: the owner may have changed the limit since the step began
+    if session.budget_limit is None or mine["budget_held"] > 0:
         return
+    ceiling = mine["budget_limit"]
     taken = conn.execute(
         "UPDATE session SET budget_reserved = budget_reserved + ?"
         " WHERE id = ? AND budget_used + budget_reserved + ? <= budget_limit",
-        (run.budget_limit, session.id, run.budget_limit),
+        (ceiling, session.id, ceiling),
     )
     if taken.rowcount == 0:
-        raise NoMoney(f"{_words(conn, 'session', session.id)}; this run may cost ${run.budget_limit:.4f}")
-    conn.execute("UPDATE run SET budget_held = ? WHERE id = ?", (run.budget_limit, run.id))
+        raise NoMoney(f"{_words(conn, 'session', session.id)}; this run may cost ${ceiling:.4f}")
+    conn.execute("UPDATE run SET budget_held = ? WHERE id = ?", (ceiling, run.id))
 
 
 def settle(conn: sqlite3.Connection, session: Session, run: Run, worst: float, real: float) -> None:

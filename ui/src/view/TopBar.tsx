@@ -115,11 +115,8 @@ function More({ openKeys }: { openKeys: () => void }) {
           {lesson && s && <Choice title="Read the lesson page" onClick={() => { close(); go({ doc: lesson.page, page: undefined, q: undefined }); }} />}
           {r && s && <>
             <Choice title="Every event" onClick={() => { close(); go({ sheet: "events" }); }}>The raw log, as it was written.</Choice>
-            <Choice title="Go one part of a step" disabled={isOver(r)} onClick={() => { close(); void act("One part", () => api.control(r.id, "phase")); }}>Smaller than One step.</Choice>
             <Choice title="Copy this run" onClick={() => { close(); void act("The copy", async () => { const made = await api.volumeDo(r.id, "clone"); go({ s: made.session_id, run: made.run_id, cmp: r.id, step: undefined }); }); }}>A second run goes on from here, in a shop of its own.</Choice>
             <Choice title="Check it against the log" onClick={() => void act("The check", async () => { const c = await api.replay(r.id); setChecked(c.ok ? `The same again: ${c.checkpoints.same} of ${c.checkpoints.of} saved steps, and ${c.prompts.same} of ${c.prompts.of} prompts.` : `Not the same: ${c.differences[0]}`); })}>{checked ?? "Builds every step again from the log, and compares."}</Choice>
-            <Choice title="Stop this run" disabled={isOver(r)} onClick={() => { close(); void act("Stopping the run", () => api.control(r.id, "cancel")); }}>What is under way is finished first.</Choice>
-            {!s.stopped && <Choice title={<span className="bad">Stop everything</span>} onClick={() => { close(); void act("Stopping everything", () => api.control(r.id, "stop_all")); }}>All lessons, all timers, until you allow it again.</Choice>}
             <hr />
           </>}
           {!s && <Choice title="How a bot like Orca’s is built" onClick={() => { close(); go({ doc: "docs/ORCA-BOTS.md" }); }} />}

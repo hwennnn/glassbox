@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/cockpit.css";
 
 // See app.css: after a mouse press no focus ring, until the keyboard is used to move.
 addEventListener("pointerdown", () => { document.documentElement.dataset.mouse = ""; }, true);

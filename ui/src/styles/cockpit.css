@@ -1,0 +1,37 @@
+/* The operator's bar: four groups on one line. It folds by its own width, not by the window's. */
+.cockpit { display: flex; align-items: center; gap: 2px; padding: 3px 14px 3px 6px; border-bottom: 1px solid var(--line); background: var(--side); flex: none; container-type: inline-size; position: relative; z-index: 4; }
+.gauge { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.gauge:hover, .gauge[aria-expanded="true"] { background: var(--hover); }
+.gauge .name { color: var(--soft); }
+.gauge b { font-weight: 600; } .cockpit .short { display: none; }
+/* The panel opens under the bar, so that the other three stay in reach. */
+.sheet:has(.panel-of) { top: 85px; border-top: 1px solid var(--line); }
+.panel-of .kv > div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
+.gauge small { overflow: hidden; text-overflow: ellipsis; }
+.cockpit .warn:not(.btn), .panel-of b.warn { color: var(--warn); } .cockpit b.bad { color: var(--bad); } .panel-of b.good { color: var(--good); }
+.cockpit .menu-panel { white-space: normal; }
+.cockpit .btn { height: 26px; }
+.meter { position: relative; display: flex; width: 52px; height: 6px; border-radius: 3px; background: var(--line); flex: none; }
+.meter > i { height: 100%; background: var(--accent); border-radius: 3px 0 0 3px; } .meter > i.held { background: var(--sum); border-radius: 0; }
+.meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+/* A line that says what went wrong stands under the bar too. The panel makes room for it, or nobody could close it. */
+.stage:has(> .strip) .sheet:has(.panel-of) { top: 124px; }
+.waiting { padding: 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 5px; } .waiting .row { margin-top: 7px; }
+.limit { display: flex; gap: 8px; align-items: end; } .limit label { font-size: 12.5px; color: var(--soft); } .limit input { display: block; width: 130px; margin-top: 3px; color: var(--ink); }
+.menu-panel .limit { padding: 6px 10px; } .menu-panel .limit input { flex: 1; width: auto; min-width: 0; margin: 0; }
+
+.panel-of { font-size: 13.5px; } .panel-of > * + * { margin-top: 13px; } .panel-of h3 { font-size: 14px; margin-top: 24px; }
+.panel-of > .meter { width: 100%; height: 10px; }
+.layers { width: 100%; height: auto; border-bottom: 1px solid var(--line); } .layers text { font-size: 11px; fill: var(--warn); }
+.layers-of { display: flex; flex-wrap: wrap; gap: 3px 14px; color: var(--soft); font-size: 12.5px; } .layers-of b { width: 100%; color: var(--ink); } .layers-of i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+.squeeze { border-top: 1px solid var(--line); padding-top: 11px; } .squeeze details { margin-top: 7px; } .squeeze details > :not(summary) { background: var(--sunk); border-radius: 7px; padding: 8px 11px; margin-top: 5px; }
+.spent td:nth-child(3) { width: 70px; vertical-align: middle; } .spent td:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+.guards > li { padding: 12px 0; border-top: 1px solid var(--line); } .guards > li > * + * { margin-top: 4px; }
+.guards > li > p:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.guards > li[data-on="false"] { box-shadow: inset 3px 0 0 var(--bad); padding-left: 12px; }
+.quiet > .link { opacity: 0; } .quiet:hover > .link, .quiet > .link:focus-visible { opacity: 1; } @media (hover: none) { .quiet > .link { opacity: 1; } }
+.guards li li { padding-left: 12px; }
+
+@container (max-width: 1080px) { .gauge small { display: none; } }
+@container (max-width: 720px) { .gauge { flex-basis: 0; } .cockpit .long, .gauge .long { display: none; } .gauge .short, .btn .short { display: inline !important; } .gauge .meter { display: none; } .gauge { display: block; height: 40px; line-height: 19px; padding: 0 6px; } .gauge .name, .gauge b { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 760px) { .cockpit { padding: 2px 6px; } }

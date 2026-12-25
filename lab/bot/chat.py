@@ -32,6 +32,7 @@ RULES = """You answer the owner of Harbour Street Books in one long chat.
 NAMES = {"pip": "Pip", "pip_alone": "Pip"}  # the second one has no workers: it does the work in the chat itself
 ALONE = "\n- You have no workers. You do the work in this chat yourself, and answer when it is done."
 GOAL = "Answer the owner of Harbour Street Books."
+CHAT_LIMIT = 2.0  # dollars. A chat has no end, so it gets more than a job; a long day of the lessons costs 0.06
 
 
 def start(
@@ -39,7 +40,9 @@ def start(
 ) -> Run:
     """A chat begins asleep. It has no worker and no model call until the first mail."""
     with tx(conn):
-        run = runs.create(conn, session.id, GOAL, agent=agent, state="parked", budget_limit=20.0, settings=settings)
+        run = runs.create(
+            conn, session.id, GOAL, agent=agent, state="parked", budget_limit=CHAT_LIMIT, settings=settings
+        )
         open_chat(conn, session, run)
     return run
 

@@ -29,10 +29,10 @@ The worst case is known before the call: the size of the prompt, plus the longes
 taken = conn.execute(
     "UPDATE session SET budget_reserved = budget_reserved + ?"
     " WHERE id = ? AND budget_used + budget_reserved + ? <= budget_limit",
-    (run.budget_limit, session.id, run.budget_limit),
+    (ceiling, session.id, ceiling),
 )
 if taken.rowcount == 0:
-    raise NoMoney(f"{_words(conn, 'session', session.id)}; this run may cost ${run.budget_limit:.4f}")
+    raise NoMoney(f"{_words(conn, 'session', session.id)}; this run may cost ${ceiling:.4f}")
 ```
 
 A run sets its whole ceiling aside before its first call. The second run is refused at the door:
@@ -47,7 +47,7 @@ One job finished and one never started, and the limit holds.
 
 Inside the run the same three moves happen for each call. If a worker dies during a call, that call counts at its worst case, because we may have been billed.
 
-**Two more brakes.** Try both here.
+**Two more brakes.** Try both here. They are under *Take control*, above the trace: *Stop this run* and *Stop everything*.
 
 - **Cancel** stops one run. Nothing new starts, and what was under way is settled first, so the last words are true.
 - **The kill switch** stops everything: no claims, no wake-ups, no next action. Each try of an effect looks at it once more. An action stopped there is saved as *held*: not sent.
@@ -64,7 +64,7 @@ The switch is a row outside the agent. The agent has no tool to change it.
 
 - **Step 1 of each run, What happened** (variant 2). One claims the money, the other sees the sum that refused it.
 - **Any step, What happened.** The line *send* says how much was set aside.
-- Press *Cancel* during a payment, and read the final line.
+- Press *Stop this run* during a payment, and read the final line.
 
 ## What this does not solve
 
