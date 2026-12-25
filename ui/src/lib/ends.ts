@@ -136,6 +136,10 @@ const ENDS: Record<number, Way> = {
     const orders = f.world?.orders ?? [], moved = orders.filter((o) => o.status === "moved").length, mails = f.world?.mail.length ?? 0, end = found(f, /^job\.done/)[0]?.summary ?? "", caught = found(f, /^job\.checked/).filter((e) => e.status !== "ok").length;
     return { say: all(`${moved} of ${orders.length} orders are moved, and ${count(mails, "mail")} went out.`, /Nobody looked/.test(end) ? "The job was called done, and nobody looked." : /checker looked/.test(end) ? `A checker looked at every order${caught ? `, and sent the work back ${times(caught)}` : ""}.` : ""), ok: moved === orders.length && mails === orders.length };
   },
+  22: (f) => {
+    const died = found(f, /^worker\.crashed/), other = f.events.find((e) => e.type === "phase.claim" && e.run_id !== died[0]?.run_id), before = died.filter((e) => !other || e.seq < other.seq).length, paid = new Set((f.world?.bank ?? []).map((r) => r.reference)).size;
+    return { say: all(`${cap(count(died.length, "worker"))} crashed on one job.`, died.length > 0 && (other ? `The next job began after ${count(before, "crash", "crashes")}.` : "No other job began."), `${paid} of ${f.runs.length} invoices are paid.`), ok: paid === f.runs.length && before <= 3 };
+  },
   21: (f) => {
     const o = order(f, "ORD-21"), van = order(f, "VAN-9"), net = (f.world?.bank ?? []).reduce((a, r) => a + Number(r.amount), 0), parts = [o?.status === "ordered", net > 0, van?.status === "booked"], n = parts.filter(Boolean).length, twice = twiceSaid(f);
     return { say: all(twice ? `${cap(twice)}.` : n === 3 ? "The job is done, all of it." : n ? `The job is half done: the shelves are ${o?.status}, ${money(net)} is paid, and the van is ${van?.status}.` : "Nothing is left half done.", !n && !twice && o?.op_id && `The order is ${o.status}, and the money is back.`), ok: !twice && (n === 0 || n === 3) };

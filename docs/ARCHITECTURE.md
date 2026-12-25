@@ -102,7 +102,7 @@ Each block has `layer, title, origin_event, reason, tokens, sha`. Each block lef
 
 ## Guards (each can be off in a lesson)
 
-`journal, idempotency_keys, reconcile, lease_fencing, pinned_facts, stable_prefix, spill, approval_binding, permission_gate, provenance, evaluator, stuck_detection, circuit_breaker, budget_reserve, receipts, memory_putback, release_gate, undo, program_version`
+`journal, idempotency_keys, reconcile, lease_fencing, pinned_facts, stable_prefix, spill, approval_binding, permission_gate, provenance, evaluator, stuck_detection, circuit_breaker, budget_reserve, receipts, memory_putback, release_gate, try_budget, undo, program_version`
 
 ## The long-lived bot
 
@@ -396,7 +396,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py
 lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py
 lab/calls.py (one model call) ops.py (one tool call) matters.py (which blocks matter) detail.py replay.py faults.py concepts.py
-lab/config.py settings.py orphan.py turns.py programs.py undo.py
+lab/config.py settings.py orphan.py turns.py programs.py undo.py shelf.py
 lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)
 lab/model/ (sim, openai_compatible)
@@ -423,7 +423,7 @@ docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)
 
 ## Lessons
 
-1 First run · 2 Killed halfway · 3 Did the payment go through? · 4 Two workers, one job · 5 Forgetting safely · 6 The price of a changed byte · 7 Asleep for two days · 8 Yes to what, exactly? · 9 The invoice that gives orders · 10 It said OK · 11 Going in circles · 12 Money for one · 13 A bot with a home · 14 Busy, but it answers · 15 Memory that lies · 16 Getting better, and proving it · 17 Know-how on demand · 18 Many hands · 19 Hand over the shift · 20 New code, old run · 21 Undo half a job
+1 First run · 2 Killed halfway · 3 Did the payment go through? · 4 Two workers, one job · 5 Forgetting safely · 6 The price of a changed byte · 7 Asleep for two days · 8 Yes to what, exactly? · 9 The invoice that gives orders · 10 It said OK · 11 Going in circles · 12 Money for one · 13 A bot with a home · 14 Busy, but it answers · 15 Memory that lies · 16 Getting better, and proving it · 17 Know-how on demand · 18 Many hands · 19 Hand over the shift · 20 New code, old run · 21 Undo half a job · 22 The job that kills every worker
 
 The shared world: a small shop, Harbour Street Books, whose agent closes the month. It pays supplier invoices, chases a late delivery, answers the owner, and reports on Monday.
 

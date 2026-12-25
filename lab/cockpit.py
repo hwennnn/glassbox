@@ -39,6 +39,7 @@ WITHOUT = {
     "receipts": "The bot would go on with the old text and not know it.",
     "memory_putback": "The lost lines would be gone for good.",
     "release_gate": "The change would be in use now.",
+    "try_budget": "The next worker would have taken it at once and died of it too, and so on without an end.",
     "program_version": "The new program would have taken this run over, and it may not know the old names.",
     "undo": "What was already done would stay, and nobody would take it back.",
 }
@@ -237,6 +238,8 @@ def _from_event(conn: sqlite3.Connection, event: sqlite3.Row, hit: Any) -> None:
     kind, words, failed = event["type"], event["summary"], event["status"] == "fail"
     if kind == "lease.refused":
         hit("lease_fencing", event, "Refused the write of a worker that had lost the run")
+    elif kind in ("run.set_back", "run.shelved"):
+        hit("try_budget", event, words)
     elif kind == "phase.compact":
         kept = re.search(r"tokens\. (\d+) of (\d+) exact facts", words)
         if kept and int(kept[1]):

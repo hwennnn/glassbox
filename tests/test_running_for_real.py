@@ -1,10 +1,11 @@
 """Lessons 20 to 24 as a reader would run them. What happened is read from the world's rows."""
 
+import re
 from dataclasses import replace
 
 import pytest
 
-from lab.lessons import base, lesson_21, shop
+from lab.lessons import base, lesson_21, lesson_22, shop
 from lab.lessons.base import Task, Variant
 from lab.lessons.play import Play
 from tests.lesson_runs import run
@@ -115,3 +116,40 @@ def test_a_cancel_takes_the_job_back_too(lab):
     game.run()
     assert set(game.states().values()) == {"cancelled"}
     assert shelves(game.world()) == ("cancelled", [18_000, -18_000], "free")
+
+
+# --- 22: the job that kills every worker ---
+
+
+def crashes_before_the_others(end) -> int:
+    lines = end["trace"].splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith("r2 step 1"))
+    return sum("worker.crashed" in line for line in lines[:first])
+
+
+def test_22_without_a_budget_the_others_wait_for_every_crash():
+    end = run(22, 1)
+    assert len(said(end, "worker.crashed")) == crashes_before_the_others(end) == 12
+
+
+def test_22_three_tries_and_then_the_shelf():
+    end = run(22, 2)
+    assert len(said(end, "worker.crashed")) == 3 and crashes_before_the_others(end) == 1
+    waits = [int(re.search(r"in (\d+) s", line).group(1)) for line in said(end, "run.set_back")]
+    assert len(waits) == 2 and 30 <= waits[0] <= 60 <= waits[1] <= 120, "each wait is longer, with some luck in it"
+    assert len(said(end, "run.shelved")) == 1 and end["state"] == ["done"] * 3
+    assert sorted(p["amount"] for p in end["world"]["payment"]) == [3_000, 4_500, 7_500]
+
+
+def test_what_is_still_broken_comes_back_to_the_shelf_after_three_more_tries(lab):
+    lesson = lesson_22.LESSON
+    changed = replace(lesson, variants=(Variant("t", faults=lesson_22._empty(5)),))
+    session_id, run_ids = base.start(lab.conn, changed, variant=changed.variants[0])
+    game = Play(lab.supervisor, changed, session_id, run_ids)
+    game.until_rest()
+    assert list(game.states().values()) == ["needs_you", "done", "done"] and len(lab.seen(game, "worker.crashed")) == 3
+    [card] = game.open_questions()
+    assert "NoneType" in card["shown"], "a person must see why"
+    game.run()
+    assert len(lab.seen(game, "worker.crashed")) == 5 and len(lab.seen(game, "run.shelved")) == 1
+    assert set(game.states().values()) == {"done"} and len(game.world()["payment"]) == 3

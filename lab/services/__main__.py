@@ -75,6 +75,8 @@ def answer(call: Call, service: str, action: str) -> tuple[int, Any]:
         return 422, {"error": str(error)}
     if fault == "lost_reply":
         raise NoReply  # the work above is already committed
+    if fault == "empty_page" and "body" in result:
+        result = {**result, "body": None}
     if fault == "slow":
         clock.advance(call.lab, extra.get("seconds", 360))
     return 200, result

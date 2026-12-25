@@ -23,7 +23,10 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
   const rest = () => mine.slice(i + 1).filter((x) => x.step === e.step);
   const s = e.summary;
   switch (e.type) {
-    case "worker.crashed": return { icon: "x", text: "The worker crashed", small: /DoesNotFit/.test(s) ? "the journal names a tool that this program does not have" : "on an error of its own", tone: "bad", part: "happened" };
+    case "worker.crashed": return { icon: "x", text: "The worker crashed", small: /NoneType/.test(s) ? "the page had no text, and our code did not expect that" : /DoesNotFit/.test(s) ? "the journal names a tool that this program does not have" : "on an error of its own", tone: "bad", part: "happened" };
+    case "fault.empty_page": return { icon: "file", text: "A page came without its text", tone: "warn", part: "happened" };
+    case "run.set_back": return { icon: "clock", text: "It waits before the next try", small: `${/in (\d+ s)/.exec(s)?.[1]}, and the others may work`, part: "happened" };
+    case "run.shelved": return { icon: "stop", text: "Put on the shelf", small: `${/^(\d+)/.exec(s)?.[1]} workers in a row crashed on it`, tone: "warn", part: "happened" };
     case "undo.started": return mine.slice(0, i).some((x) => x.type === "undo.started") ? null : { icon: "over", text: "It takes the job back", small: `${/(\d+) thing/.exec(s)?.[1]} things were done, and the newest goes first`, tone: "warn", part: "happened" };
     case "undo.done": return { icon: e.status === "ok" ? "done" : "warn", text: e.status === "ok" ? "Everything was taken back" : "Taken back, but not right", small: named(/WRONG: .*?, but (.*?)(?:\. WRONG|$)/.exec(s)?.[1] ?? /(\d+ message.*)/.exec(s)?.[1] ?? ""), tone: e.status === "ok" ? "" : "bad", part: "happened" };
     case "program.released": return { icon: "file", text: "A new program went live", small: "one tool has another name, and there is a step more", tone: "warn" };

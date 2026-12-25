@@ -15,7 +15,7 @@ const CHAPTERS: [string, string, [number, string][]][] = [
   ["It stays in line", "Approvals, traps, money, and knowing it is wrong.", [[8, "You said yes to one amount. It wants another."], [9, "The model believes it. What holds?"], [10, "And nothing had been sent"], [11, "Busy, and getting nowhere"], [12, "Two runs, one purse"], [16, "Which change may ship?"]]],
   ["It lives with you", "How a bot with its own files and memory is built.", [[13, "You edit its files. How does it find out?"], [14, "You ask while it works"]]],
   ["It takes on more", "Know-how, helpers, and a job of many days.", [[17, "Many skills, and room for one"], [18, "A pile of contracts, one answer"], [19, "Nobody here was there on the first day"]]],
-  ["It runs for real", "Deploys, half-done work, and the word stop.", [[20, "You deploy while it sleeps"], [21, "Ordered and paid, and no van"]]],
+  ["It runs for real", "Deploys, half-done work, and the word stop.", [[20, "You deploy while it sleeps"], [21, "Ordered and paid, and no van"], [22, "One bad job stops the good ones"]]],
 ];
 // Three lessons that show the idea: it survives, it remembers, it stays in line.
 const SHORT: [number, string][] = [[2, "Kill it halfway. The next worker goes on."], [5, "Fill its memory. See what may be lost."], [9, "Send it a trap. See what stops it."]];

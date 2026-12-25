@@ -89,7 +89,7 @@ const judged = (ok: boolean): Find => (f) => { const e = found(f, /^skill\.judge
 const lookedItself: Find = (f) => { const no = found(f, /^digest\.refused/)[0], lead = f.runs[0]?.run.id, e = no && f.events.find((x) => x.seq > no.seq && x.run_id === lead && x.type === "phase.result" && /doc_read/.test(x.summary)); return e ? { run: 0, step: e.step! } : null; };
 const failedHelpers = (s: { events: LabEvent[]; runs: RunDetail[] }) => found({ ...s, world: null }, /^dispatch\.ended .*: failed/).length;
 
-export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1], 20: [1, 0, 2], 21: [2, 1, 0] };
+export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1], 20: [1, 0, 2], 21: [2, 1, 0], 22: [1, 0] };
 export const orderOf = (lesson: number, variants: number) => ORDER[lesson]?.filter((v) => v < variants) ?? Array.from({ length: variants }, (_, i) => i);
 
 // The lab names the ways to run a lesson after its protections. These names say what a person will see.
@@ -101,6 +101,7 @@ const WAYS: Record<number, string[]> = {
   14: ["One does everything", "Chat and work apart"], 15: ["Nobody asks who said it", "Lost notes stay lost", "Everything on"], 16: ["No proof needed", "A change must prove itself", "A model that varies"],
   17: ["Every text in every prompt", "One careless line each", "One tested line each", "The same, and nobody judges a new skill"], 18: ["One head reads all", "Helpers, and all is believed", "Helpers that all write", "Helpers, checked", "One head, and more room"],
   19: ["The end of the old chat", "A friendly note", "Contract, plan, note, checker"],
+  22: ["Try again at once, for ever", "Three tries, longer waits, and a shelf"],
   21: ["It stays half done", "Taken back, with a new key for each try", "Taken back, each thing once"],
   20: ["The newest program takes over", "It keeps its program", "The new program knows the old names"],
 };
@@ -451,6 +452,19 @@ const G: Record<string, Tip[]> = {
     jobEnds("Wait until it is over."),
     group(shift(0), "rules", "Open the next shift, step #, then Rules and tools. Does the note say what is still open?"),
     own((s) => `Press Plan: ${plan(s)}, and the job is called done.`),
+  ],
+  "22.1": [
+    play("Press Play. Three jobs and one worker. The first job kills whoever touches it."),
+    answer(1, (s) => (waits(s, "ON THE SHELF") ? "Three tries, and now it is on the shelf. Read the error, then send it again." : "Wait. The other two get their turn between the tries.")),
+    ends("Wait until it is done."),
+    part(seek(/^run\.set_back/), "happened", "Open step #, then Did. Each wait is longer than the one before."),
+    shop,
+  ],
+  "22.0": [
+    play("Press Play. The same three jobs, but nobody counts the crashes."),
+    ends("Wait. One worker after the other dies, and two good jobs stand behind them."),
+    part(seek(/^worker\.crashed/), "happened", "Open step #, then Did. The error is the same each time."),
+    shop,
   ],
   "21.2": [
     play("Press Play. It must order, pay and book a van. The van will be full."),

@@ -46,6 +46,8 @@ DEFAULTS: dict[str, Any] = {
     "breaker_wins": 2,
     # True: the job counts only as a whole, and is taken back when a part of it cannot be done.
     "all_or_nothing": False,
+    # A run whose worker crashed waits before its next try: a random time below this, doubled at each crash.
+    "crash_wait": 0.0,
     # Leases, in simulated seconds.
     "lease_seconds": 30,
     "volume_every": 5,  # steps between automatic copies of the disk

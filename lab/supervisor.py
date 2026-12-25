@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable
 from functools import partial
 
-from lab import clock, db, events, paths, runs, scheduler, settings, turns
+from lab import clock, db, events, paths, runs, scheduler, settings, shelf, turns
 from lab.db import new_id, tx
 from lab.monitor import fleet
 from lab.paths import DataInUse as DataInUse
@@ -149,8 +149,14 @@ class Supervisor:
             if self._bot_tick:
                 self._bot_tick(self.conn)
             for run in scheduler.claimable(self.conn):
-                if self._crashes_in_a_row(run.id) >= CRASH_LIMIT:
+                session = runs.get_session(self.conn, run.session_id)
+                if self._must_queue(session, run):
+                    continue
+                crashes = self._crashes_in_a_row(run.id) if session.on("try_budget") else 0
+                if crashes >= CRASH_LIMIT:
                     self._give_up(run)
+                elif crashes and shelf.wait_after_crash(self.conn, session, run, crashes):
+                    continue
                 elif self._needs_worker(run) and fleet.may_start(self.conn, run):
                     fleet.started(self.conn, run, self.spawn(run))
             if self._busy():
@@ -158,6 +164,19 @@ class Supervisor:
                 self._give_turns()
                 return True
             return self._jump()
+
+    def _must_queue(self, session: runs.Session, run: Run) -> bool:
+        """A lesson may have one worker and a row of jobs: the first that is not asleep goes first.
+
+        Without that setting each run has a worker of its own.
+        """
+        if not session.settings.get("one_by_one"):
+            return False
+        others = {r["id"] for r in self.conn.execute("SELECT id FROM run WHERE session_id = ?", (session.id,))}
+        if any(its != run.id and its in others and self._state(w) == "alive" for w, (its, _) in self.workers.items()):
+            return True
+        first = "SELECT id FROM run WHERE session_id = ? AND state IN ('ready', 'running') ORDER BY rowid LIMIT 1"
+        return self.conn.execute(first, (session.id,)).fetchone()["id"] != run.id
 
     def _give_turns(self) -> None:
         for worker_id, line in list(self._lines.items()):
@@ -263,6 +282,12 @@ class Supervisor:
 
     def _give_up(self, run: Run) -> None:
         words = f"{CRASH_LIMIT} workers in a row crashed on this run. It is put aside for a person"
+        if runs.get_session(self.conn, run.session_id).settings.get("shelf"):
+            with tx(self.conn):
+                last = "SELECT max(rowid) FROM worker WHERE run_id = ?"
+                self.conn.execute(f"UPDATE worker SET note = note || ? WHERE rowid = ({last})", (GIVEN_UP, run.id))
+                shelf.put(self.conn, run, CRASH_LIMIT)
+            return
         with tx(self.conn):
             events.emit(
                 self.conn, run.session_id, "run.failed", words, run_id=run.id, step=run.step, actor="supervisor",

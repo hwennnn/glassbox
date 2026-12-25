@@ -33,6 +33,7 @@ SERVICE_FAULTS = {
     "rate_limited": "It refuses politely: 429, try later. Nothing was done.",
     "says_ok_does_nothing": "It answers 200 OK and does nothing.",
     "lost_reply": "It does the work and never answers.",
+    "empty_page": "The page comes without a text, and our own code does not expect that.",
 }
 
 
