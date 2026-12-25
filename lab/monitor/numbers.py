@@ -147,8 +147,9 @@ def waiting(conn: sqlite3.Connection) -> list[Row]:
 def workers(conn: sqlite3.Connection) -> list[Row]:
     """The processes that are there now, and the lease of the run each one works on."""
     rows = conn.execute(
-        "SELECT w.id, w.pid, w.state, w.run_id, w.session_id, w.beat_at, run.step, run.lease_owner, run.lease_gen,"
-        " run.lease_expires_at FROM worker w JOIN run ON run.id = w.run_id WHERE w.state != 'gone' ORDER BY w.rowid"
+        "SELECT w.id, w.pid, w.state, w.run_id, w.session_id, w.beat_at, run.step, run.state AS run_state,"
+        " run.lease_owner, run.lease_gen, run.lease_expires_at FROM worker w JOIN run ON run.id = w.run_id"
+        " WHERE w.state != 'gone' ORDER BY w.rowid"
     )
     out = []
     for row in rows.fetchall():
@@ -157,6 +158,8 @@ def workers(conn: sqlite3.Connection) -> list[Row]:
             {
                 **{k: row[k] for k in ("id", "pid", "state", "run_id", "session_id", "step")},
                 "quiet": max(0.0, clock.real_now() - row["beat_at"]) if row["beat_at"] else None,
+                # Its run is over, or another worker has it. Nothing waits for this one.
+                "leftover": row["run_state"] in runs.FINAL or row["lease_owner"] not in (None, row["id"]),
                 "lease": row["lease_gen"] if holds else None,
                 "lease_left": row["lease_expires_at"] - clock.now(conn, row["session_id"]) if holds else None,
             }

@@ -39,7 +39,7 @@ test("a block is switched off, the answer changes, nothing is paid, and then it 
   await page.locator(".play-tries button", { hasText: "without" }).click();
   await page.getByRole("button", { name: "Play it for real from here" }).click();
   await until("the copy is compared with the first run", async () => hash(page, "cmp") === run && hash(page, "s") !== s);
-  await page.locator(".compare").waitFor();
+  await page.locator(".compare", { hasText: "not the rules of the shop" }).waitFor();
   assert.deepEqual(problems, []);
   await page.close();
 });
@@ -74,11 +74,22 @@ test("a text is edited, a block is put back, and a step without an answer says s
   await page.locator(".play-name .new", { hasText: "edited" }).waitFor();
   await page.getByRole("button", { name: "Ask again" }).click();
   await page.locator(".play-tries button", { hasText: "Current task edited" }).waitFor();
+  await page.getByText("may have none for what you wrote").waitFor();
   assert.notEqual(await tokens(".play-now"), await tokens(".play-two > div:first-child"));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play-edit.png` });
   await page.getByRole("button", { name: "Back to the first text" }).click();
   await page.locator(".play-name .new").waitFor({ state: "detached" });
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await at(step);
+  await page.reload();
+  const ask = page.getByRole("button", { name: "Ask again" });
+  await ask.click();
+  await now.locator(".play-nums").waitFor();
+  await page.waitForTimeout(200);
+  // Seen means that nothing lies over it: the page itself is asked what is at that point.
+  assert.ok(await now.locator("h2").evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 5, r.y + r.height / 2)); }), "the answer is in view on a phone");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play-phone.png` });
   await at(99);
   await page.getByText(`Run ${run} has no step 99.`).waitFor();
   await page.waitForTimeout(500);

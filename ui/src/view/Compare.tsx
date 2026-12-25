@@ -52,6 +52,7 @@ export function Compare() {
   return (
     <section className="compare" aria-label="Two runs">
       <div className="d-top"><h2>{!rows ? "Comparing…" : first === null ? (over ? "No difference" : "No difference so far") : `They part at step ${first}`}</h2><button className="btn line" onClick={() => go({ cmp: undefined })}>Close</button></div>
+      {Array.isArray(b.run.settings?.overrides) && b.run.settings.overrides.length > 0 && <p className="note">You changed the prompt of the copy, not the rules of the shop. The checks at the end are the same as in the first run.</p>}
       <p className="sub">{first === null ? (over ? `${from}, and it did the same to its end.` : `${from}, and did the same until now.${b.run.state === "needs_you" ? " It waits for your answer." : b.run.pause_mode === "play" ? "" : " Press Play to let it go on."}`) : `${from}. ${first === forked ? "It acted differently at once." : `It first acted differently at step ${first}.`}`}</p>
       {rows && first !== null && <div className="two">{side(a, rows.get(first)![0], "The first run")}{side(b, rows.get(first)![1], "The copy")}</div>}
       {rows && nums.length > 0 && <details className="more-in"><summary>All steps from the split</summary><table><tbody>{nums.map((n) => { const p = rows.get(n)!; return <tr key={n} className={isDiff(n) ? "" : "soft"}><td>{n}</td>{p.map((d, i) => <td key={i}>{d ? <>{say(d)!.text}{say(d)!.small && `, ${say(d)!.small}`}</> : "not there"}</td>)}</tr>; })}</tbody></table></details>}

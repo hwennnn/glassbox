@@ -90,6 +90,13 @@ def test_a_run_with_no_money_left_is_on_top_until_it_is_seen(lab, played):
     assert run_id not in [r["run_id"] for r in listed["runs"][: listed["need"]]]
 
 
+def test_a_run_refused_for_the_money_of_another_is_told_so(lab, played):
+    game = play_into(lab.supervisor, (12, 2))[12, 2]
+    told = [a for a in of(lab, "money") if a["run_id"] in game.run_ids]
+    assert told and all("set aside for another run" in a["words"] for a in told)
+    assert all("Wait until the other run ends" in a["do"] and "A loop" not in a["do"] for a in told)
+
+
 def test_a_paused_run_with_a_dead_worker_needs_somebody(lab, played):
     game = lab.begin(Task(shop.pay_goal(821, "Dockside Paper", "1.00")), pace_ms=80)
     [run_id] = game.run_ids
@@ -206,6 +213,10 @@ def test_a_frozen_worker_is_silent_until_it_beats_again(lab, played):
     assert works()
     lab.supervisor.signal_worker(game.run_ids[0], "freeze")
     time.sleep(1.2)
+    assert [a["state"] for a in of(lab, "silent")] == ["fired"]
+    lab.conn.execute("UPDATE run SET state = 'done' WHERE id = ?", (game.run_ids[0],))
+    assert [a["state"] for a in of(lab, "silent")] == ["over"], "its run is done, so nothing waits for this worker"
+    lab.conn.execute("UPDATE run SET state = 'running' WHERE id = ?", (game.run_ids[0],))
     assert [a["state"] for a in of(lab, "silent")] == ["fired"]
     game.thaw()
     time.sleep(0.3)

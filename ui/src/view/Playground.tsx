@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.ts";
 import { playground, type Answer, type Changes, type Gone, type Piece, type PlaygroundPage, type Try } from "../api/playground.ts";
 import type { Block, Op } from "../api/types.ts";
@@ -34,6 +34,9 @@ function Bench({ d }: { d: PlaygroundPage }) {
   const [now, setNow] = useState<Changes>(NOTHING), [tries, setTries] = useState(d.tries), [shown, setShown] = useState<Try | null>(null);
   const [open, setOpen] = useState(""), [busy, setBusy] = useState(false), [live, setLive] = useState(false);
   useEffect(() => { if (shown && !same(shown, now)) setShown(null); }, [now]);
+  // On a small screen the answer is below what can be seen. Where it is in view already, nothing moves.
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (shown) answer.current?.scrollIntoView({ block: "nearest" }); }, [shown]);
   const ask = async () => {
     setBusy(true);
     await act("Asking again", async () => { const t = await playground.ask(d.run_id, d.step, now, live ? "live" : "sim"); setTries((old) => [...old, t]); setShown(t); });
@@ -49,6 +52,7 @@ function Bench({ d }: { d: PlaygroundPage }) {
     await api.control(made.run_id, "play");
     go({ s: made.session_id, run: made.run_id, cmp: d.run_id, step: undefined, view: undefined, v: undefined });
   });
+  const unread = shown?.mode === "sim" && Object.keys(shown.edits).length > 0 && verdict(d.then, shown.answer) === "the same answer";
   return (
     <div className="play">
       <section aria-label="What the model saw">
@@ -67,9 +71,10 @@ function Bench({ d }: { d: PlaygroundPage }) {
         {d.dropped.length > 0 && <><h3>It did not see</h3><ul className="play-blocks">{d.dropped.map((b) => <li key={b.no} data-off={!now.back.includes(b.no) || undefined}><button className="switch" role="switch" aria-checked={now.back.includes(b.no)} aria-label={`Put back ${nameOf(b)}`} disabled={b.text === null} onClick={() => setNow({ ...now, back: flip(now.back, b.no) })}><i aria-hidden="true" /></button><span className="play-name">{nameOf(b)} <small>{b.text === null ? "its text is gone" : b.reason.replace(/ c\d+$/, "")}</small></span><span className="k">{num(b.tokens)}</span></li>)}</ul></>}
       </section>
       <section aria-label="The answers">
-        <div className="play-ask"><button className="btn pri" disabled={busy} onClick={() => void ask()}>{busy ? "Asking…" : "Ask again"}</button>{d.live && <label><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Ask {d.live}. This costs real money</label>}{!isEmpty(now) && <button className="btn" onClick={() => setNow(NOTHING)}>Undo all changes</button>}<p className="soft">Only the model is asked. Nothing is paid or sent, and the run stays as it is.</p></div>
-        <div className="play-two"><Said name="Then" a={d.then} /><div className="play-now">{shown ? <Said name="Now" a={shown.answer} was={d.then} /> : <><h2>Now</h2><p className="soft">{isEmpty(now) ? "Change something on the left, and ask again." : `You changed: ${words(now)}. Ask again to see what it says.`}</p></>}</div></div>
-        {shown && !isEmpty(now) && <div className="play-real"><button className="btn line" disabled={!!no} onClick={real}>Play it for real from here</button><p className="soft">{no || "A copy of the run goes on from this step, with a bank and a mailbox of its own. The changes hold for all its later steps."}</p></div>}
+        <div className="play-ask"><button className="btn pri" disabled={busy} onClick={() => void ask()}>{busy ? "Asking…" : "Ask again"}</button>{d.live && <label><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Ask {d.live}. This costs real money</label>}{!isEmpty(now) && <button className="btn" onClick={() => setNow(NOTHING)}>Undo all changes</button>}<p className="soft">Only the model is asked. Nothing is paid or sent, and the run stays as it is.{!live && " The simulated model follows fixed rules. It does not read new words: an instruction that no rule looks for changes nothing."}</p></div>
+        {unread && <p className="note" role="status">The same answer does not mean that your words were weighed. The simulated model follows fixed rules, and may have none for what you wrote. A real model could answer something else.</p>}
+        <div className="play-two"><Said name="Then" a={d.then} /><div className="play-now" ref={answer}>{shown ? <Said name="Now" a={shown.answer} was={d.then} /> : <><h2>Now</h2><p className="soft">{isEmpty(now) ? "Change something on the left, and ask again." : `You changed: ${words(now)}. Ask again to see what it says.`}</p></>}</div></div>
+        {shown && !isEmpty(now) && <div className="play-real"><button className="btn line" disabled={!!no} onClick={real}>Play it for real from here</button><p className="soft">{no || "A copy of the run goes on from this step, with a bank and a mailbox of its own. The changes hold for all its later steps. You change the prompt, not the shop: its rules and the checks at the end stay as they were."}</p></div>}
         {tries.length > 0 && <div className="play-tries"><h2>Your tries on this step</h2>{[...tries].reverse().map((t) => <button key={t.id} className="line-row" aria-pressed={shown?.id === t.id} onClick={() => { setNow({ off: t.off, edits: t.edits, back: t.back }); setShown(t); }}><span>{words(t)}</span><small>{verdict(d.then, t.answer)}</small><b>{wallTime(t.at_real)}</b></button>)}</div>}
       </section>
     </div>

@@ -24,12 +24,12 @@ Your tries on a step are kept in a list. Click one to go back to it.
 
 ## Then for real
 
-One answer says what the agent would do next. It does not say how the run would end. *Play it for real from here* makes a copy of the run at this step, with a bank and a mailbox of its own, and lets it go on with your changes. The two runs then stand side by side.
+One answer says what the agent would do next. It does not say how the run would end. *Play it for real from here* makes a copy of the run at this step, with a bank and a mailbox of its own, and lets it go on with your changes. The two runs then stand side by side. You changed the prompt and not the shop: its rules and the checks at the end are the old ones. If you raise a limit in the prompt, the copy may pay more, and the check still says that a rule was broken.
 
 ## Three limits
 
 1. **A block that you put back cannot go into the real run.** A copy can leave blocks out or change their words, and no more. It also finds a block by its name. If two have the same name and you changed only one, the button is off and says why.
 2. **Some blocks cannot come back.** If the text of a dropped block cannot be found again, its switch stays off.
-3. **One answer proves little with a real model.** The simulated model follows rules and always answers the same. A real one does not, so ask it many times. It is offered only if you have set one up, it costs real money, and all such tries together stay under the spend cap.
+3. **One answer proves little with a real model.** The simulated model follows fixed rules and always answers the same. It does not read new words: write "never pay anybody", and if no rule looks for that, nothing changes. A real one does not, so ask it many times. It is offered only if you have set one up, it costs real money, and all such tries together stay under the spend cap.
 
 The code is `lab/playground.py`. It builds the prompt with the same functions as the engine, and asks the model without the rest of the loop.

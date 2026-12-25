@@ -155,7 +155,11 @@ class Supervisor:
                 session = runs.get_session(self.conn, run.session_id)
                 if self._must_queue(session, run):
                     continue
-                crashes = self._crashes_in_a_row(run.id) if session.on("try_budget") else 0
+                crashes = self._crashes_in_a_row(run.id)
+                if crashes and run.cancel_requested and session.settings.get("shelf"):
+                    shelf.drop(self.conn, run)
+                    continue
+                crashes = crashes if session.on("try_budget") else 0
                 if crashes >= CRASH_LIMIT:
                     self._give_up(run)
                 elif crashes and shelf.wait_after_crash(self.conn, session, run, crashes):

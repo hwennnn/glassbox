@@ -10,7 +10,7 @@ import sqlite3
 
 from lab import blobs, clock, events, runs
 from lab.db import new_id, tx
-from lab.policy import approvals
+from lab.policy import approvals, budget
 from lab.runs import Run, Session
 from lab.tools.base import Context
 
@@ -51,3 +51,14 @@ def put(conn: sqlite3.Connection, run: Run, tries: int) -> None:
     words = f"{tries} workers in a row crashed on this run. It is on the shelf"
     runs.change(conn, run, state="needs_you", wait_reason=words, lease_owner=None, lease_expires_at=None)
     events.emit(conn, session.id, "run.shelved", words, run_id=run.id, step=run.step, actor="supervisor", status="fail")
+
+
+def drop(conn: sqlite3.Connection, run: Run) -> None:
+    """You said stop. A worker would settle what is under way first, but this job kills the worker that tries."""
+    words = "Cancelled. Its workers crash, so nobody could settle what was under way"
+    with tx(conn):
+        budget.release(conn, runs.get_session(conn, run.session_id), run)
+        events.emit(conn, run.session_id, "run.cancelled", words, run_id=run.id, step=run.step, actor="supervisor")
+        runs.change(
+            conn, run, state="cancelled", wait_reason=words, cancel_requested=0, lease_owner=None, lease_expires_at=None
+        )

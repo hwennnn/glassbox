@@ -41,6 +41,7 @@ export type RunRow = {
   parent_run_id: string | null;
   forked_at_step: number | null;
   created_at: number;
+  settings?: Record<string, unknown>; // of a copy: `overrides`, what was changed in its prompt
 };
 
 // `moving`: runs that are neither over nor paused. They can still move the clock that all sessions share.

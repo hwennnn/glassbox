@@ -5,10 +5,11 @@ from dataclasses import replace
 
 import pytest
 
-from lab import clock, cockpit, runs
+from lab import clock, cockpit, runs, server
 from lab.lessons import base, lesson_21, lesson_22, lesson_23, shop
 from lab.lessons.base import Task, Variant
 from lab.lessons.play import Play
+from lab.web import Request
 from tests.lesson_runs import run
 
 
@@ -224,3 +225,16 @@ def test_23_has_the_same_days_after_a_lesson_that_moved_the_clock(lab):
     game.run()
     assert mornings(game.world()) == ["27", "28", "29", "30"]
     assert "rang for Mon 30 Mar" in lab.seen(game, "alarm.rang")[-1]["summary"]
+
+
+@pytest.mark.parametrize("variant", [0, 1])
+@pytest.mark.parametrize("crashes", [1, 3])
+def test_a_job_that_kills_its_workers_can_still_be_stopped(lab, variant, crashes):
+    lesson = lesson_22.LESSON
+    session_id, run_ids = base.start(lab.conn, lesson, variant=lesson.variants[variant])
+    game = Play(lab.supervisor, lesson, session_id, run_ids)
+    game.until_rest(watch=lambda: len(lab.seen(game, "worker.crashed")) >= crashes)
+    server.cancel(Request(lab.conn, "POST", "/"), runs.get(lab.conn, run_ids[0]))
+    game.until_rest()
+    assert game.states() == {run_ids[0]: "cancelled", run_ids[1]: "done", run_ids[2]: "done"}
+    assert len(lab.seen(game, "worker.crashed")) <= crashes + 1

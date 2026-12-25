@@ -92,7 +92,7 @@ function Numbered({ d, explore }: { d: Numbers; explore: (f: Filters) => void })
         </section>
         <section>
           <h2>Which workers are there now?</h2>
-          {d.workers.length ? d.workers.map((w) => <button key={w.id} className="line-row" onClick={() => void trace(w.run_id)}><span>{w.id} on run {w.run_id}, step {w.step}</span><small>{w.lease === null ? "no lease" : `lease ${w.lease}, ${w.lease_left! > 0 ? `${secs(w.lease_left!)} left, simulated` : "it has run out"}`}</small><b className={w.state === "alive" ? "" : "bad"}>{w.state === "alive" ? "alive" : `silent ${secs(w.quiet ?? 0)}`}</b></button>) : <p className="soft">None. A run that sleeps, waits or is done needs no process.</p>}
+          {d.workers.length ? d.workers.map((w) => <button key={w.id} className="line-row" onClick={() => void trace(w.run_id)}><span>{w.id} on run {w.run_id}, step {w.step}</span><small>{w.lease === null ? "no lease" : `lease ${w.lease}, ${w.lease_left! > 0 ? `${secs(w.lease_left!)} left, simulated` : "it has run out"}`}</small><b className={w.state === "alive" ? "" : "bad"}>{w.state === "alive" ? "alive" : w.leftover ? "left over, nothing waits for it" : `silent ${secs(w.quiet ?? 0)}`}</b></button>) : <p className="soft">None. A run that sleeps, waits or is done needs no process.</p>}
         </section>
       </div>
     </>

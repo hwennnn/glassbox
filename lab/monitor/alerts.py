@@ -17,6 +17,7 @@ from lab.db import tx
 from lab.stress import NOT_A_TEST
 
 RECENT = 3600.0  # real seconds: a run that did nothing for longer is history, and rings no bell
+SHARED = "the money they share"
 # Out of money, and nobody has looked yet.
 BROKE = "run.id IN (SELECT run_id FROM alert WHERE rule = 'money' AND seen_at IS NULL AND over_at IS NULL)"
 # Paused in the middle of a step, and its worker is dead. The supervisor leaves a paused run where it is.
@@ -120,6 +121,12 @@ def seen(conn: sqlite3.Connection, alert_id: str) -> None:
     conn.execute(sql, (clock.real_now(), *values))
 
 
+def _do(alert: sqlite3.Row) -> str:
+    if alert["rule"] == "money" and SHARED in alert["words"]:
+        return "It was refused before its first call. Wait until the other run ends, or give more. Then start it again."
+    return RULES[alert["rule"]].do
+
+
 def listed(conn: sqlite3.Connection, limit: int = 100) -> list[dict[str, Any]]:
     """Fired first, then seen, then over. The newest of each at the top."""
     rows = conn.execute(
@@ -127,7 +134,7 @@ def listed(conn: sqlite3.Connection, limit: int = 100) -> list[dict[str, Any]]:
         " AS state FROM alert ORDER BY over_at IS NOT NULL, seen_at IS NOT NULL, id DESC LIMIT ?",
         (limit,),
     )
-    return [{**dict(row), "do": RULES[row["rule"]].do} for row in rows if row["rule"] in RULES]
+    return [{**dict(row), "do": _do(row)} for row in rows if row["rule"] in RULES]
 
 
 def need(conn: sqlite3.Connection) -> int:
@@ -266,12 +273,16 @@ def _errors(conn: sqlite3.Connection, run: runs.Run, now: dict[str, float]) -> I
 
 def _broke(conn: sqlite3.Connection, run: runs.Run) -> Iterator[Finding]:
     row = conn.execute(
-        "SELECT step, at_sim, at_real FROM event WHERE run_id = ? AND type = 'budget.refused'"
+        "SELECT step, summary, at_sim, at_real FROM event WHERE run_id = ? AND type = 'budget.refused'"
         " ORDER BY seq DESC LIMIT 1",
         (run.id,),
     ).fetchone()
     if row and run.state == "failed":
         words = f"Run {run.id} stopped at step {row['step']} with no money left for the next call"
+        if "the session has" in row["summary"]:  # the purse that several runs share, asked before the first call
+            aside = "set aside $0.0000" not in row["summary"]
+            why = "set aside for another run" if aside else "used up by other runs"
+            words = f"Run {run.id} could not begin: {SHARED} is {why}"
         yield Finding("money", run.id, run.id, run.session_id, row["step"], words, 1, row["at_sim"], row["at_real"])
 
 
@@ -366,7 +377,7 @@ def _silent(conn: sqlite3.Connection, now: dict[str, float]) -> Iterator[Finding
     from lab.monitor.numbers import workers
 
     for row in workers(conn) if "silent" in now else []:
-        if row["quiet"] is not None and row["quiet"] > now["silent"]:
+        if row["quiet"] is not None and row["quiet"] > now["silent"] and not row["leftover"]:
             words = f"Worker {row['id']} on run {row['run_id']} has been silent for {_long(row['quiet'])}"
             yield Finding("silent", row["id"], row["run_id"], row["session_id"], row["step"], words, row["quiet"],
                           clock.now(conn, row["session_id"]), clock.real_now())  # fmt: skip

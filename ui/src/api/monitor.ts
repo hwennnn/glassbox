@@ -16,7 +16,7 @@ export type Numbers = {
   slowest: (Place & { title: string; duration: number })[];
   guards: { guard: string; words: string; n: number }[];
   approvals: (Place & { id: string; kind: string; shown: string; waits_real: number; waits_sim: number })[];
-  workers: (Place & { id: string; pid: number; state: string; quiet: number | null; lease: number | null; lease_left: number | null })[];
+  workers: (Place & { id: string; pid: number; state: string; quiet: number | null; leftover?: boolean; lease: number | null; lease_left: number | null })[];
 };
 export type Rule = { id: string; before: string; after: string; threshold: number; normal: number; low: number; high: number; grain: number; on: boolean; do: string };
 export type Alert = Place & { id: number; rule: string; words: string; state: "fired" | "seen" | "over"; at_real: number; at_sim: number; do: string };
