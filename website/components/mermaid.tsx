@@ -6,11 +6,11 @@ import { useEffect, useId, useState } from 'react';
 // Mermaid's dark theme paints notes and edge labels mid-grey, which reads as a smudge on the
 // figure card. These keep them on the card's own surface, with the site's text colour.
 const darkSurfaces = {
-  edgeLabelBackground: '#1c1c1c',
-  noteBkgColor: '#262626',
-  noteBorderColor: '#404040',
-  noteTextColor: '#e5e5e5',
-  labelBoxBkgColor: '#262626',
+  edgeLabelBackground: '#0b1a15',
+  noteBkgColor: '#153027',
+  noteBorderColor: '#2ea27e',
+  noteTextColor: '#e4f3ec',
+  labelBoxBkgColor: '#153027',
 };
 
 /** Render a Mermaid chart in the browser, in the site's current light or dark theme. */

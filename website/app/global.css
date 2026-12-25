@@ -1,18 +1,56 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
+@import './home.css';
 
-/* One accent on a neutral base: the blue of the app (ui/src/styles/tokens.css). */
+/* Thick glass: nearly clear on its face, green at its edge. Ink for what is inside, and one colour
+   for what breaks. At night the edges carry the light. */
 :root {
-  --color-fd-primary: #1a52e0;
-  --color-fd-primary-foreground: hsl(0, 0%, 100%);
-  --color-fd-ring: #1f5eff;
+  --glass: #f4f9f6;
+  --glass-deep: #e6f1ec;
+  --ink: #0c1713;
+  --ink-soft: #47574f;
+  --edge: #0b6b50;
+  --edge-mid: #2f9a78;
+  --edge-light: #9fd6c2;
+  --hair: #c9ddd4;
+  --paper: #ffffff;
+  --break: #c4114b;
+
+  --color-fd-background: var(--glass);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--glass-deep);
+  --color-fd-muted-foreground: var(--ink-soft);
+  --color-fd-popover: #fbfdfc;
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: #fbfdfc;
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--hair);
+  --color-fd-primary: var(--edge);
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: var(--glass-deep);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: #dcebe4;
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-ring: var(--edge);
 }
 
 .dark {
-  --color-fd-primary: #92b2ff;
-  --color-fd-primary-foreground: #0c0e11;
-  --color-fd-ring: #7ba2ff;
+  --glass: #07120e;
+  --glass-deep: #0d1d17;
+  --ink: #e4f3ec;
+  --ink-soft: #9db5ab;
+  --edge: #5fe0b4;
+  --edge-mid: #2ea27e;
+  --edge-light: #14604a;
+  --hair: #1d3a30;
+  --paper: #10241d;
+  --break: #ff6f95;
+
+  --color-fd-popover: #0b1a15;
+  --color-fd-card: #0b1a15;
+  --color-fd-primary-foreground: #04110c;
+  --color-fd-accent: #153027;
 }
 
 html {
@@ -24,13 +62,19 @@ html > body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px !important;
 }
 
+.display {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: -0.03em;
+}
+
 /* Mermaid diagrams sit on a quiet card. */
 .glassbox-mermaid {
   display: block;
   margin: 1.5rem 0;
   padding: 1rem;
   border: 1px solid var(--color-fd-border);
-  border-radius: 0.75rem;
   background: var(--color-fd-card);
   overflow-x: auto;
 }
@@ -45,22 +89,4 @@ html > body[data-scroll-locked] {
 /* Samples are short and tested: show each one whole, not in a 600px scroll box. */
 figure .fd-scroll-container {
   max-height: none;
-}
-
-/* Landing page. */
-.glassbox-hero-code .fd-scroll-container {
-  font-size: 0.75rem;
-}
-
-.glassbox-hero-glow {
-  background:
-    radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklab, var(--color-fd-primary) 16%, transparent), transparent 70%);
-}
-
-.glassbox-grid-bg {
-  background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--color-fd-border) 70%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-fd-border) 70%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
 }
