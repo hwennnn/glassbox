@@ -24,5 +24,13 @@ export const cost = (n: number) => (n === 0 ? "$0" : `$${n.toFixed(4)}`);
 export const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const bytes = (n: number) => (n < 1000 ? `${n} B` : n < 1e6 ? `${(n / 1000).toFixed(1)} kB` : `${(n / 1e6).toFixed(1)} MB`);
 export const plural = (n: number, one: string, many = one + "s") => `${num(n)} ${n === 1 ? one : many}`;
+// "4.0 s", "31 s", "6 min 4 s": short enough to stand beside a bar.
+export function secs(n: number): string {
+  if (n < 0.05) return "0 s";
+  if (n < 10) return `${n.toFixed(1)} s`;
+  if (n < 59.5) return `${Math.round(n)} s`;
+  if (n < 3600) return `${Math.floor(n / 60)} min${Math.round(n % 60) ? ` ${Math.round(n % 60)} s` : ""}`;
+  return span(n);
+}
 export const words = (id: string) => id.replaceAll("_", " ").replaceAll(".", " ");
 export const show = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v, null, 2) ?? "");

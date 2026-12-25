@@ -37,7 +37,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       const small = next.some((x) => /simply done again/.test(x.summary)) ? "it did the last thing again, without looking"
         : kept ? "it read the saved answer, and did nothing twice"
           : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox first, and did not send again"
-            : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it paid again, and the bank took it for a new payment" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
+            : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it paid again, and the bank took it for a new payment" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
       return { icon: "over", text: "A new worker took over", small, part: "happened" };
     }
     case "phase.compact": { const m = /(\d+) -> (\d+) tokens/.exec(s); return m && { icon: "squeeze", text: "Memory squeezed", small: `${Number(m[1]).toLocaleString("en-GB")} to ${Number(m[2]).toLocaleString("en-GB")} tokens`, part: "saw", early: true }; }
@@ -76,14 +76,14 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
     case "dispatch.ended": return { icon: "work", text: "The worker reported back" };
     case "dispatch.refused": return { icon: "no", text: "A late report was refused", small: s, tone: "warn" };
     case "bot.file_edited": return { icon: "file", text: "You changed a file", small: s.split(" ")[0]!.replace(/:$/, "") };
-    case "bot.update_told": return { icon: "file", text: "Was told what changed", small: s.split(":")[0]!, part: "saw" };
+    case "bot.update_told": return { icon: "file", text: "Was told what changed", small: s.split(":")[0]!, part: "saw", early: true };
     case "receipts.cleared": return { icon: "squeeze", text: "It will be told its files again", small: "a squeeze may have dropped them" };
     case "reply.silent": return { icon: "chat", text: "Had nothing to say" };
     case "reply.unknown": return { icon: "ask", text: "A reply may not have arrived", small: "it is not sent again by itself", tone: "warn" };
   }
-  if (e.type.startsWith("clock.")) return { icon: "clock", text: "You moved the clock" };
   return null;
 }
+export const plainKey = (s: string) => s.replace(/\bbank:(?=\S)/g, "the account of ").replace(/(the account of [^=]+) = /, "$1 is ");
 export function finding(s: string): string {
   const all = [...s.matchAll(/NOT DONE: (.*?)\. Found: (.*?)(?:\. |\.?$)/g)].map(([, want, got]) => {
     const n = /^\d+/.exec(got!)?.[0], mail = /a mail to (\S+) is in the outbox, (\d+)/.exec(want!), paid = /^(\S+) is paid once/.exec(want!);
@@ -94,7 +94,7 @@ export function finding(s: string): string {
 
 export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<string, boolean>, told?: Told): Row[] {
   const run = r.run.id;
-  const mine = events.filter((e) => e.run_id === run || (e.run_id === null && e.type.startsWith("clock.")));
+  const mine = events.filter((e) => e.run_id === run);
   const inStep = new Map<number, LabEvent[]>();
   for (const e of mine) if (e.step !== null) inStep.set(e.step, [...(inStep.get(e.step) ?? []), e]);
   const rows: Row[] = [];
@@ -102,6 +102,10 @@ export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<strin
   for (const s of r.steps) {
     const calls = (s.inherited_from && told?.get(`${run}/${s.step}`)) || callsOf(inStep.get(s.step) ?? []);
     const did = tell(calls, s.title);
+    // The title of a step is cut to one line; the message itself is whole.
+    if (calls.some((c) => c.tool === "say") && did.icon === "chat") did.small = plainKey(inStep.get(s.step)?.find((e) => e.type === "message")?.summary ?? did.small);
+    // Until the answer is read, the title of a step is the engine's last word, and that is not for people.
+    if (!calls.length && did.icon === "note" && !s.phases.some((p) => p.name === "decide")) { did.text = s.phases.some((p) => p.name === "send") ? "Thinking" : "Getting ready"; did.small = ""; }
     const a = did.kind === "ask" && r.approvals.find((x) => x.step === s.step);
     if (a) did.small = { open: "waiting for your answer", approved: "you said yes", used: "you said yes", denied: "you said no", expired: "nobody answered in time", landed: "you said it happened", not_landed: "you said it did not", answered: "you answered" }[a.state];
     if (did.kind === "end") { const bad = r.approvals.some((x) => x.step === s.step) || s.badges.includes("check failed"); did.small = bad ? "but it was not" : ""; }

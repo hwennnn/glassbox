@@ -20,7 +20,7 @@ export function Files({ run }: { run: RunDetail }) {
       {lost && <p className="note bad"><b>The disk is gone.</b> The next worker starts from the newest copy, and the journal fills in the rest.</p>}
       {v.error && <p className="soft">{v.error}</p>}
       {v.data && !files.length && !lost && <p className="soft">{v.data.state === "asleep" ? "The disk is put away while it sleeps." : "Its disk is empty. It writes a ledger when it pays."}</p>}
-      <ul>{files.map((f) => <li key={f.path}><button aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}><span className="t">{f.path}</span><span className="side">{bytes(f.bytes)} {open === f.path ? "▾" : "▸"}</span></button>{open === f.path && (f.path === "ledger.csv" && file.data?.text ? <Ledger text={file.data.text} /> : <pre tabIndex={0}>{file.data?.text ?? file.error ?? "Reading…"}</pre>)}</li>)}</ul>
+      <ul>{files.map((f) => <li key={f.path}><button aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}><span className="t">{f.path}</span><span className="side-cell">{bytes(f.bytes)} {open === f.path ? "▾" : "▸"}</span></button>{open === f.path && (f.path === "ledger.csv" && file.data?.text ? <Ledger text={file.data.text} /> : <pre tabIndex={0}>{file.data?.text ?? file.error ?? "Reading…"}</pre>)}</li>)}</ul>
       <div className="row">
         <button className="btn line" onClick={work("Saving a copy", "checkpoint")}>Save a copy</button>
         <button className="btn line" data-tip="lose" disabled={lost} onClick={work("Losing the disk", "lose")}>Lose the disk</button>

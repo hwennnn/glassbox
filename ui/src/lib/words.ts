@@ -28,7 +28,7 @@ export function callsOf(events: LabEvent[]): Call[] {
       const c = m && (out.find((x) => x.tool === m[2] && x.state !== "done" && !x.line) ?? last(m[2]!));
       if (!m || !c) continue;
       c.line = m[3]!;
-      if (e.status === "unknown") c.state = "unknown";
+      if (e.status === "unknown" || /^UNKNOWN/.test(c.line)) c.state = "unknown";
       else if (e.status === "ok") c.state = "done";
       else if (c.state === "open") c.state = "failed";
     }
@@ -37,7 +37,7 @@ export function callsOf(events: LabEvent[]): Call[] {
 }
 export const callOf = (o: Op): Call => {
   const line = (o.result_text ?? "").split("\n")[0]!;
-  const state = /^WAITING FOR APPROVAL/.test(line) ? "held" : /^DENIED/.test(line) ? "denied" : o.phase === "unknown" ? "unknown" : o.phase === "failed" ? "failed" : o.phase === "intent" ? "open" : "done";
+  const state = /^WAITING FOR APPROVAL/.test(line) ? "held" : /^DENIED/.test(line) ? "denied" : o.phase === "unknown" || /^UNKNOWN/.test(line) ? "unknown" : o.phase === "failed" ? "failed" : o.phase === "intent" ? "open" : "done";
   return { tool: o.tool, line, state, because: "" };
 };
 
@@ -57,7 +57,7 @@ export function tell(calls: Call[], said: string): Did {
     const why = /not in our register/.test(because + line) ? "an address nobody here knows" : /account in our register/.test(because + line) ? "to an account that is not theirs" : named(because);
     return { ...base, icon: "no", text: tool === "bank_pay" ? `Was stopped from paying ${money}` : tool === "mail_send" ? "Was stopped from sending a mail" : `Was stopped: ${base.text}`, small: why, tone: "warn" };
   }
-  if (state === "unknown") return { ...base, icon: "ask", text: tool === "text_send" ? "Sent a text, and heard nothing back" : tool === "bank_pay" ? `Tried to pay ${money}, and heard nothing back` : "Sent it, and heard nothing back", small: "it may have happened", tone: "warn" };
+  if (state === "unknown") return { ...base, icon: "ask", text: tool === "say" ? "Answered you, perhaps" : tool === "text_send" ? "Sent a text, and heard nothing back" : tool === "bank_pay" ? `Tried to pay ${money}, and heard nothing back` : "Sent it, and heard nothing back", small: tool === "say" ? "nobody knows if the answer arrived" : "it may have happened", tone: "warn" };
   if (state === "failed" && /circuit open/.test(line)) return { ...base, icon: "clock", text: "Did not call: the service is still down", tone: "warn" };
   if (state === "failed") return { ...base, icon: "warn", text: `Tried to ${TRIED[tool] ?? "do it"}`, small: "it did not work", tone: "warn" };
   switch (tool) {
@@ -76,7 +76,10 @@ export function tell(calls: Call[], said: string): Did {
     case "order_get": { const m = /^ORDER (\S+) \|.*\| (.+?) \| version/.exec(line); return { ...base, icon: "look", text: m ? `Looked up order ${m[1]}` : "Looked up an order", small: m ? `it is: ${m[2]}` : "", kind: "read" }; }
     case "wait": { const m = /for a mail from (\S+?),/.exec(line); return { ...base, icon: "sleep", text: "Went to sleep", small: m ? `until ${who(m[1]!)} answers` : "until a set time", kind: "wait" }; }
     case "finish": return { ...base, icon: "done", text: "Said it was done", kind: "end" };
-    case "remember": return { ...base, icon: "memory", text: "Wrote down a fact", small: /REMEMBERED (?:bank:)?(.+?) \[/.exec(line)?.[1]?.replace(" = ", ": ") ?? "" };
+    case "remember": {
+      const small = /REMEMBERED (?:bank:)?(.+?) \[/.exec(line)?.[1]?.replace(" = ", ": ") ?? "";
+      return /\[\w+, (?!active)\w+\]/.test(line) ? { ...base, icon: "no", text: "Put a stranger’s word aside", small, tone: "warn" } : { ...base, icon: "memory", text: "Wrote down a fact", small };
+    }
     case "memory_rewrite": return { ...base, icon: "memory", text: "Rewrote its notes" };
     case "item_status": return { ...base, icon: "work", text: "Updated its list of work" };
     case "doc_search": return { ...base, icon: "search", text: "Searched the documents", small: /^No results/.test(line) ? "nothing found" : "", kind: "search" };

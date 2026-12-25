@@ -1,20 +1,27 @@
 import { createContext, useContext } from "react";
 import type { Snapshot } from "../api/live.ts";
 import type { Lab as Catalog, Lesson, RunDetail, SessionRow } from "../api/types.ts";
+import type { Details } from "../lib/details.ts";
 import type { Route } from "../lib/hooks.ts";
 import type { Part, Row, Told } from "../lib/story.ts";
+import type { Item } from "../lib/trace.ts";
 
+export type View = "lessons" | "trace" | "explore" | "shop" | "bot" | "improve" | "guide";
 // What is open on the screen but not worth an address. The guide reads it, to know what you have seen.
-export type Look = { groups: string[]; cost: boolean; diff: boolean; done: string[] }; // done: what the improve page has done
+export type Look = { groups: string[]; cost: boolean; diff: boolean; done: string[]; place: string }; // done: what the improve page has done; place: where the guide points
 export type Lab = {
   snap: Snapshot;
   route: Route;
   go: (patch: Route, replace?: boolean) => void;
+  view: View;
+  visit: (view: View) => void; // the newest run, when none is open
   catalog: Catalog | null; // lessons, and what each guard and fault means
   lesson: Lesson | null;
   variant: number;
   run: RunDetail | null; // the run in focus
   rows: Row[]; // its line of steps and events
+  items: Item[]; // the same with times and parts, as a tree
+  details: Details; // its steps in full, as far as they are read
   told: Told;
   look: Look;
   setLook: (patch: Partial<Look>) => void;

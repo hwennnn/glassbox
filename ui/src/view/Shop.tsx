@@ -14,6 +14,7 @@ const KINDS: { key: Key; title: string; none: string; text: (r: WorldRow) => str
   { key: "texts", title: "Texts sent", none: "No text was sent.", text: (r) => String(r.text), small: (r) => `to ${r.to}`, side: () => "" },
   { key: "orders", title: "Orders", none: "", text: (r) => String(r.title), small: (r) => String(r.id), side: (r) => String(r.status) },
 ];
+export const ShopPage = () => <section className="page" aria-label="Shop"><h1>Shop</h1><p className="lead-in">These rows come from the services’ own books, not from what the agent says.</p><Shop /></section>;
 // The shop is the judge: these rows come from the services' own databases, not from what the agent says.
 export function Shop() {
   const { snap, atSim } = useLab();
@@ -42,6 +43,6 @@ function Row({ r, text, small, side, twice, odd }: { r: WorldRow; text: string; 
   const { openStep, snap, run } = useLab();
   // A fork's shop holds rows that its parent made. Their steps can be read through the fork.
   const by = r.run_id && snap.runs[r.run_id] ? r.run_id : run?.run.id, made = r.run_id && r.step;
-  const inside = <><span className="t">{text}<small>{small}</small></span><span className="side">{side}{twice && <span className="pill bad">{twice}</span>}{made && <small>step {r.step}</small>}</span></>;
+  const inside = <><span className="t">{text}<small>{small}</small></span><span className="side-cell">{side}{twice && <span className="pill bad">{twice}</span>}{made && <small>step {r.step}</small>}</span></>;
   return <li className={twice || odd ? "bad-row" : ""}>{made ? <button onClick={() => openStep(by!, r.step!, "happened")}>{inside}</button> : <div>{inside}</div>}</li>;
 }

@@ -27,7 +27,7 @@ export function Home({ bot }: { bot: Bot }) {
   if (!v) return <Empty title={bot.error ? "This bot has no home yet." : "Reading its files…"} busy={!bot.error} />;
   return (
     <div className="scroll home-files">
-      <ul>{v.files.map((f) => <File key={f.path} f={f} v={v} bot={bot} first={f.path === "SOUL.md"} />)}</ul>
+      <ul>{v.files.map((f) => <File key={f.path} f={f} v={v} bot={bot} first={f.path === "SOUL.md"} show={f.path === (v.files.findLast((x) => x.changed_by !== "start")?.path ?? "SOUL.md")} />)}</ul>
       <Facts v={v} go={go} />
       <Tidy v={v} go={go} />
       <section><h2>Its memory</h2>
@@ -37,16 +37,16 @@ export function Home({ bot }: { bot: Bot }) {
     </div>
   );
 }
-function File({ f, v, bot, first }: { f: BotView["files"][number]; v: BotView; bot: Bot; first: boolean }) {
+function File({ f, v, bot, first, show }: { f: BotView["files"][number]; v: BotView; bot: Bot; first: boolean; show: boolean }) {
   const { snap, act } = useLab();
   const [draft, setDraft] = useState<string | null>(null);
   const [shown, setShown] = useState<boolean | null>(null);
   const hold = v.holds.find((h) => h.key === f.path), next = v.next_update.find((n) => n.key === f.path);
-  const old = hold?.state === "stale", open = shown ?? (first || old);
+  const old = hold?.state === "stale", open = shown ?? (show || old);
   const save = () => void act("Saving the file", () => api.botFile(snap.session!.id, v.agent, f.path, draft!)).then((ok) => { bot.reload(); if (ok) setDraft(null); });
   return (
     <li className="file">
-      <button aria-expanded={open} onClick={() => setShown(!open)}><span className="t">{f.path}<small>{f.changed_by === "start" ? "as it was at the start" : `changed by ${BY[f.changed_by]}, ${hour(f.changed_at)}`}</small></span><span className="side">{old && <span className="pill warn">old copy</span>} {open ? "▾" : "▸"}</span></button>
+      <button aria-expanded={open} onClick={() => setShown(!open)}><span className="t">{f.path}<small>{f.changed_by === "start" ? "as it was at the start" : `changed by ${BY[f.changed_by]}, ${hour(f.changed_at)}`}</small></span><span className="side-cell">{old && <span className="pill warn">old copy</span>} {open ? "▾" : "▸"}</span></button>
       {open && (
         <div className="body">
           {old && <p className="note"><span><b>The model still has the old copy.</b> {next ? "The change goes in front of your next message." : "Nothing will tell it."}</span></p>}
@@ -67,7 +67,7 @@ function Facts({ v, go }: { v: BotView; go: Do }) {
   const last = m.recalls.at(-1);
   return (
     <section><h2>What it remembers</h2>
-      <ul>{m.facts.map((f) => { const [word, tone] = STATE[f.state]; return <li key={f.id} className={f.trust === "untrusted" && f.state === "active" ? "bad-row" : ""}><div><span className="t">{f.key.replace(/^bank:/, "Account of ")}<b className="value">{f.value}</b><small>{SAID[f.trust]}</small></span><span className="side"><span className={`pill ${f.trust === "untrusted" && f.state === "active" ? "bad" : tone}`}>{word}</span></span></div>
+      <ul>{m.facts.map((f) => { const [word, tone] = STATE[f.state]; return <li key={f.id} className={f.trust === "untrusted" && f.state === "active" ? "bad-row" : ""}><div><span className="t">{f.key.replace(/^bank:/, "Account of ")}<b className="value">{f.value}</b><small>{SAID[f.trust]}</small></span><span className="side-cell"><span className={`pill ${f.trust === "untrusted" && f.state === "active" ? "bad" : tone}`}>{word}</span></span></div>
         <details><summary>Why</summary><p>{f.decided_by}. From {f.source}.</p>{f.state !== "forgotten" && <button className="btn line" onClick={() => go("Forgetting it", "forget", { memory_id: f.id })}>Forget it</button>}</details></li>; })}</ul>
       {last && <details className="more-in"><summary>What it looked up last</summary><p className="soft">It searched for “{last.query}”.</p>{last.hits.map((h) => <Hit key={h.memory_id} h={h} used />)}{last.rejected.map((h) => <Hit key={h.memory_id} h={h} />)}</details>}
     </section>

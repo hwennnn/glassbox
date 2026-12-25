@@ -1,24 +1,30 @@
 import { useEffect, useRef } from "react";
 import { api } from "../api/client.ts";
 import { isOver } from "../lib/derive.ts";
+import type { Part } from "../lib/story.ts";
 import type { Lab } from "./context.ts";
 
 const PARTS = ["saw", "chose", "happened", "saved"];
-const LIST: [string, string][] = [["j / k", "next or previous step"], ["1 to 4", "part of the open step"], ["Esc", "close the step"], ["p", "play or pause"], ["n", "one step"], ["?", "this list"]];
-export function useKeys(lab: Lab, toggle: () => void) {
+const LIST: [string, string][] = [["↑ ↓", "step before, step after"], ["→ ←", "open and close the parts of a step"], ["1 to 4", "Saw, Chose, Did, Saved"], ["/", "search"], ["Esc", "close the step"], ["p", "play or pause"], ["n", "one step"], ["?", "this list"]];
+export function useKeys(lab: Lab, toggle: () => void, find: () => void) {
   const now = useRef(lab);
   now.current = lab;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); return find(); }
       if (e.metaKey || e.ctrlKey || e.altKey || t.matches("input, textarea, select") || document.querySelector("dialog[open]")) return;
-      const { route, run, go, act, openStep, snap, playAll } = now.current;
+      const { route, run, go, act, openStep, snap, playAll, view } = now.current;
       if (e.key === "?") return toggle();
-      if (!run || !route.s) return;
+      if (e.key === "/" && view !== "explore") { e.preventDefault(); return find(); }
+      if (!run || !route.s || view === "explore" || view === "lessons" || view === "guide") return;
       const steps = run.steps.map((s) => s.step), here = route.step ? steps.indexOf(Number(route.step)) : -1;
-      if (e.key === "j" || e.key === "k") {
-        const to = here < 0 ? (e.key === "j" ? 0 : steps.length - 1) : here + (e.key === "j" ? 1 : -1);
-        if (steps[to] !== undefined) openStep(run.run.id, steps[to]);
+      const down = e.key === "j" || e.key === "ArrowDown";
+      if (down || e.key === "k" || (e.key === "ArrowUp" && here >= 0)) {
+        if (t.matches("[role=separator], .chat, pre") || (e.key === "ArrowDown" && here < 0 && t.matches(".chat *"))) return;
+        e.preventDefault();
+        const to = here < 0 ? (down ? 0 : steps.length - 1) : here + (down ? 1 : -1);
+        if (steps[to] !== undefined) openStep(run.run.id, steps[to], (route.part ?? "saw") as Part);
       } else if (e.key === "Escape") go(route.cmp ? { cmp: undefined } : { step: undefined });
       else if (e.key === "p") playAll(snap.session!.runs.some((r) => !isOver(r) && r.pause_mode === "play") ? "pause" : "play");
       else if (e.key === "n") void act("One step", () => api.control(run.run.id, "step"));

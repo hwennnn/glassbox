@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef } from "react";
 import { api } from "../api/client.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { parseInline, parsePage, place, quotedLines, quotesOf, target, type Block } from "../lib/markdown.ts";
@@ -7,21 +7,28 @@ import { useLab } from "./context.ts";
 
 // A lesson page, or a source file with the lines the page quotes. It stands beside the trace, so a place
 // that the page names can be opened while the page stays.
+type To = { doc: string; page?: string; q?: string };
 export function Page() {
   const { route, go } = useLab();
   const path = route.doc!;
+  const from = path.endsWith(".md") ? null : route.page;
+  return (
+    <Sheet title={path.endsWith(".md") ? "" : path} close={() => go({ doc: undefined, page: undefined, q: undefined })} back={from && <button className="btn line" onClick={() => go({ doc: from, page: undefined, q: undefined })}>← Back to the page</button>}>
+      <Reader path={path} go={(to) => go({ page: undefined, q: undefined, ...to })} />
+    </Sheet>
+  );
+}
+const Turn = createContext<(to: To) => void>(() => {});
+// The page itself. It stands in the side sheet and in the guide, so the place around it says where a link goes.
+export function Reader({ path, go }: { path: string; go: (to: To) => void }) {
+  const { route } = useLab();
   const text = useLoad(path, 0, () => api.source(path));
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollTo(0, 0); }, [path]);
   const from = path.endsWith(".md") ? null : route.page;
-  const shut = () => go({ doc: undefined, page: undefined, q: undefined });
   const body = text.error ? (/no page/.test(text.error) ? <Empty title="This page is not written yet." /> : <Failed what="The page" error={text.error} retry={text.reload} />)
     : text.data === null ? <Empty title="Reading the page…" busy /> : path.endsWith(".md") ? <Markdown path={path} text={text.data} /> : <Source path={path} text={text.data} page={from ?? null} />;
-  return (
-    <Sheet title={path.endsWith(".md") ? "" : path} close={shut} back={from && <button className="btn line" onClick={() => go({ doc: from, page: undefined, q: undefined })}>← Back to the page</button>}>
-      <div className="page-body" ref={box} tabIndex={0}>{body}</div>
-    </Sheet>
-  );
+  return <Turn value={go}><div className="page-body" ref={box} tabIndex={0}>{body}</div></Turn>;
 }
 
 function Markdown({ path, text }: { path: string; text: string }) {
@@ -29,7 +36,7 @@ function Markdown({ path, text }: { path: string; text: string }) {
   return <article className="md">{blocks.map((b, i) => <Part key={i} b={b} path={path} />)}</article>;
 }
 function Part({ b, path }: { b: Block; path: string }) {
-  const { go } = useLab();
+  const go = useContext(Turn);
   const words = (t: string) => <Words text={t} path={path} />;
   switch (b.kind) {
     case "heading": { const H = `h${Math.min(b.level + 1, 6)}` as "h2"; return <H>{words(b.text)}</H>; }
@@ -45,7 +52,8 @@ function Part({ b, path }: { b: Block; path: string }) {
   }
 }
 function Words({ text, path }: { text: string; path: string }) {
-  const { go, lesson, run, openStep } = useLab();
+  const { lesson, run, openStep } = useLab();
+  const go = useContext(Turn);
   return <>{parseInline(text).map((s, i) => {
     if (s.kind === "code") return <code key={i}>{s.text}</code>;
     if (s.kind === "em") return <em key={i}>{s.text}</em>;

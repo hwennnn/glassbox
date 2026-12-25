@@ -42,6 +42,11 @@ export function useRoute(): [Route, (patch: Route, replace?: boolean) => void] {
 export function useMedia(query: string): boolean {
   return useSyncExternalStore((fn) => { const m = matchMedia(query); m.addEventListener("change", fn); return () => m.removeEventListener("change", fn); }, () => matchMedia(query).matches);
 }
+// A pane that can be dragged. The width is kept for the next visit.
+export function useWidth(key: string, first: number, min: number, max: number): [number, (v: number) => void] {
+  const [v, set] = useStored(`width:${key}`, String(first));
+  return [Math.min(max, Math.max(min, Number(v) || first)), (next) => set(String(Math.round(Math.min(max, Math.max(min, next)))))];
+}
 export function useStored(key: string, first: string): [string, (v: string) => void] {
   const [v, set] = useState(() => localStorage.getItem(key) ?? first);
   return [v, (next) => { localStorage.setItem(key, next); set(next); }];

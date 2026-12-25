@@ -52,7 +52,7 @@ test("every way through every lesson has a name and a guide of 3 to 6 short line
 });
 test("the guide moves on by itself when the thing is done", () => {
   const { r, events } = lesson("2.1"), tips = guideOf(2, 1);
-  const seen: Seen = { events: [], runs: [r], asks: [], over: false, run: 0, step: null, part: "saw", groups: [], cost: false, left: "chat", done: [] };
+  const seen: Seen = { events: [], runs: [r], asks: [], over: false, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "chat", done: [] };
   assert.equal(next(tips, 0, seen), 0);
   assert.ok(next(tips, 0, { ...seen, events, asks: r.approvals, over: true }) > 0);
 });

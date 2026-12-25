@@ -45,6 +45,15 @@ export function Menu({ label, name, children, className = "btn line", right, tip
     </div>
   );
 }
+// The line between two panes. Drag it, or move it with the arrow keys.
+export function Divider({ name, at, set, sign }: { name: string; at: number; set: (v: number) => void; sign: 1 | -1 }) {
+  const from = useRef<{ x: number; at: number } | null>(null);
+  return <div className="divider" role="separator" aria-orientation="vertical" aria-label={name} aria-valuenow={at} tabIndex={0}
+    onPointerDown={(e) => { from.current = { x: e.clientX, at }; e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={(e) => { if (from.current) set(from.current.at + sign * (e.clientX - from.current.x)); }}
+    onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}
+    onKeyDown={(e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); set(at + sign * d * 24); } }} />;
+}
 export const Choice = ({ title, children, onClick, disabled }: { title: ReactNode; children?: ReactNode; onClick: () => void; disabled?: boolean }) => <button className="choice" disabled={disabled} onClick={onClick}><b>{title}</b>{children && <span>{children}</span>}</button>;
 export const Switch = ({ on, set, children, tip }: { on: boolean; set: (v: boolean) => void; children: ReactNode; tip?: string }) => <button className="switch" role="switch" aria-checked={on} data-tip={tip} onClick={() => set(!on)}><i aria-hidden="true" />{children}</button>;
 export function Tabs<T extends string>({ tabs, now, set, label }: { tabs: [T, string, ReactNode?][]; now: T; set: (t: T) => void; label: string }) {

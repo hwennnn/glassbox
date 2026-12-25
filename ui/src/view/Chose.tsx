@@ -5,16 +5,21 @@ import { BlobText, Empty } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 const SIGN = { allow: ["✓", "Allowed", ""], ask: ["?", "Asked you", "warn"], deny: ["✕", "Stopped it", "bad"] } as const;
-// The choice, what it rested on, and what code said about it. This is evidence, not the model's own story.
-export function Chose({ d }: { d: StepDetail }) {
-  const { look, setLook, go } = useLab();
-  if (!d.ops.length && !d.call) return <Empty title={d.title.startsWith("Not enough money") ? "It never got to choose. There was no money for the call." : "It has not chosen yet."} />;
+// What the choice rested on, from the records of code. The end of "Saw" and the tab "Chose" both show it.
+export function reasons(d: StepDetail) {
   const list = d.ops.map(wants);
   const ledger = list.length > 1 && d.ops[0]!.tool === "file_append" ? list.shift() : null;
   const say = list.length ? `It chose to ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]}.` : `It chose to do nothing: “${d.title}”`;
   const facts = d.why.rules_matched.map((r) => { const b = d.context?.blocks.find((x) => x.no === r.from_block); return { text: r.text, group: b && groupOf(b.layer) }; }).filter((x, i, all) => all.findIndex((y) => y.text === x.text && y.group === x.group) === i);
   const rules = d.why.policy.filter((p) => p.rule !== "harmless" && p.rule !== "default").filter((p, i, all) => all.findIndex((y) => y.because === p.because) === i)
     .filter((p, _, all) => !/nobody was asked yet/.test(p.because) || all.filter((y) => y.verdict === "ask").length === 1); // the limit already says why
+  return { ledger, say, facts, rules };
+}
+// The choice, what it rested on, and what code said about it. This is evidence, not the model's own story.
+export function Chose({ d }: { d: StepDetail }) {
+  const { look, setLook, go } = useLab();
+  if (!d.ops.length && !d.call) return <Empty title={d.title.startsWith("Not enough money") ? "It never got to choose. There was no money for the call." : "It has not chosen yet."} />;
+  const { ledger, say, facts, rules } = reasons(d);
   const seen = (key: string) => { setLook({ groups: look.groups.includes(key) ? look.groups : [...look.groups, key] }); go({ part: "saw" }, true); };
   const denied = d.ops.map(callOf).some((c) => c.state === "denied");
   const others = [...new Set(d.why.alternatives.map((a) => a.action))];
@@ -33,7 +38,7 @@ export function Chose({ d }: { d: StepDetail }) {
     </>
   );
 }
-const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+export const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
 export function because(s: string): string {
   const was = /was for something else \(amount: (\d+) -> (\d+)\)/.exec(s), gbp = (p: string) => `£${(Number(p) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
   if (was) return `your yes was for ${gbp(was[1]!)}, and this is ${gbp(was[2]!)}`;

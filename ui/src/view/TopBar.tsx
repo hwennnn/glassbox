@@ -2,32 +2,40 @@ import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { ControlAction } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
-import { when } from "../lib/format.ts";
+import { day, hour } from "../lib/format.ts";
 import { orderOf, wayOf } from "../lib/guides.ts";
 import { Choice, Menu } from "./bits.tsx";
-import { useLab } from "./context.ts";
+import { doing } from "./Agent.tsx";
+import { useLab, type View } from "./context.ts";
 
-const HOME = { s: undefined, run: undefined, step: undefined, part: undefined, left: undefined, cmp: undefined, view: undefined, doc: undefined, page: undefined, q: undefined, v: undefined, sheet: undefined };
+const TITLE: Record<View, string> = { lessons: "Lessons", trace: "Trace", explore: "Explore", shop: "Shop", bot: "Bot", improve: "Improve", guide: "Guide" };
 export function TopBar({ openKeys }: { openKeys: () => void }) {
-  const { snap, route, go, atSim, setAt } = useLab();
-  const s = route.s ? snap.session : null;
+  const { snap, route, view, atSim, setAt } = useLab();
+  const s = route.s && !["lessons", "guide", "explore"].includes(view) ? snap.session : null;
   return (
     <header className="top">
-      <button className="logo" onClick={() => go(HOME)}>Glassbox</button>
-      {s && <Picker />}
+      {s ? <Picker /> : <b>{TITLE[view]}</b>}
+      {s && <Doing />}
       <span className="grow" />
       {s && <Drive />}
-      <span className="grow" />
-      {s && (atSim === null ? <time className="clock">{when(s.clock.now)}</time> : <button className="btn warn" onClick={() => setAt(null)}>Back to now</button>)}
-      {!route.s && <button className="btn" onClick={() => go({ doc: "docs/README.md" })}>How it works</button>}
+      {s && (atSim === null ? <time className="clock">{day(s.clock.now)}, {hour(s.clock.now)}</time> : <button className="btn warn" onClick={() => setAt(null)}>Back to now</button>)}
       <More openKeys={openKeys} />
     </header>
   );
 }
+// The word beside the lesson: what is it doing, for somebody who looks up from other work.
+function Doing() {
+  const { snap, rows, lesson, run } = useLab();
+  const own = lesson?.view === "bot" ? snap.runs[snap.session!.runs[0]?.id ?? ""] : run;
+  if (!own) return null;
+  const many = snap.session!.runs.length > 8, over = snap.session!.runs.filter(isOver).length;
+  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own.run, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
+  return <span className={`pill ${tone}`} role="status">{word}</span>;
+}
 function Picker() {
   const { lesson, variant, catalog, startLesson } = useLab();
   return (
-    <Menu className="lesson" name="Lesson" label={lesson ? <>Lesson {lesson.n} <b>{lesson.title}</b> ▾</> : <>Choose a lesson ▾</>}>
+    <Menu className="lesson" name="Lesson" label={lesson ? <><b>Lesson {lesson.n}</b> {lesson.title} ▾</> : <>Choose a lesson ▾</>}>
       {(close) => (
         <div className="picker">
           {lesson && lesson.variants.length > 1 && <><h3>Ways to run it</h3>{orderOf(lesson.n, lesson.variants.length).map((i) => <button key={i} className="pick" aria-current={i === variant ? "true" : undefined} onClick={() => { close(); void startLesson(lesson.id, i); }}>{wayOf(lesson.n, i, lesson.variants[i]!.name)}</button>)}<h3>Lessons</h3></>}

@@ -23,7 +23,7 @@ export function Happened({ d }: { d: StepDetail }) {
 }
 // One action should leave one row in the shop. The services keep their own books, so they know better.
 export const timesDone = (w: World | null, op: string) => (w ? [...w.bank, ...w.mail, ...w.texts].filter((r) => r.op_id === op).length : 0);
-const HOW: Record<string, string> = { "settle unknown": "It was cut off halfway, so the new worker asked the bank.", "find in outbox": "It was cut off halfway, so the new worker looked in the outbox. The mail was there.", "a person said it happened": "Nobody could look, so you were asked. You said it happened.", "a person said it did not happen, so it was done now": "You said it had not happened, so it was done now." };
+const HOW: Record<string, string> = { "settle say": "It was cut off while it answered. Nobody can ask the chat if the answer arrived, so it is marked as unknown, and it is not sent again.", "settle unknown": "It was cut off halfway, so the new worker asked the bank.", "find in outbox": "It was cut off halfway, so the new worker looked in the outbox. The mail was there.", "a person said it happened": "Nobody could look, so you were asked. You said it happened.", "a person said it did not happen, so it was done now": "You said it had not happened, so it was done now." };
 function One({ o, d }: { o: Op; d: StepDetail }) {
   const { snap, go } = useLab();
   const c = callOf(o), did = tell([c], d.title);
@@ -35,7 +35,7 @@ function One({ o, d }: { o: Op; d: StepDetail }) {
       <span className="ic"><Icon name={did.icon} /></span>
       <div><p><b>{did.kind === "read" || did.kind === "note" || c.state !== "done" ? cap(wants(o)) : did.text}</b>{did.kind === "pay" && c.state === "done" && `, ${did.small}`}{tag && <span className={`pill ${tag[1]}`}>{tag[0]}</span>}</p>
         {o.how && <p className="soft">{HOW[o.how] ?? sentence(o.how)}</p>}
-        {twice > 1 && <p className="bad">The shop has this {twice} times, from one action. <button className="link" onClick={() => go({ left: "shop" }, true)}>Look in the shop</button></p>}
+        {twice > 1 && <p className="bad">The shop has this {twice} times, from one action. <button className="link" onClick={() => go({ view: "shop" })}>Look in the shop</button></p>}
         <details><summary>Details</summary><dl className="kv">{Object.entries((o.args ?? {}) as Record<string, unknown>).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === "object" ? JSON.stringify(v) : String(v)}{k === "amount" && " pence"}</dd></div>)}<div><dt>operation</dt><dd>{o.op_id}</dd></div>{rows > 0 && <div><dt>made in the shop</dt><dd>{o.world_rows.join(", ")}</dd></div>}</dl>{o.result_text !== null && <pre tabIndex={0}>{o.result_text}</pre>}</details></div>
     </article>
   );

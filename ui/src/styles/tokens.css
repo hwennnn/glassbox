@@ -1,20 +1,22 @@
-/* Two themes. Blue means "press this" or "this is open". Amber and red mean trouble, always with a word.
+/* Two themes of equal weight. Blue is the open thing and the thing to press. Red is failure, and only that.
    The five context colours differ in lightness too, and their names always stand beside them. */
 :root {
-  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --bg: #eef0f3; --panel: #fff; --up: #fff; --sunk: #f6f7f9; --ink: #15181e; --soft: #5b6472; --faint: #667080; --line: #e3e6eb; --edge: #c3c9d3;
-  --accent: #1f5eff; --accent-ink: #1a52e0; --accent-bg: #eaf0ff;
-  --rules: #5d6b82; --sum: #c98a12; --hist: #4f86d9; --facts: #1b9a72; --task: #d9573f;
-  --warn: #8f5700; --warn-bg: #fff4dc; --bad: #b92c2c; --bad-bg: #fdeaea; --good: #16704f; --good-bg: #e4f5ee;
-  --shade: 0 8px 30px rgb(20 28 44 / .16);
+  --panel: #fff; --side: #f7f8fa; --sunk: #f4f5f7; --hover: #f0f2f5; --up: #fff; --ink: #14171c; --soft: #565f6d; --faint: #69727f; --line: #e5e8ec; --edge: #c5cbd4;
+  --accent: #1f5eff; --accent-ink: #1a52e0; --accent-bg: #e9f0ff;
+  --model: #3b6fe0; --tool: #d98a1f; --person: #14917a; --sys: #7a8596;
+  --rules: #6b7890; --sum: #cf9417; --hist: #4f86d9; --facts: #1b9a72; --task: #d9573f;
+  --warn: #8a5800; --warn-bg: #fff3d9; --bad: #c22f2f; --bad-bg: #fdecec; --good: #14724a; --good-bg: #e4f5ec;
+  --shade: 0 12px 40px rgb(20 28 44 / .18);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #0e1013; --panel: #171a1f; --up: #323943; --sunk: #1e2228; --ink: #eceff4; --soft: #a5aebb; --faint: #929cab; --line: #2a2f37; --edge: #454d59;
-  --accent: #7ba2ff; --accent-ink: #9bb8ff; --accent-bg: #1d2a4a;
-  --rules: #8391a8; --sum: #e0a83a; --hist: #6d9fea; --facts: #3dbb91; --task: #ee7b65;
-  --warn: #f0b64a; --warn-bg: #33280f; --bad: #f58a8a; --bad-bg: #3a1c1e; --good: #5fd0a5; --good-bg: #15332a;
-  --shade: 0 10px 36px rgb(0 0 0 / .55);
+  --panel: #111317; --side: #0c0e11; --sunk: #1a1d23; --hover: #1e2229; --up: #2b313b; --ink: #e9ecf1; --soft: #a3acb9; --faint: #8a94a2; --line: #262a31; --edge: #434a56;
+  --accent: #7ba2ff; --accent-ink: #92b2ff; --accent-bg: #1a2744;
+  --model: #6d97f5; --tool: #e2a24a; --person: #3cb99f; --sys: #8b95a5;
+  --rules: #8a97ad; --sum: #e0ac45; --hist: #6d9fea; --facts: #3dbb91; --task: #ee7b65;
+  --warn: #efb850; --warn-bg: #30260f; --bad: #f07272; --bad-bg: #341a1c; --good: #4cc38a; --good-bg: #12301f;
+  --shade: 0 14px 44px rgb(0 0 0 / .6);
   color-scheme: dark;
 }

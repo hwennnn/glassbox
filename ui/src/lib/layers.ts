@@ -16,11 +16,11 @@ export function groupsOf(c: StepContext): Group[] {
     const steps = [...new Set(blocks.flatMap((b) => { const m = /^Step (\d+)/.exec(b.title); return m ? [Number(m[1])] : []; }))];
     const has = (layer: string) => blocks.filter((b) => b.layer === layer).length;
     const say = {
-      rules: has("home") ? "Who it is, its own files, and its tools" : "Who it is, and the tools it may use",
-      sum: covered.length ? `Stands in for steps ${Math.min(...covered)} to ${Math.max(...covered)}` : "Stands in for the oldest steps",
-      hist: !steps.length ? "What was said so far" : steps.length === 1 ? `Step ${steps[0]}, word for word` : `Steps ${steps[0]} to ${steps.at(-1)}, word for word`,
-      facts: [has("pinned") && "amounts, limits and accounts, copied by code", has("memory") && "what it remembers", has("evidence") && "older pieces, found again"].filter(Boolean).join("; ").replace(/^./, (x) => x.toUpperCase()),
-      task: blocks.some((b) => b.layer === "plan") ? "The goal, the plan, the money left" : "The goal, and the money left",
+      rules: has("home") ? "who it is, its files, its tools" : "who it is, its tools",
+      sum: covered.length ? `for steps ${Math.min(...covered)} to ${Math.max(...covered)}` : "for the oldest steps",
+      hist: !steps.length ? "what was said so far" : steps.length === 1 ? `step ${steps[0]}, word for word` : `${steps[0]} to ${steps.at(-1)}, word for word`,
+      facts: [has("pinned") && "amounts and limits, copied by code", has("memory") && "what it remembers", has("evidence") && "older pieces, found again"].filter(Boolean).join("; "),
+      task: blocks.some((b) => b.layer === "plan") ? "goal, plan, money left" : "goal, money left",
     }[key];
     const fresh = key === "sum" && blocks.some((b) => b.changed === "new") ? "new" : blocks.some((b) => b.changed !== "same") ? "changed" : "";
     return [{ key, name: GROUPS[key], say, tokens: sum(blocks), blocks, cached: sum(blocks.filter((b) => b.cache === "read")), fresh }];
@@ -35,5 +35,7 @@ export function blockName(b: Block): string {
   if (b.layer === "pinned") return "Copied by code";
   const m = /^(Step \d+): (.*)/.exec(b.title);
   if (!m) return b.title.replace(/^Summary c\d+$/, "The summary").replace(/^Evidence .*/, "Found again");
-  return m[2] === "reply" || m[2] === "Reply" ? `${m[1]}, what it said` : m[2] === "owner" ? `${m[1]}, from you` : `${m[1]}, what came back from ${m[2]!.replaceAll("_", " ")}`;
+  if (/^Message from owner/.test(m[2]!)) return `${m[1]}, what you wrote`;
+  if (/ changed$/.test(m[2]!)) return `${m[1]}, the news that ${m[2]}`;
+  return m[2] === "reply" || m[2] === "Reply" ? `${m[1]}, what it said` : m[2] === "owner" ? `${m[1]}, from you` : `${m[1]}, what came back from ${m[2] === "say" ? "the chat" : m[2]!.replaceAll("_", " ")}`;
 }

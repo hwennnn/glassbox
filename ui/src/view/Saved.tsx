@@ -38,7 +38,7 @@ export function Saved({ d }: { d: StepDetail }) {
   return (
     <>
       <ul className="saved">{rows.map((r, i) => <li key={i}><span className="ic"><Icon name={r.icon} /></span><div><p><b>{r.text}</b>{r.now !== undefined && <span className="change">{r.was !== undefined && <><s>{r.was}</s> → </>}{r.now}</span>}</p>{r.more?.map((m, j) => <p key={j} className="soft">{m}</p>)}{r.long && <details><summary>Read it</summary><p className="long">{r.long}</p></details>}</div></li>)}</ul>
-      <p><button className="link" onClick={() => { setAt(end); go({ left: "shop" }, true); }}>Show the shop as it was after this step</button></p>
+      <p><button className="link" onClick={() => { setAt(end); go({ view: "shop" }); }}>Show the shop as it was after this step</button></p>
       <details className="more-in"><summary>Show rows</summary><table><thead><tr><th>Table</th><th>Row</th><th>Before</th><th>After</th></tr></thead><tbody>{d.saved.map((s, i) => <tr key={i}><td>{s.table}</td><td>{s.key}</td><td>{cell(s.before)}</td><td>{cell(s.after)}</td></tr>)}</tbody></table></details>
     </>
   );

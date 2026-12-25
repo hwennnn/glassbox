@@ -4,7 +4,7 @@ import type { Approval, RunDetail } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
 import { money, when } from "../lib/format.ts";
 import { sayNext } from "../lib/guides.ts";
-import { buildActs, buildLine, finding, type Act } from "../lib/story.ts";
+import { buildActs, buildLine, finding, plainKey, type Act } from "../lib/story.ts";
 import { callsOf, named } from "../lib/words.ts";
 import { Icon } from "./bits.tsx";
 import { because } from "./Chose.tsx";
@@ -13,7 +13,7 @@ import { useLab } from "./context.ts";
 
 type Item = Act | { kind: "me" | "it"; key: string; seq: number; text: string; note?: string; step?: number } | { kind: "ask"; key: string; seq: number; ask: Approval };
 export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
-  const { snap, told, act, lesson, variant } = useLab();
+  const { snap, told, act, lesson, variant, look } = useLab();
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const items = useMemo(() => {
@@ -23,7 +23,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
     for (const e of snap.events) {
       if (e.run_id !== null && e.run_id !== run.run.id) continue;
       if (e.type === "owner.said" || (e.type === "message" && e.actor === "owner")) out.push({ kind: "me", key: `e${e.seq}`, seq: e.seq, text: e.summary });
-      else if (e.type === "message" && e.actor === "bot") out.push({ kind: "it", key: `e${e.seq}`, seq: e.seq, text: e.summary, step: e.step ?? undefined });
+      else if (e.type === "message" && e.actor === "bot") out.push({ kind: "it", key: `e${e.seq}`, seq: e.seq, text: plainKey(e.summary), step: e.step ?? undefined });
       else if (e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary)) out.push({ kind: "me", key: `e${e.seq}`, seq: -1e9 + 1, text: e.summary.slice(7) });
     }
     for (const m of snap.world?.mail ?? []) if (m.run_id === run.run.id && m.step && /^owner@/.test(String(m.to))) out.push({ kind: "it", key: `m${m.id}`, seq: at(m.step) + 0.1, text: String(m.body ?? ""), note: `By mail: ${m.subject}`, step: m.step });
@@ -41,14 +41,15 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
   }, [items.length]);
   const name = bot ? titled(run.run.agent) : "the bookkeeper", closed = snap.session!.stopped || (!bot && isOver(run.run));
   const send = async (t: string) => { if (t.trim() && (await act("Sending the message", () => api.message(snap.session!.id, run.run.id, t.trim())))) setText(""); };
-  const hint = bot && lesson ? sayNext(lesson.n, variant, items.filter((i) => i.kind === "me").length) : null;
+  // Only when the guide asks for it: two quick presses must not send two messages.
+  const hint = bot && lesson && /^(say|free)$/.test(look.place) ? sayNext(lesson.n, variant, items.filter((i) => i.kind === "me").length) : null;
   return (
     <>
       <div className="chat" ref={box} tabIndex={0} aria-label="Chat"><div>
         {items.map((i) => (i.kind === "act" ? <Did key={i.key} a={i} /> : i.kind === "ask" ? <Ask key={i.key} a={i.ask} /> : <Said key={i.key} i={i} run={run.run.id} />))}
         {!items.length && <p className="soft">Nothing was said yet. You own the shop, and {name} works for you.</p>}
       </div></div>
-      {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} …and three more.` : hint}</button>}
+      {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, eight in all.` : hint}</button>}
       <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
@@ -59,12 +60,12 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
 }
 function Did({ a }: { a: Act }) {
   const { openStep } = useLab();
-  const inside = <><Icon name={a.icon} /><span><b>{a.text}</b>{a.more}</span>{a.from > 0 && <span className="r">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
+  const inside = <><Icon name={a.icon} /><span><b>{a.text}</b>{a.more}</span>{a.from > 0 && <span className="ref">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
   return a.from > 0 ? <button className={`act ${a.tone}`} onClick={() => openStep(a.run, a.from)}>{inside}</button> : <p className={`act ${a.tone}`}>{inside}</p>;
 }
 function Said({ i: { kind, text, note, step }, run }: { i: { kind: "me" | "it"; text: string; note?: string; step?: number }; run: string }) {
   const { openStep } = useLab();
-  return <article className={kind} aria-label={kind === "me" ? "You" : "The agent"}>{note && <small>{note}</small>}{text}{step && <button className="r" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
+  return <article className={kind} aria-label={kind === "me" ? "You" : "The agent"}>{note && <small>{note}</small>}{text}{step && <button className="ref" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
 }
 
 const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "Nobody answered in time", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
@@ -85,7 +86,7 @@ function Ask({ a }: { a: Approval }) {
   const why = useMemo(() => callsOf(snap.events.filter((e) => e.run_id === a.run_id && e.step === a.step)).find((c) => c.state === "held")?.because ?? "", [snap.events, a.run_id, a.step]);
   const limit = /is over (£[\d,]+)\.00/.exec(why)?.[1];
   const q = question(a, `${limit ? `It is over your ${limit} limit.` : ""}${/was for something else/.test(why) ? `\n${cap(because(why.replace(/^.*?decides\. /, "")))}.` : ""}`.trim());
-  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{DONE[a.state]}</b>{q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="r">step {a.step}</span></button>;
+  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{DONE[a.state]}</b>{q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
   const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined));
   const button = (d: Parameters<typeof api.decide>[1], name: string, main = false) => <button className={main ? "btn pri" : "btn line"} disabled={atSim !== null || (d === "answer" && !answer.trim())} onClick={decide(d)}>{name}</button>;
   return (

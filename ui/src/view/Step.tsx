@@ -4,7 +4,7 @@ import type { Op, StepDetail } from "../api/types.ts";
 import { hour, num, plural } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
-import type { Part } from "../lib/story.ts";
+import { plainKey, type Part } from "../lib/story.ts";
 import { callOf, named, tell, wants, who } from "../lib/words.ts";
 import { Empty, Failed } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -19,7 +19,7 @@ export function useStep(run: string | null, step: number) {
   const version = run ? snap.runs[run]?.steps.find((s) => s.step === step)?.last_seq : 0;
   return useLoad(run && step > 0 ? `${run}/${step}` : null, version, () => api.step(run!, step));
 }
-const PARTS: [Part, string][] = [["saw", "What it saw"], ["chose", "What it chose"], ["happened", "What happened"], ["saved", "What was saved"]];
+const PARTS: [Part, string][] = [["saw", "Saw"], ["chose", "Chose"], ["happened", "Did"], ["saved", "Saved"]];
 
 // A step is a story in four parts, always in the same order.
 export function Step({ runId, step }: { runId: string; step: number }) {
@@ -38,8 +38,8 @@ export function Step({ runId, step }: { runId: string; step: number }) {
       <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
         <span className="hop"><button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
-      <div className="flow" role="tablist" aria-label="Parts of the step">
-        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" onClick={() => go({ part: id }, true)}><b>{name}</b><span>{under[id]}</span></button>)}
+      <div className="tabs" role="tablist" aria-label="Parts of the step">
+        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" title={under[id]} onClick={() => go({ part: id }, true)}>{name}{/failed|twice|refused|held|nobody|no money|did not/.test(under[id]) && <small> {under[id]}</small>}</button>)}
       </div>
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
@@ -66,9 +66,10 @@ function outcome(d: StepDetail): string {
 // One sentence under the title. Usually the model's own words; when the rules stepped in, what they did.
 function gloss(d: StepDetail, o?: Op) {
   const a = (o?.args ?? {}) as Record<string, string>, c = o && callOf(o);
-  if (broke(d)) return "The engine stopped it before it could call the model.";
+  if (!d.call) return broke(d) ? "The engine stopped it before it could call the model." : "It is still at work on this step.";
   if (c?.state === "held") return `The agent wanted to pay ${a.payee}. The rules stopped it.`;
   if (c?.state === "denied") return o!.tool === "mail_send" ? `The agent wanted to write to ${who(a.to ?? "")}. The rules stopped it.` : `The agent wanted to pay ${a.payee} on account ${a.iban}. The rules stopped it.`;
+  if (o?.tool === "say" && a.text) return <>It said: “{plainKey(a.text)}”</>;
   return <>It said: “{named(d.title).replace(/\.$/, "")}.”</>;
 }
 // What stands behind the unusual part of a step. Every step also has "step" and "context", so those are the fallback.
