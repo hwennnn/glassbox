@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { LabEvent, RunDetail, World, WorldRow } from "../src/api/types.ts";
 import { endOf } from "../src/lib/ends.ts";
 import type { Facts } from "../src/lib/facts.ts";
-import { guideOf, type Seen } from "../src/lib/guides.ts";
+import { guideOf, next, type Seen } from "../src/lib/guides.ts";
 import { buildLine } from "../src/lib/story.ts";
 
 let seq = 0;
@@ -60,4 +60,17 @@ test("the steps show the contract, the note, the verdict, and that a shift is no
 test("a worker that failed did not report back", () => {
   const texts = buildLine(run("r1"), [event("dispatch.ended", "disp1: failed: run r2 is failed", { step: null })], {}).map((r) => r.text);
   assert.equal(texts.at(-1), "The worker failed");
+});
+test("lesson 20 answered before the new program came is neither praised nor blamed", () => {
+  const f: Facts = { events: [event("run.done", "Done: 3 of 3 checks hold in the world")], runs: [run("r1")], world: world({ orders: [row("ORD-77", "r1:4:0", { status: "paid" })] }) };
+  const early = endOf(20, f, none);
+  assert.equal(early.ok, null);
+  assert.match(early.say, /You answered before the new program went live.*Start again/);
+  assert.equal(endOf(20, { ...f, events: [event("program.released", "Program 2 is live"), ...f.events] }, none).ok, true);
+});
+test("a run that you stopped gets no verdict, and the guide shows nothing more of it", () => {
+  const f: Facts = { events: [event("run.cancelled", "Cancelled.")], runs: [run("r1", "cancelled")], world: world({ orders: [row("ORD-77", null, { status: "late" })] }) };
+  for (const lesson of [2, 20, 21]) assert.deepEqual(endOf(lesson, f, none), { say: "You stopped it, so there is no result to judge. Start again to see it to the end.", ok: null });
+  const tips = guideOf(20, 0), seen: Seen = { ...f, asks: [], over: true, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "", done: [] };
+  assert.equal(next(tips, 1, seen), tips.length);
 });

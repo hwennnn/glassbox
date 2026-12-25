@@ -83,3 +83,18 @@ test("a tool that this app does not know never hides one that it does", () => {
   assert.equal(tell([call("brand_new", "OK"), call("order_set", "ORDER ORD-61 | paper | Dockside Paper | moved | version 2")], "x").text, "Changed order ORD-61");
   assert.equal(tell([call("skill_write", "NOT TAKEN: It breaks a case. Write it better, or leave it.")], "x").text, "Wrote a new skill, and it was refused");
 });
+test("a worker that read the journal back and crashed did not go on", () => {
+  const s = said["2.1"]!, r = run(Object.values(s.runs)[0]!), last = s.events.findLast((e) => e.type === "phase.result" && e.status === "skipped")!;
+  const crash = { ...last, type: "worker.crashed", summary: "w-2 crashed: DoesNotFit: text_send", status: "fail" } as LabEvent;
+  const names = (events: LabEvent[]) => spansIn(buildTrace(r, events, buildLine(r, events, s.guards), s.guards)).filter((x) => x.back).map((x) => x.text);
+  assert.ok(names(s.events).includes("Read it back, then went on"));
+  const broken = names(s.events.flatMap((e) => (e === last ? [e, crash] : [e])));
+  assert.ok(broken.includes("Read it back, and could not go on") && !broken.includes("Read it back, then went on"));
+});
+test("a job that was taken back whole is not told as a failure", () => {
+  const { r, items } = tree("2.1"), failed = { ...r, run: { ...r.run, state: "failed" as const } };
+  const head = (outcome: "taken_back" | null) => glanceOf({ ...failed, run: { ...failed.run, outcome } }, items, null);
+  assert.equal(head(null).tone, "bad");
+  assert.equal(head("taken_back").tone, "");
+  assert.match(head("taken_back").head, /^Not done, all taken back/);
+});

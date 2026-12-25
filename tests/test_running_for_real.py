@@ -153,3 +153,20 @@ def test_what_is_still_broken_comes_back_to_the_shelf_after_three_more_tries(lab
     game.run()
     assert len(lab.seen(game, "worker.crashed")) == 5 and len(lab.seen(game, "run.shelved")) == 1
     assert set(game.states().values()) == {"done"} and len(game.world()["payment"]) == 3
+
+
+# --- how it ends, in one word that every page reads ---
+
+
+def test_a_clean_undo_has_an_outcome_of_its_own():
+    assert [r.outcome for r in run(21, 3)["runs"]] == ["taken_back"]
+
+
+@pytest.mark.parametrize(("number", "variant"), [(21, 1), (21, 2), (20, 1), (20, 2)])
+def test_nothing_else_is_called_taken_back(number, variant):
+    assert [r.outcome for r in run(number, variant)["runs"]] == [None]
+
+
+def test_money_that_came_back_twice_is_not_told_as_a_payment_below_nothing():
+    trace = run(21, 2)["trace"]
+    assert "£180.00 was paid back twice" in trace and "£-180.00 is paid" not in trace

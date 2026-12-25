@@ -15,7 +15,7 @@ export const isBroken = (p: Purse | null) => !!p && p.used > p.limit;
 export const brokenSay = (p: Purse) => `The limit is broken: ${p.runs > 1 ? "the runs spent" : "it spent"} ${cost(p.used)}${p.runs > 1 ? " together" : ""}, and ${cost(p.limit)} was allowed.`;
 
 const WEIGHT: Record<Mark["look"], number> = { bad: 5, ok: 4, ask: 3, warn: 2, "": 1, sleep: 1 };
-const ENDS = /^(Finished|Gave up|Out of money|You stopped it|This shift is over|Asleep now)/;
+const ENDS = /^(Finished|Not done, all taken back|The job was not done|Gave up|Out of money|You stopped it|This shift is over|Asleep now)/;
 export function glanceOf(r: RunDetail, items: Item[], world: World | null, most = 7, purse: Purse | null = null): Glance {
   const all: (Mark & { at: number; own: number })[] = [], quiet = new Set<number>();
   let count = 0;
@@ -44,7 +44,7 @@ function headOf(r: RunDetail, items: Item[], world: World | null, purse: Purse |
   if (isBroken(purse)) return { tone: "bad", head: say(brokenSay(purse!), `${r.run.state === "done" ? `${text || "Finished"}` : "This run goes on"} all the same.`, made) };
   switch (r.run.state) {
     case "done": return { tone: end?.type === "event" && (end.look === "warn" || end.look === "bad") ? "warn" : "good", head: say(`${text || "Finished"}.`, made, why && `${why.charAt(0).toUpperCase()}${why.slice(1)}.`) };
-    case "failed": return { tone: "bad", head: say(`${text || "It gave up"}${why ? `: ${why}` : ""}.`, made) };
+    case "failed": if (r.run.outcome === "taken_back") return { tone: "", head: say(`Not done, all taken back${why ? `: ${why}` : ""}.`, made) }; return { tone: "bad", head: say(`${text || "It gave up"}${why ? `: ${why}` : ""}.`, made) };
     case "cancelled": return { tone: "", head: say("You stopped it.", made) };
     case "needs_you": return { tone: "warn", head: say(r.approvals.some((a) => a.state === "open") ? "It waits for your answer." : "It stopped, and needs a person.", made) };
     case "parked": return { tone: "", head: say("Asleep. Nothing runs, and nothing is paid for.", made) };

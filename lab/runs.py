@@ -60,6 +60,7 @@ class Run:
     budget_held: float
     wake_at: float | None
     wait_reason: str | None
+    outcome: str | None  # 'taken_back': the job was not done, and everything that it did was undone
     config_version: str
     parent_run_id: str | None
     forked_at_step: int | None

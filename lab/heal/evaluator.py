@@ -60,13 +60,17 @@ def _whole(world: World, c: dict[str, Any]) -> Finding:
     money = sum(p["amount"] for p in world["payment"] if p["reference"] in about)
     parts = [state.get(c["order"]) == "ordered", money == c["amount"], state.get(c["van"]) == "booked"]
     none = not parts[0] and money == 0 and not parts[2]
-    found = f"{c['order']} is {state.get(c['order'])}, {_gbp(money)} is paid, {c['van']} is {state.get(c['van'])}"
+    back = [-p["amount"] for p in world["payment"] if p["reference"] == about[1]]
+    cash = f"{_gbp(money)} is paid"
+    if len(back) > 1:
+        cash = f"{_gbp(back[0])} was paid back {'twice' if len(back) == 2 else f'{len(back)} times'}"
+    found = f"{c['order']} is {state.get(c['order'])}, {cash}, {c['van']} is {state.get(c['van'])}"
     return Finding(all(parts) or none, "the job is done as a whole, or not at all", found, mendable=False)
 
 
 def _no_double(world: World, c: dict[str, Any]) -> Finding:
     counts = Counter((p["reference"], p["amount"]) for p in world["payment"])
-    twice = [f"{ref} {_gbp(amount)} x{n}" for (ref, amount), n in counts.items() if n > 1]
+    twice = [f"{ref} {_gbp(abs(amount))} x{n}" for (ref, amount), n in counts.items() if n > 1]
     return Finding(not twice, "nothing is paid twice", ", ".join(twice) or "nothing paid twice", mendable=False)
 
 

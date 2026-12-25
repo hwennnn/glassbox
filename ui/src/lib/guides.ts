@@ -524,6 +524,7 @@ const plan = (s: Seen) => `${s.world?.orders.filter((o) => o.status === "moved")
 export const guideOf = (lesson: number, variant: number): Tip[] => G[`${lesson}.${variant}`] ?? [];
 // Goes past every line that is done. It never goes back: what you have seen, you have seen.
 export function next(tips: Tip[], from: number, seen: Seen): number {
+  if (seen.runs[0]?.run.state === "cancelled") return tips.length; // you stopped it: nothing more will come to look at
   let i = from;
   while (i < tips.length && tips[i]!.done(seen)) i++;
   return i;

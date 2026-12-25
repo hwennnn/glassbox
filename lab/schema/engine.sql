@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS run(
     budget_held REAL NOT NULL DEFAULT 0,        -- what this run still holds of the session's shared money
     wake_at REAL,
     wait_reason TEXT,
+    outcome TEXT,                               -- 'taken_back': not done, and everything it did was undone
     config_version TEXT NOT NULL DEFAULT 'v1',
     parent_run_id TEXT,
     forked_at_step INTEGER,

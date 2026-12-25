@@ -21,6 +21,7 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     for file in sorted(SCHEMA_DIR.glob("*.sql")):
         load(conn, file.read_text())
     _add_column(conn, "worker", "beat_at", "REAL")
+    _add_column(conn, "run", "outcome", "TEXT")
     _add_column(conn, "event", "worker", "TEXT")
     _add_column(conn, "model_call", "prices_json", "TEXT")
     if old_journal:

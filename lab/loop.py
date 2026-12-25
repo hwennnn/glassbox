@@ -85,6 +85,7 @@ class Worker:
         self.conn, self.run = conn, run
         self.session = runs.get_session(conn, run.session_id)
         self.cfg = config.load(conn, self.session, run)
+        self.outcome: str | None = None  # how the job ended, when the state alone does not say it
         self.program = programs.choose(conn, self.session, run)
         self.agent = self.program.build(agents.get(run.agent))
         self.fenced = self.session.on("lease_fencing")
@@ -222,6 +223,8 @@ class Worker:
             words += "".join(f". WRONG: {f['says']}, but {f['found']}" for f in wrong)
             failed += [f["says"] for f in wrong]
         self._emit("undo.done", words, "fail" if failed else "ok")
+        # What stays out in the world was not taken back, so only a clean undo has this name.
+        self.outcome = None if failed or stays else "taken_back"
         return words
 
     def checkpoint(self, reply: Entry) -> None:
@@ -407,7 +410,7 @@ class Worker:
             self.conn.execute(
                 "UPDATE approval SET state = 'expired' WHERE run_id = ? AND state = 'open'", (self.run.id,)
             )
-            self._give_back(state, words, wait_reason=words, cancel_requested=0)
+            self._give_back(state, words, wait_reason=words, cancel_requested=0, outcome=self.outcome)
         raise Stop(words)
 
     def hand_over(self, words: str) -> None:

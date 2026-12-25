@@ -563,6 +563,8 @@ def _lines(run: runs.Run, events: list[Event], steps: list[Span]) -> list[Span]:
         elif kind in ("run.done", "run.failed", "run.cancelled"):
             title = {"run.done": "Finished", "run.failed": "Gave up", "run.cancelled": "Stopped, as you asked"}[kind]
             status = "failed" if kind == "run.failed" else "done"
+            if kind == "run.failed" and run.outcome == "taken_back":
+                title, status = "Not done, all taken back", "done"
             line("finished", event, title, status=status, detail=words)
         elif kind == "phase.compact":
             sizes = re.match(r"(\d+) -> (\d+) tokens", words)

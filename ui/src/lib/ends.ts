@@ -145,8 +145,10 @@ const ENDS: Record<number, Way> = {
     return { say: all(twice ? `${cap(twice)}.` : n === 3 ? "The job is done, all of it." : n ? `The job is half done: the shelves are ${o?.status}, ${money(net)} is paid, and the van is ${van?.status}.` : "Nothing is left half done.", !n && !twice && o?.op_id && `The order is ${o.status}, and the money is back.`), ok: !twice && (n === 0 || n === 3) };
   },
   20: (f) => {
+    // Without the release there was nothing to choose between, so there is nothing to praise or to blame.
+    if (!found(f, /^program\.released/).length) return { say: "You answered before the new program went live, so the old one did it all. Start again, and answer after the day has passed.", ok: null };
     const o = order(f, "ORD-77"), crashed = found(f, /^worker\.crashed/).length, by = /^Program (\d+)/.exec(found(f, /^program\.chosen/).at(-1)?.summary ?? "")?.[1], state = f.runs[0]?.run.state;
     return { say: all(crashed > 0 && `${cap(count(crashed, "worker"))} crashed on the old journal, and the run was given up.`, state === "done" && by && `Program ${by} ended the job.`, o?.op_id ? `The order says “${o.status}”.` : "The order was never set.", (f.world?.mail.length ?? 0) > 0 && "The receipt went out too."), ok: state === "done" && !!o?.op_id };
   },
 };
-export const endOf = (lesson: number, f: Facts, more: More): End => ENDS[lesson]?.(f, more) ?? { say: "", ok: null };
+export const endOf = (lesson: number, f: Facts, more: More): End => (f.runs[0]?.run.state === "cancelled" ? { say: "You stopped it, so there is no result to judge. Start again to see it to the end.", ok: null } : null) ?? ENDS[lesson]?.(f, more) ?? { say: "", ok: null };

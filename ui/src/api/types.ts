@@ -36,6 +36,7 @@ export type RunRow = {
   budget_used: number;
   wake_at: number | null;
   wait_reason: string | null;
+  outcome?: "taken_back" | null; // not done, and everything that it did was undone
   config_version: string;
   parent_run_id: string | null;
   forked_at_step: number | null;
