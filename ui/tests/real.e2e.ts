@@ -22,6 +22,10 @@ test("lesson 1: step, read what it saw, kill, approve, and run it again without 
   await page.locator("pre", { hasText: text.split("\n").find((l) => l.trim().length > 12)!.trim() }).first().waitFor();
   await page.keyboard.press("Escape");
 
+  // Between two steps a paused run needs no worker, so the first one leaves. Wait for that: whoever presses Play
+  // sooner keeps worker 1, and whoever presses it later gets worker 2, and the tree names the one that died.
+  await until("worker 1 has left", async () => (await lab.events(s)).some((e) => e.type === "worker.gone"));
+
   // Kill it in the middle of the work. Another worker goes on from the journal.
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await until("a first payment", async () => (await lab.paid(s)).length > 0);
@@ -29,8 +33,8 @@ test("lesson 1: step, read what it saw, kill, approve, and run it again without 
   assert.ok(alive(first.pid));
   await smash(page, /^Kill the worker/);
   await until("the process is gone", async () => !alive(first.pid));
-  await tree.getByText("Worker 1 was killed").waitFor();
-  await tree.getByText("Worker 2 took over").waitFor();
+  await tree.getByText("Worker 2 was killed").waitFor();
+  await tree.getByText("Worker 3 took over").waitFor();
   const ask = page.getByRole("article", { name: "It asks you" });
   await ask.getByText("£640.00", { exact: true }).waitFor();
   assert.deepEqual(await lab.paid(s), SIX.slice(0, 4), "each paid one time, and the big one not yet");
