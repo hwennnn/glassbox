@@ -10,7 +10,7 @@ import signal
 import sqlite3
 from typing import Any
 
-from lab import clock, events
+from lab import clock, events, freeze
 from lab.db import new_id, tx
 
 # Where a worker can be killed or frozen. See the step in docs/ARCHITECTURE.md.
@@ -108,7 +108,6 @@ def pass_point(
     )
     if action == "freeze":
         conn.execute("UPDATE worker SET state = 'frozen' WHERE id = ?", (worker_id,))
-        os.kill(os.getpid(), signal.SIGSTOP)
-        # Execution goes on from here after SIGCONT, with everything this process still believes.
+        freeze.myself()
     else:
         os.kill(os.getpid(), signal.SIGKILL)

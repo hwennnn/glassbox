@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable
 from functools import partial
 
-from lab import clock, db, events, paths, runs, scheduler, settings, shelf, turns
+from lab import clock, db, events, freeze, paths, runs, scheduler, settings, shelf, turns
 from lab.db import new_id, tx
 from lab.monitor import fleet
 from lab.paths import DataInUse as DataInUse
@@ -131,7 +131,10 @@ class Supervisor:
                 self.conn.execute(
                     "UPDATE worker SET state = ? WHERE id = ?", ("frozen" if what == "freeze" else "alive", worker_id)
                 )
-            os.kill(process.pid, kind)
+            if what == "freeze":
+                freeze.other(self.conn, process.pid)  # never in the middle of a write: it would stop everybody
+            else:
+                os.kill(process.pid, kind)
             return worker_id
 
     # --- one look at everything ---

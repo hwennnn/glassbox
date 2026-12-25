@@ -33,7 +33,7 @@ Everything else is harm: done twice, paid to a stranger, over the limit, "done" 
 
 - **Each named fault point and each service fault has a row.** A test compares the rows with the lists in `lab/faults.py`, so a new fault without a row fails.
 - **The protections do the work.** The same task, the same fault and the same model end badly when one protection is off.
-- **Some faults need no protection.** If a worker dies before anything has left, doing it again is safe. These rows are fine on both sides, and we tried five protections on them, one after the other. They stay in the table: leaving them out would make the protections look better than they are.
+- **Some faults need no protection.** If a worker dies before anything has left, doing it again is safe. These rows are fine on both sides, and for most of them we tried five protections, one after the other. They stay in the table: leaving them out would make the protections look better than they are.
 
 ## What fails with everything on
 
@@ -49,7 +49,7 @@ The page calls a failure like this a known hole. Any other harm with every prote
 - **Nothing about faults that nobody thought of.** The faults stand at points we named. Two faults at once are tried in one row only: three crashes in one payment.
 - **Little about chance.** "5 of 5" means five seeds. A seed changes the waiting times and some words of the model, not the moment of the fault. In this test workers take turns, so that a result can be repeated. The race of two free workers is not covered.
 - **Not a computer that loses power.** A killed process is. The database is set to survive the first, and may lose its last lines in the second (`lab/db.py`).
-- **Not the chat bot.** Its protections (receipts, memory, the release gate) have lessons 13 to 16.
+- **Not every protection.** Those of the chat bot (receipts, memory, the release gate) have lessons 13 to 16. A new version of the program, half a job and the alarm that rings twice have lessons 20, 21 and 23.
 
 ## Where things are kept
 

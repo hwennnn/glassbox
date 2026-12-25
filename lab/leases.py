@@ -8,7 +8,7 @@ whether the work moves (see lab/heal/stuck.py for that).
 import sqlite3
 import threading
 
-from lab import clock, db, events, runs, settings
+from lab import clock, db, events, freeze, runs, settings
 from lab.db import tx
 from lab.runs import Run
 
@@ -83,9 +83,10 @@ class Heartbeat:
     def _beat(self) -> None:
         conn = db.reopen()
         while not self._stop.wait(0.05):
-            if not renew(conn, self.run, self.seconds):
-                break  # someone else has it; our next write will be refused
-            # A lease ends by the simulated clock, which stands still while a worker is busy. So a process that hangs
-            # would never be found out by the lease alone. This says in real time: I can still beat.
-            conn.execute("UPDATE worker SET beat_at = ? WHERE id = ?", (clock.real_now(), self.run.lease_owner))
+            with freeze.beating:
+                if not renew(conn, self.run, self.seconds):
+                    break  # someone else has it; our next write will be refused
+                # A lease ends by the simulated clock, which stands still while a worker is busy. So a process that
+                # hangs would never be found out by the lease alone. This says in real time: I can still beat.
+                conn.execute("UPDATE worker SET beat_at = ? WHERE id = ?", (clock.real_now(), self.run.lease_owner))
         conn.close()

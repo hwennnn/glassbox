@@ -5,10 +5,11 @@ import signal
 import subprocess
 import sys
 import textwrap
+import time
 
 import pytest
 
-from lab import clock, journal, paths, runs, volume
+from lab import clock, db, freeze, journal, paths, runs, volume
 from lab.lessons import shop
 from lab.lessons.base import Lesson, Task, start
 from lab.lessons.play import Play
@@ -71,7 +72,7 @@ def test_a_worker_that_falls_silent_loses_its_run(impatient):
     sleeper = lab.begin(Task("Look: ORD-77 is late. Close March."), world=SLEEPER)
     game.until_rest(watch=lambda: bool(lab.seen(game, "phase.send")))
     [hung] = [p for run, p in lab.supervisor.workers.values() if run == game.run_ids[0]]
-    os.kill(hung.pid, signal.SIGSTOP)  # from a shell, so nobody wrote down that it is frozen
+    freeze.other(lab.conn, hung.pid)  # nobody writes down that it is frozen
     game.until_rest()
     assert lab.seen(game, "worker.silent")
     assert list(game.states().values()) == ["done"] and len(game.world()["payment"]) == 1
@@ -79,6 +80,58 @@ def test_a_worker_that_falls_silent_loses_its_run(impatient):
     assert game.thaw()
     game.until_rest()
     assert len(game.world()["payment"]) == 1
+
+
+WRITER = """
+import sys, threading, time
+from lab import db, freeze
+def write(hold):
+    with db.tx(conn):
+        conn.execute("UPDATE t SET n = n + 1")
+        time.sleep(hold)
+conn = db.open_file(sys.argv[1])
+if sys.argv[2] == "other":
+    print("up", flush=True)
+    while True:
+        write(0.01)
+        time.sleep(0.004)
+def beat():
+    while True:
+        with freeze.beating:
+            write(0.01)
+        time.sleep(0.001)
+threading.Thread(target=beat, daemon=True).start()
+while True:
+    time.sleep(0.013)
+    print("up", flush=True)
+    freeze.myself()
+"""
+
+
+@pytest.mark.parametrize("who", ["other", "myself"])
+def test_a_frozen_process_never_keeps_the_write_lock(tmp_path, who):
+    """It writes most of the time. Stopped at any moment, it must leave the others able to write."""
+    file = tmp_path / "x.db"
+    conn = db.open_file(file)
+    conn.execute("CREATE TABLE t(n)")
+    conn.execute("INSERT INTO t VALUES (0)")
+    writer = subprocess.Popen([sys.executable, "-c", WRITER, str(file), who], stdout=subprocess.PIPE)
+    assert writer.stdout is not None
+    try:
+        writer.stdout.readline()
+        for _ in range(10):
+            if who == "other":
+                freeze.other(conn, writer.pid)
+            while freeze._state(writer.pid) != "T":
+                time.sleep(0.005)
+            conn.execute("PRAGMA busy_timeout = 300")
+            conn.execute("UPDATE t SET n = n + 1")  # "database is locked" if it was stopped inside a write
+            conn.execute("PRAGMA busy_timeout = 10000")
+            os.kill(writer.pid, signal.SIGCONT)
+            time.sleep(0.02)
+    finally:
+        writer.kill()
+        writer.wait()
 
 
 def test_a_slow_worker_is_not_a_silent_one(impatient):

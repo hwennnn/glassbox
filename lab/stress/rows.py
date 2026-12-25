@@ -116,6 +116,9 @@ def _lesson(number: int, **changes: Any) -> Lesson:
 
 # Why no single protection matters here. Each of these was tried with five protections off in turn: no harm.
 CALM = {
+    # Not tried with the other protections: here the harm is the waiting, and lesson 22 shows it.
+    "poison-page": "The page was mended in the end. Without the protection the good payments wait until then,"
+    " and nobody is told.",
     "die-before-intent": "Nothing had left yet, so doing it again is safe.",
     "die-after-intent": "Nothing had left yet, so doing it again is safe.",
     "die-after-intent-text": "Nothing had left yet. The worker cannot know that, so you are asked.",
@@ -219,6 +222,17 @@ def every() -> list[Row]:
             "circuit_breaker", _lesson(11), note, down),
         _row("down-all", SERVICE, "Every service is killed", "One SIGKILL to the bank, the mail and all the others,"
              " while the agent is about to pay.", "circuit_breaker", BANK, (), during=_kill_services),
+        Row(
+            "poison-page",
+            SERVICE,
+            "A page that kills every worker",
+            "An invoice comes without a text, twelve times. Our own code does not expect that, and crashes each time."
+            " Two good payments wait beside it.",
+            "try_budget",
+            _lesson(22),
+            Wanted(paid={"INV-2201": 7_500, "INV-2202": 3_000, "INV-2203": 4_500}),
+            (("empty_page", {"service": "documents", "document_id": "D-2201"}, 12),),
+        ),
         Row("disk-lost", WORLD, "The disk is lost", "Its files are gone while it waits for your answer. Then two days"
             " pass.", "journal", seven,
             Wanted(paid={"INV-701": 4_000, "INV-702": 5_500, "INV-703": 50_000}, order="arrives 2 April",
