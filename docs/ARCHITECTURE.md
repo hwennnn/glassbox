@@ -42,11 +42,13 @@ run(id, session_id, agent, goal, acceptance_json, state, step, version,
 journal(run_id, seq, op_id, step, kind, tool, phase, lease_gen, args_hash, payload_ref, at)
     phase: intent | result | failed | unknown | reconciled | held | paid
     held: an intent taken back before anything was sent. paid: money spent on a model call that has no result of its own
-event(seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id, run_id, step, type, actor, summary, payload_ref, at_sim, at_real)
+event(seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id, run_id, step, type, actor, summary, payload_ref, at_sim, at_real,
+      worker)   -- which worker wrote it; null when no worker did
 manifest(call_id, run_id, step, block_no, layer, title, origin_event, reason, tokens, sha, cache)   -- cache: read | write | none
 dropped(call_id, layer, title, origin_event, reason, tokens)
 model_call(call_id, run_id, step, model, mode, request_ref, reply_ref, prefix_hash, broke_at_block,
-           tok_input, tok_cached, tok_written, tok_output, cost, at)
+           tok_input, tok_cached, tok_written, tok_output, cost, at,
+           prices_json)   -- what a million tokens cost at that moment, so that a block can be priced later
 blob(sha, media, bytes)
 approval(id, run_id, op_id, args_hash, args_ref, state, decided_by, policy_version, expires_at, used_by)
 evidence(id, run_id, source, chunk_no, text, trust)

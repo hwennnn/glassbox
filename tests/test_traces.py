@@ -264,7 +264,8 @@ def test_a_filter_gives_what_it_says_and_leaves_nothing_out(lab, played, query, 
 
 def test_the_red_bars_the_total_and_the_filter_count_the_same_steps(lab, played):
     everything, wrong = explore.explore(lab.conn, {}), explore.explore(lab.conn, {"wrong": "1"})
-    assert everything["total"]["bad"] == wrong["total"]["steps"] == sum(b["bad"] for b in everything["histogram"]["bars"])
+    red = sum(bar["bad"] for bar in everything["histogram"]["bars"])
+    assert everything["total"]["bad"] == wrong["total"]["steps"] == red > 0
 
 
 def test_a_count_beside_a_choice_is_what_you_get_when_you_choose_it(lab, played):

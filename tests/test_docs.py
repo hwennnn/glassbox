@@ -22,7 +22,7 @@ from tests.lesson_runs import run
 LESSONS = sorted((ROOT / "docs" / "lessons").glob("*.md"))
 PAGES = [
     ROOT / "README.md",
-    *(ROOT / "docs" / name for name in ("README.md", "ONE-STEP.md", "BLOCKS.md", "ORCA-BOTS.md")),
+    *(ROOT / "docs" / name for name in ("README.md", "ONE-STEP.md", "BLOCKS.md", "ORCA-BOTS.md", "TRACES.md")),
     *LESSONS,
 ]
 LONGEST = {16: 1100}  # words. The statistics of lesson 16 need an example in full; the others stay under 600

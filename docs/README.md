@@ -35,6 +35,8 @@ Lessons 13 to 16 are about the second agent, a chat bot that lives for months. R
 
 "Run again without this" is the best button in the app. [Which blocks matter](BLOCKS.md) says, lesson by lesson, where it changes something.
 
+[How a trace is made](TRACES.md) is about the trace, Explore and SQL pages of the app: how they get their data, and how a real platform does it.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
 
 The code and the output on these pages are checked. `tests/test_docs.py` compares each quoted block with the source, or with a real run of that lesson, and fails when they differ.

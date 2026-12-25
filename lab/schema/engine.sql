@@ -176,6 +176,7 @@ CREATE TABLE IF NOT EXISTS worker(
     started_at REAL NOT NULL, ended_at REAL, note TEXT,
     beat_at REAL                                -- real time of its last heartbeat, so that silence can be noticed
 );
+CREATE INDEX IF NOT EXISTS worker_run ON worker(run_id);
 
 CREATE TABLE IF NOT EXISTS breaker(
     session_id TEXT NOT NULL, service TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'closed',   -- closed | open | half_open

@@ -57,7 +57,6 @@ def test_a_run_that_is_given_up_gives_its_money_back(lab, monkeypatch):
     session_id, [run_id] = start(lab.conn, lesson, pause_mode="paused")
     lab.conn.execute("UPDATE session SET budget_reserved = 5 WHERE id = ?", (session_id,))
     lab.conn.execute("UPDATE run SET budget_held = 5 WHERE id = ?", (run_id,))
-    lab.supervisor._crashes[run_id] = 3
     lab.supervisor._give_up(runs.get(lab.conn, run_id))
     assert runs.get(lab.conn, run_id).state == "failed"
     assert runs.get_session(lab.conn, session_id).budget_reserved == 0

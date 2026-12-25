@@ -25,6 +25,7 @@ from lab.runs import Run
 
 # A run that kills every worker that touches it must not be handed out for ever.
 CRASH_LIMIT = 3
+GIVEN_UP = "; the run was given up"  # written behind the note of its last worker
 # Real seconds without a heartbeat. Workers beat twenty times a second, also while they wait for a model.
 SILENT_AFTER = 10.0
 
@@ -40,7 +41,6 @@ class Supervisor:
         self.services: subprocess.Popen[bytes] | None = None
         self._expired_looks: dict[str, int] = {}
         self._started: dict[str, float] = {}  # worker id -> real time, until it has beaten for the first time
-        self._crashes: dict[str, int] = {}  # run -> workers in a row that died of an error of their own
         self._rest_since: float | None = None
         self._bot_tick: Callable[[sqlite3.Connection], None] | None = scheduler.bot_tick()
         self._lock = threading.RLock()
@@ -137,7 +137,7 @@ class Supervisor:
             if self._bot_tick:
                 self._bot_tick(self.conn)
             for run in scheduler.claimable(self.conn):
-                if self._crashes.get(run.id, 0) >= CRASH_LIMIT:
+                if self._crashes_in_a_row(run.id) >= CRASH_LIMIT:
                     self._give_up(run)
                 elif self._needs_worker(run):
                     self.spawn(run)
@@ -181,9 +181,12 @@ class Supervisor:
         return any(self._state(w) == "alive" for w in self.workers)
 
     def _needs_worker(self, run: Run) -> bool:
-        if any(r == run.id and self._state(w) == "alive" for w, (r, _) in self.workers.items()):
-            if run.state == "ready":
-                return False  # its worker is on the way in, or on the way out
+        mine = [w for w, (r, _) in self.workers.items() if r == run.id and self._state(w) == "alive"]
+        if mine:
+            if run.state == "ready" or not all(self._has_claimed(run.id, w) for w in mine):
+                # On the way in, or on the way out. A process needs a moment to start, and on a busy computer a long
+                # one. The lease of the run says nothing about it, because only a claim makes a lease.
+                return False
             # A big jump of the clock can make a healthy lease look old for a moment. A living worker renews
             # it within a few looks; a dead one never does.
             self._expired_looks[run.id] = self._expired_looks.get(run.id, 0) + 1
@@ -191,6 +194,34 @@ class Supervisor:
                 return False
         self._expired_looks.pop(run.id, None)
         return True
+
+    def _has_claimed(self, run_id: str, worker_id: str) -> bool:
+        claim = "SELECT 1 FROM event WHERE run_id = ? AND type = 'phase.claim' AND worker = ?"
+        return self.conn.execute(claim, (run_id, worker_id)).fetchone() is not None
+
+    def _crashes_in_a_row(self, run_id: str) -> int:
+        """Workers that died of an error of their own since the last one that did its work and left.
+
+        Counted from the rows, not in memory: a supervisor that starts again must not begin at nothing. Two kinds
+        say nothing about the run and are passed over: a worker that was killed from outside, and one that found
+        the run taken. The second also leaves with "finished", but it never touched the run.
+        """
+        count = 0
+        for row in self.conn.execute(
+            "SELECT id, note, EXISTS (SELECT 1 FROM event WHERE event.run_id = worker.run_id"
+            " AND event.worker = worker.id AND type = 'worker.crashed') AS crashed"
+            " FROM worker WHERE run_id = ? AND state = 'gone' ORDER BY rowid DESC",
+            (run_id,),
+        ):
+            note = row["note"] or ""
+            if note.endswith(GIVEN_UP):
+                break  # these were counted before. If a person opened the run again, it gets new chances
+            # The event counts too: a worker can crash while no supervisor is there to see its exit code.
+            if row["crashed"] or note.startswith("crashed"):
+                count += 1
+            elif note == "finished" and self._has_claimed(run_id, row["id"]):
+                break
+        return count
 
     def _jump(self) -> bool:
         """Nothing can run. Move the clock to the next thing that will happen, if there is one."""
@@ -216,9 +247,10 @@ class Supervisor:
                 self.conn, run.session_id, "run.failed", words, run_id=run.id, step=run.step, actor="supervisor",
                 status="fail",
             )  # fmt: skip
+            last = "SELECT max(rowid) FROM worker WHERE run_id = ?"
+            self.conn.execute(f"UPDATE worker SET note = note || ? WHERE rowid = ({last})", (GIVEN_UP, run.id))
             budget.release(self.conn, runs.get_session(self.conn, run.session_id), run)
             runs.change(self.conn, run, state="failed", wait_reason=words, lease_owner=None, lease_expires_at=None)
-        del self._crashes[run.id]
 
     def _reap(self) -> None:
         for worker_id, (run_id, process) in list(self.workers.items()):
@@ -227,8 +259,6 @@ class Supervisor:
                 continue
             del self.workers[worker_id], self._started[worker_id]
             self._silent.discard(worker_id)
-            if code >= 0:  # a signal is a planned fault or a person; it says nothing about the run
-                self._crashes[run_id] = self._crashes.get(run_id, 0) + 1 if code else 0
             how = f"killed by signal {-code}" if code < 0 else "finished" if code == 0 else f"crashed, code {code}"
             with tx(self.conn):
                 self.conn.execute(

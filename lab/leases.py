@@ -49,10 +49,17 @@ def claim(conn: sqlite3.Connection, run_id: str, owner: str, seconds: float) -> 
 
 
 def renew(conn: sqlite3.Connection, run: Run, seconds: float) -> bool:
-    """Not a change of state, so the version stays. False: the lease is no longer ours."""
+    """Not a change of state, so the version stays. False: the lease is no longer ours.
+
+    A lease that is less than half used stays as it is. So the end of a lease does not hang on whether a beat came
+    just before or just after the clock moved a few seconds, and a crash in a lesson ends at the same time on every
+    computer, busy or not.
+    """
+    now = clock.now(conn, run.session_id)
     cursor = conn.execute(
-        "UPDATE run SET lease_expires_at = ? WHERE id = ? AND lease_gen = ? AND state = 'running'",
-        (clock.now(conn, run.session_id) + seconds, run.id, run.lease_gen),
+        "UPDATE run SET lease_expires_at = iif(lease_expires_at > ?, lease_expires_at, ?)"
+        " WHERE id = ? AND lease_gen = ? AND state = 'running'",
+        (now + seconds / 2, now + seconds, run.id, run.lease_gen),
     )
     return cursor.rowcount == 1
 

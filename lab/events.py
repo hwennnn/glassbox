@@ -15,7 +15,7 @@ from lab.db import tx
 _worker: str | None = None
 
 
-def written_by(worker_id: str) -> None:
+def written_by(worker_id: str | None) -> None:
     global _worker
     _worker = worker_id
 
