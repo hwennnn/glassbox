@@ -110,7 +110,7 @@ def test_the_check_itself_notices_a_change():
 @each_page
 def test_every_quoted_block_says_where_it_is_from(page):
     for match in BLOCK.finditer(page.read_text()):
-        if match["language"] not in ("sh", "mermaid"):
+        if match["language"] not in ("sh", "mermaid", "picture"):
             assert match["marker"], f"no marker above:\n{match['body']}"
 
 
@@ -143,7 +143,7 @@ def rows_of_blocks() -> dict[int, tuple[str, str]]:
     return {int(n): (yes, no) for n, yes, no in re.findall(r"^\| (\d+) \| (.+?) \| (.+?) \|$", page, re.M)}
 
 
-@pytest.mark.parametrize("number", range(1, 16))
+@pytest.mark.parametrize("number", [*range(1, 16), 17, 18, 19])  # 16 has only frozen prompts
 def test_the_table_says_which_blocks_matter(number):
     seen: set[str] = set()
     matter: set[str] = set()

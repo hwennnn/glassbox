@@ -1,4 +1,4 @@
-"""The mechanisms of lessons 13 to 16, for the links beside a step. Same fields as in lab/concepts.py."""
+"""The mechanisms of lessons 13 to 19, for the links beside a step. Same fields as in lab/concepts.py."""
 
 # id, title, one line, lesson, where to read the code
 CONCEPTS = [
@@ -17,6 +17,13 @@ CONCEPTS = [
     ("cluster", "Failures, counted", "The first wrong step of each run, by kind.", 16, "lab/improve/cluster.py"),
     ("gate", "Release gate", "Case by case, on cases the change never saw.", 16, "lab/improve/gate.py"),
     ("canary", "Canary", "A part of the new runs first, and a way back.", 16, "lab/improve/rollout.py"),
+    ("skill", "Skill", "Know-how in a text of its own, read only when it is needed.", 17, "lab/skills/agent.py"),
+    ("skill-line", "The line of a skill", "Says when to use it. Tested with requests.", 17, "lab/skills/trial.py"),
+    ("helper", "Helper", "A run of its own, with a clean context and a small purse.", 18, "lab/hands/team.py"),
+    ("digest", "Digest", "A short answer. Code checks that its words were really read.", 18, "lab/hands/check.py"),
+    ("contract", "Contract", "What done means, written before the work begins.", 19, "lab/shift/agent.py"),
+    ("recovery-note", "Recovery note", "Done, blocked, and the exact next step.", 19, "lab/shift/foreman.py"),
+    ("checker", "Checker", "Looks for itself, and is not told what the worker thinks.", 19, "lab/shift/agent.py"),
 ]  # fmt: skip
 
 # An event in a step -> the concept it shows.
@@ -25,4 +32,7 @@ OF_EVENT = {
     "reply.unknown": "send", "mail.handed": "mailbox", "mail.replayed": "mailbox", "mail.held": "router",
     "dispatch.started": "dispatch", "item.asked": "item", "item.status": "item", "trigger.set": "trigger",
     "memory.write": "trust", "memory.put_back": "putback", "tidy.drafted": "tidy",
+    "skill.read": "skill", "skill.judged": "gate",
+    "helpers.ended": "digest", "heads.counted": "helper",
+    "job.planned": "contract", "job.note": "recovery-note", "job.checked": "checker",
 }  # fmt: skip

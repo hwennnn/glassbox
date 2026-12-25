@@ -25,8 +25,11 @@ def ask(*said: str, rules: str = RULES, tools: list = TOOLS):
 def test_the_simulated_model_cannot_look_behind_the_prompt():
     """It may import text helpers and its own files. No database, service, fault or tool."""
     allowed = {"hashlib", "importlib", "importlib.util", "json", "re", "collections.abc", "dataclasses", "typing"}
-    files = sorted(Path("lab/model").glob("sim*.py")) + [p for p in [Path("lab/bot/sim_rules.py")] if p.exists()]
-    assert len(files) >= 4
+    files = [
+        *sorted(Path("lab/model").glob("sim*.py")),
+        *(Path(f"lab/{part}/sim_rules.py") for part in ("bot", "skills", "hands", "shift")),
+    ]
+    assert len(files) >= 7
     for path in files:
         for node in ast.walk(ast.parse(path.read_text())):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else []

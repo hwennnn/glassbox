@@ -64,7 +64,7 @@ eval_case(id, from_event, input_ref, expect_json, split, frozen_at)
 candidate(id, base_config, change_json, state, report_ref), config(version, body_json, state)
 ```
 
-`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
+`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`, and for lessons 17 to 19 `skill, digest, job, job_item, job_note`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
 
 A run's state changes only by `UPDATE ... WHERE id=? AND version=? AND lease_gen=?`. Zero rows changed means someone else owns it: stop.
 
@@ -74,7 +74,7 @@ A step is one model call and the operations it asked for. Every phase writes an 
 
 `claim → deliver (mail, wake reason, receipts) → recall → assemble → fit (budget, spill, compact) → send → decide → gate (policy, approval, spend) → intent → perform → result → checkpoint → check (evaluator, stuck, stop rules) → continue | park | finish`
 
-Named fault points: `before_intent`, `after_intent`, `after_last_look` (between the last look at the lease and the send), `service_committed_no_reply`, `reply_not_saved`, `after_result`, `mid_compaction`, `before_checkpoint`, `after_claim_pause` (the worker freezes; another takes over). Service faults: `slow`, `error_500`, `rate_limited`, `says_ok_does_nothing`, `lost_reply`.
+Named fault points: `before_intent`, `after_intent`, `after_last_look` (between the last look at the lease and the send), `service_committed_no_reply`, `reply_not_saved`, `after_result`, `mid_compaction`, `before_checkpoint`, `after_claim_pause` (the worker freezes; another takes over). Service faults: `slow`, `error_500`, `rate_limited`, `says_ok_does_nothing`, `lost_reply`. `match` compares with what is known at that point: the service, the action, the tool, and each `*_id` in the body, so a fault can hit one order or one document.
 
 Right before each try of an effect the worker looks again at its lease, the kill switch and cancel (`lab/tools/client.py`). A run comes to rest in one transaction that also asks: is there an answer, a message or a cancel it has not seen? If so it goes on.
 
@@ -381,6 +381,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 - An agent without tools (`tidy`, the nightly tidy-up) is done when it has answered.
 - `lab.bot.triggers.next_moments` tells the scheduler when an FYI has waited long enough or a wait ends. Repeating timers are left out.
 - A fork of a chat gets the home, the receipts, the memory and the mail as they were before that step (`lab/bot/fork.py`). Items, tasks and wake-ups are not copied.
+- Lessons 17 to 19 are more agents of the same kind, each with its own tools and rules: `clerk` (`lab/skills`), `lead` and `reader` (`lab/hands`), `planner`, `worker` and `checker` (`lab/shift`). `lab.bot.triggers.tick` also calls `lab.hands.team.tick` and `lab.shift.foreman.tick`: they look at the rows of runs that ended, and start the next ones.
 - `tests/make_fixtures.py` writes the examples in `ui-fixtures/` from real runs.
 
 ## Layout and owners
@@ -398,6 +399,7 @@ lab/traces/ (titles, spans, trace, table, explore, blocks, sql)                 
 lab/bot/ (home, receipts, mailbox, items, workers, triggers, chat)                                bot
 lab/memory/ (store, recall, provenance, consolidate)                                              bot
 lab/improve/ (cluster, cases, candidate, gate, rollout)                                           bot
+lab/skills/ (shelf, trial)  lab/hands/ (team, check)  lab/shift/ (foreman)                        bot
 lab/lessons/*.py                                                                                  the owner of the mechanism
 ui/                                                                                               ui
 docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)                   docs, after the mechanisms work
@@ -408,12 +410,12 @@ docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)
 - An agent is an `Agent` in `lab/agents.py`: its tools, its rules, and hooks the loop calls (`home`, `deliver`, `recall`, `compacted`, `step_ended`). The bot registers its own in `lab/bot/agent.py`. A tool is a `Tool` in `lab/tools/base.py`.
 - Routes: the server includes `router` (from `lab/web.py`) out of `lab/bot/api.py` and `lab/improve/api.py` if they exist.
 - Scheduler: on each tick the server calls `tick(conn)` out of `lab/bot/triggers.py` if it exists. A repeating trigger never makes the clock jump, or time would run away.
-- Sim rules of the bot live in `lab/bot/sim_rules.py`, under the same import rule as `lab/model/sim.py`.
+- Sim rules of the bot live in `lab/bot/sim_rules.py`, and of lessons 17 to 19 in `sim_rules.py` of their folder, under the same import rule as `lab/model/sim.py`.
 - Lessons: `lab/lessons/lesson_NN.py` with `LESSON = Lesson(...)`.
 
 ## Lessons
 
-1 First run · 2 Killed halfway · 3 Did the payment go through? · 4 Two workers, one job · 5 Forgetting safely · 6 The price of a changed byte · 7 Asleep for two days · 8 Yes to what, exactly? · 9 The invoice that gives orders · 10 It said OK · 11 Going in circles · 12 Money for one · 13 A bot with a home · 14 Busy, but it answers · 15 Memory that lies · 16 Getting better, and proving it
+1 First run · 2 Killed halfway · 3 Did the payment go through? · 4 Two workers, one job · 5 Forgetting safely · 6 The price of a changed byte · 7 Asleep for two days · 8 Yes to what, exactly? · 9 The invoice that gives orders · 10 It said OK · 11 Going in circles · 12 Money for one · 13 A bot with a home · 14 Busy, but it answers · 15 Memory that lies · 16 Getting better, and proving it · 17 Know-how on demand · 18 Many hands · 19 Hand over the shift
 
 The shared world: a small shop, Harbour Street Books, whose agent closes the month. It pays supplier invoices, chases a late delivery, answers the owner, and reports on Monday.
 

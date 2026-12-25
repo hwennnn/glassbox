@@ -8,6 +8,8 @@ copied: they name workers of the first session, and a fork must not steer those.
 import json
 from typing import Any
 
+from lab import journal
+from lab.agents import Note
 from lab.bot import home, receipts
 from lab.bot.ctx import Ctx
 from lab.runs import Run
@@ -93,3 +95,12 @@ def _mail(ctx: Ctx, run: Run, old_session: str, step: int) -> None:
                 "FROM mail WHERE id=?",
                 (new_id, ctx.session_id, state, mail_id),
             )
+
+
+def told_at_first(ctx: Ctx, run: Run) -> list[Note] | None:
+    """For lessons 17 and 19. A fork that begins at step 1 is given what its parent was given then. The shelf and the
+    plan have moved on since, and a fork must not know its own future. None: this run is no fork."""
+    if run.parent_run_id is None:
+        return None
+    first = [e for e in journal.read(ctx.db, run.parent_run_id) if e.kind == "deliver" and e.step == 1]
+    return [Note(**note) for note in first[0].payload["home"]] if first else None

@@ -49,11 +49,13 @@ def start(ctx: Ctx, task_id: str, worker: str, run_id: str | None = None) -> str
     return dispatch_id
 
 
-def launch(ctx: Ctx, task_id: str, config_version: str = "v1") -> str:
+def launch(ctx: Ctx, task_id: str, config_version: str = "v1", agent: str = "closer", budget_limit: float = 5.0) -> str:
     """Start an attempt in a run of its own: its own context, its own journal, its own lease."""
     with ctx.tx():
         spec = ctx.get(_task(ctx, task_id)["spec_ref"])
-        run = runs.create(ctx.db, ctx.session_id, spec, agent="closer", config_version=config_version)
+        run = runs.create(
+            ctx.db, ctx.session_id, spec, agent=agent, config_version=config_version, budget_limit=budget_limit
+        )
         return start(ctx, task_id, run.id, run.id)
 
 

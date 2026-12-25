@@ -268,3 +268,51 @@ CREATE TABLE IF NOT EXISTS rollout (
   not_undone_json TEXT NOT NULL DEFAULT '[]',
   at              REAL NOT NULL
 );
+
+-- A skill the bot wrote. The owner's own stand in lab/skills/shelf.md.
+CREATE TABLE IF NOT EXISTS skill (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  line       TEXT NOT NULL,                -- the only part that every prompt pays for
+  text_ref   TEXT NOT NULL,
+  by_run     TEXT NOT NULL,
+  state      TEXT NOT NULL CHECK (state IN ('on_shelf','refused')),
+  report_ref TEXT NOT NULL,                -- what the gate said about it
+  at         REAL NOT NULL
+);
+
+-- What a helper sent, as it sent it. Which lines hold is worked out from its journal, and not stored.
+CREATE TABLE IF NOT EXISTS digest (
+  run_id     TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  lines_json TEXT NOT NULL
+);
+
+-- A job that is longer than one session. What a new session must know stands here, and not in an old chat.
+CREATE TABLE IF NOT EXISTS job (
+  id           TEXT PRIMARY KEY,
+  session_id   TEXT NOT NULL,
+  goal         TEXT NOT NULL,
+  contract_ref TEXT,                       -- what done means, written before the work
+  state        TEXT NOT NULL CHECK (state IN ('planning','working','checking','done','needs_you')),
+  run_id       TEXT NOT NULL,              -- the session that is at it now
+  sessions     INTEGER NOT NULL DEFAULT 0,
+  rounds       INTEGER NOT NULL DEFAULT 0  -- how often the checker sent it back
+);
+CREATE TABLE IF NOT EXISTS job_item (
+  job_id TEXT NOT NULL,
+  no     INTEGER NOT NULL,
+  what   TEXT NOT NULL,
+  state  TEXT NOT NULL CHECK (state IN ('open','done','open again')),
+  why    TEXT NOT NULL DEFAULT '',         -- what the checker found
+  by_run TEXT,
+  PRIMARY KEY (job_id, no)
+);
+CREATE TABLE IF NOT EXISTS job_note (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT NOT NULL,
+  run_id TEXT NOT NULL,
+  text   TEXT NOT NULL,
+  at     REAL NOT NULL
+);

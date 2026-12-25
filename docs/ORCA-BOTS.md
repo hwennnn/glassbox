@@ -10,27 +10,33 @@ You talk to an Orca bot every day. This page follows one of your messages throug
 
 ## The picture
 
-```mermaid
-flowchart TD
-    you[You] --> queue
-    others[Mail, timers, item changes, worker reports] --> queue
-    queue[(Queue, saved first)] --> free{Chat free?}
-    free -- no --> queue
-    free -- yes --> compare[Compare receipts with the files]
-    files[(SOUL.md, MEMORY.md, rules)] --> compare
-    compare --> turn[What changed + your message]
-    launch[Launch prompt, never edited] --> model
-    turn --> model((Model turn))
-    model <--> tools[Tools]
-    model --> workers[Workers, in contexts of their own]
-    workers -- report --> queue
-    model --> ended[Turn end: put lost notes back]
-    ended --> files
-    ended --> say{Something to say?}
-    say -- yes --> reply[Reply]
-    say -- NO_REPLY --> quiet[Silence]
-    harness[Compaction] -. clears .-> receipts[(Receipts)]
-    receipts --> compare
+```picture
+ you        mail, timers, item changes, worker reports
+  |                          |
+  v                          v
++---------------------------------+
+| queue: saved first              | <------------------+
++---------------------------------+                    |
+                | when the chat is free                |
+                v                                      |
++---------------------------------+   SOUL.md          |
+| compare the receipts            | <-MEMORY.md <--+   |
+| with the files                  |   rules        |   |
++---------------------------------+                |   |
+                | what changed + your message      |   |
+                v                                  |   |
++---------------------------------+                |   |
+| model turn                      | <-> tools      |   |
+| on a launch prompt never edited | --> workers ---|---+
++---------------------------------+     (report)   |
+                |                                  |
+                v                                  |
+      turn end: lost notes are put back -----------+
+                |
+                v
+      something to say?  yes: reply   NO_REPLY: silence
+
+ A compaction clears the receipts, so all files are told again.
 ```
 
 One idea holds most of it together (inferred): **the model's context is a cache that the bot does not control.** So the facts live elsewhere, and a receipt says what the model was last told.
@@ -51,7 +57,7 @@ One idea holds most of it together (inferred): **the model's context is a cache 
 
 **Glassbox.** `lab/bot/receipts.py`, the same rule for three texts: rules, SOUL.md, MEMORY.md. [Lesson 13](lessons/13-a-bot-with-a-home.md) switches it off.
 
-**Left out.** Topic files, skills, the list of recent chats.
+**Left out.** Topic files, skills (Pip has none; [lesson 17](lessons/17-know-how-on-demand.md) shows them with another agent), the list of recent chats.
 
 ### 3. The launch prompt
 

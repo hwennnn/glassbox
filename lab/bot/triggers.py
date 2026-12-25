@@ -16,7 +16,9 @@ from typing import Any
 from lab import clock, runs
 from lab.bot import chat, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
+from lab.hands import team
 from lab.memory import tidy_run
+from lab.shift import foreman
 from lab.tools import client
 
 MAX_PENDING = 20  # a bot that books a new check at every wake must hit a wall
@@ -159,6 +161,8 @@ def tick(conn: sqlite3.Connection) -> None:
     """Called often by the server. It holds nothing between calls; everything it needs is in the rows."""
     for row in conn.execute("SELECT DISTINCT session_id FROM chat").fetchall():
         tick_session(Ctx(conn, runs.get_session(conn, row["session_id"])))
+    team.tick(conn)
+    foreman.tick(conn)
 
 
 def next_moments(conn: sqlite3.Connection) -> list[float]:

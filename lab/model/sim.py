@@ -29,6 +29,12 @@ RULEBOOKS = {
     "month-end bookkeeper": "lab.model.sim_shop",
     "SOUL": "lab.bot.sim_rules",
     "You tidy notes": "lab.memory.tidy_model",
+    "desk clerk": "lab.skills.sim_rules",
+    "You lead a small reading room": "lab.hands.sim_rules",
+    "You read documents for somebody else": "lab.hands.sim_rules",
+    "You plan a job for others": "lab.shift.sim_rules",
+    "You work one shift": "lab.shift.sim_rules",
+    "You check the work of somebody else": "lab.shift.sim_rules",
 }
 
 

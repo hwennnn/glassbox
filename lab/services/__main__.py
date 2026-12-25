@@ -81,7 +81,9 @@ def _fault(call: Call, service: str, action: str) -> tuple[str | None, dict[str,
     if service == "world":
         return None, {}
     for point in faults.SERVICE_FAULTS:
-        facts = {"service": service, "action": action, "run": (call.op_id or "").split(":")[0]}
+        # Also which document or order was asked for, so that one of many can be the bad one.
+        named = {name: value for name, value in call.body.items() if name.endswith("_id")}
+        facts = {**named, "service": service, "action": action, "run": (call.op_id or "").split(":")[0]}
         match = faults.take(call.lab, call.session, point, facts)
         if match is not None:
             words = f"{service} {action}: {faults.SERVICE_FAULTS[point]}"

@@ -100,7 +100,7 @@ class Worker:
         except NotNow as error:
             self.between_phases()  # it sees the same switch or the same cancel, and acts on it
             self._let_go(str(error))
-        except ComeBackLater as error:
+        except (ComeBackLater, client.WorldAway) as error:
             self.park_mid_step(str(error))
         try:
             self.checkpoint(reply)
@@ -115,6 +115,8 @@ class Worker:
         if journal.of(self.conn, self.run.id, op_id):
             self.say("deliver", "Already delivered: read back", "skipped", {"replayed": True})
             return
+        if self.run.step == 1:  # the world before this run did anything, so that a fork can begin here
+            client.world(self.conn, self.session.id, "snapshot", {"label": f"{self.run.id}:0"})
         with tx(self.conn):
             rows = self.conn.execute(
                 "SELECT * FROM inbound WHERE run_id = ? AND delivered_step IS NULL ORDER BY rowid", (self.run.id,)

@@ -30,8 +30,13 @@ If you have only half an hour: *One step*, then lesson 3.
 | [14. Busy, but it answers](lessons/14-busy-but-it-answers.md) | When do you get an answer? |
 | [15. Memory that lies](lessons/15-memory-that-lies.md) | One mail from a stranger. Who gets the money? |
 | [16. Getting better, and proving it](lessons/16-getting-better-and-proving-it.md) | Which change may ship, and how sure are you? |
+| [17. Know-how on demand](lessons/17-know-how-on-demand.md) | Forty skills. How does it find the right one? |
+| [18. Many hands](lessons/18-many-hands.md) | What do helpers cost, and whom do you believe? |
+| [19. Hand over the shift](lessons/19-hand-over-the-shift.md) | Somebody new comes in every morning. What must they know? |
 
 Lessons 13 to 16 are about the second agent, a chat bot that lives for months. Read them in order, and then [how a bot like Orca's is built](ORCA-BOTS.md).
+
+Lessons 17 to 19 are about work that is too much for one head: too many skills, too many pages, too many days. Read 5, 10 and 14 before them; 17 also uses the gate of 16.
 
 "Run again without this" is the best button in the app. [Which blocks matter](BLOCKS.md) says, lesson by lesson, where it changes something.
 
