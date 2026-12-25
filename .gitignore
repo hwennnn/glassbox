@@ -9,3 +9,7 @@ data/
 .mypy_cache/
 .DS_Store
 test-results/
+.env*
+.next/
+.source/
+website/out/

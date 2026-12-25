@@ -390,25 +390,27 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 - Lessons 17 to 19 are more agents of the same kind, each with its own tools and rules: `clerk` (`lab/skills`), `lead` and `reader` (`lab/hands`), `planner`, `worker` and `checker` (`lab/shift`). `lab.bot.triggers.tick` also calls `lab.hands.team.tick` and `lab.shift.foreman.tick`: they look at the rows of runs that ended, and start the next ones.
 - `tests/make_fixtures.py` writes the examples in `ui-fixtures/` from real runs.
 
-## Layout and owners
+## Layout
 
 ```
-lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py   engine
-lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py     engine
-lab/calls.py (one model call) ops.py (one tool call) matters.py (which blocks matter) detail.py replay.py faults.py concepts.py      engine
-lab/config.py settings.py orphan.py turns.py programs.py undo.py                                                              engine
-lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py            engine
-lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
-lab/model/ (sim, openai_compatible)                                                               engine
-lab/services/                                                                                     engine
-lab/traces/ (titles, spans, trace, table, explore, blocks, sql)                                         engine
-lab/bot/ (home, receipts, mailbox, items, workers, triggers, chat)                                bot
-lab/memory/ (store, recall, provenance, consolidate)                                              bot
-lab/improve/ (cluster, cases, candidate, gate, rollout)                                           bot
-lab/skills/ (shelf, trial)  lab/hands/ (team, check)  lab/shift/ (foreman)                        bot
-lab/lessons/*.py                                                                                  the owner of the mechanism
-ui/                                                                                               ui
-docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)                   docs, after the mechanisms work
+lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py
+lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py
+lab/calls.py (one model call) ops.py (one tool call) matters.py (which blocks matter) detail.py replay.py faults.py concepts.py
+lab/config.py settings.py orphan.py turns.py programs.py undo.py
+lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py
+lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)
+lab/model/ (sim, openai_compatible)
+lab/services/
+lab/traces/ (titles, spans, trace, table, explore, blocks, sql)
+lab/bot/ (home, receipts, mailbox, items, workers, triggers, chat)
+lab/memory/ (store, recall, provenance, consolidate)
+lab/improve/ (cluster, cases, candidate, gate, rollout)
+lab/skills/ (shelf, trial)  lab/hands/ (team, check)  lab/shift/ (foreman)
+lab/monitor/ (numbers, alerts, fleet)
+lab/lessons/*.py   one file per lesson
+ui/ (React)
+website/ (the docs site, made from docs/)
+docs/lessons/NN-*.md (one per lesson; tests/test_docs.py checks what they quote)
 ```
 
 ### Where the parts meet
@@ -427,7 +429,7 @@ The shared world: a small shop, Harbour Street Books, whose agent closes the mon
 
 ## Checks
 
-`./check.sh`: format, lint, types, unit tests, the crash matrix (every fault point x every service, asserting on the world's own database), UI build and types. No hosted CI. `./check.sh --fast` leaves out every test that starts a process. A test never asserts on the trace alone when the world can be asked.
+`./check.sh`: format, lint, types, unit tests, the crash matrix (every fault point x every service, asserting on the world's own database), UI build and types. The workflows in `.github/workflows/` run the same checks side by side. `./check.sh --fast` leaves out every test that starts a process. A test never asserts on the trace alone when the world can be asked.
 
 The right ending of each cell, where every crash is a real SIGKILL (`after_claim_pause` and the rows that say "freezes": SIGSTOP) followed by a new worker:
 

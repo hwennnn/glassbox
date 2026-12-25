@@ -2,7 +2,7 @@
 
 You can read this in an evening. Keep the app open beside it, and run each lesson before you read its page.
 
-1. **[One step](ONE-STEP.md).** A single step through every phase and file. Read it first: all lessons use its words.
+1. **[One step](ONE-STEP.md).** A single step through every phase and file. Read it first: all lessons use its words. ([Start](START.md) says how to run the app.)
 2. **Survive:** [2](lessons/02-killed-halfway.md), [3](lessons/03-did-the-payment-go-through.md), [4](lessons/04-two-workers-one-job.md). A crash, a lost answer, a second worker. These three belong together, in this order.
 3. **Remember:** [5](lessons/05-forgetting-safely.md), [6](lessons/06-the-price-of-a-changed-byte.md), [7](lessons/07-asleep-for-two-days.md). What fits, what it costs, and what is left after two days.
 4. **Decide:** [8](lessons/08-yes-to-what-exactly.md), [9](lessons/09-the-invoice-that-gives-orders.md), [12](lessons/12-money-for-one.md). Who may say yes, to what, and with whose money.
@@ -47,6 +47,6 @@ Lessons 17 to 19 are about work that is too much for one head: too many skills, 
 
 [What a team looks at](MONITOR.md) is about the Monitor and Fleet pages: which numbers, which alerts, and who waits when there are more agents than workers.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
+[Limits](LIMITS.md) says what this lab does not do. [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and what is in which file.
 
 The code and the output on these pages are checked. `tests/test_docs.py` compares each quoted block with the source, or with a real run of that lesson, and fails when they differ. For that, workers take turns, one phase each (`lab/turns.py`), so that a lesson prints the same on every computer. In the app they do not: there, two workers race for real, and a time or an order can differ from the page.

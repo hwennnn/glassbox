@@ -47,7 +47,7 @@ One job finished and one never started, and the limit holds.
 
 Inside the run the same three moves happen for each call. If a worker dies during a call, that call counts at its worst case, because we may have been billed.
 
-**Two more brakes.** Try both here. They are under *Take control*, above the trace: *Stop this run* and *Stop everything*.
+**Two more brakes.** Both are under *Take control*, above the trace.
 
 - **Cancel** stops one run. Nothing new starts, and what was under way is settled first, so the last words are true.
 - **The kill switch** stops everything: no claims, no wake-ups, no next action. Each try of an effect looks at it once more. An action stopped there is saved as *held*: not sent.

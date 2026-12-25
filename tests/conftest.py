@@ -11,6 +11,17 @@ from lab.lessons import shop
 from lab.lessons.base import Lesson, Task, Variant, start
 from lab.lessons.play import Play
 from lab.supervisor import Supervisor
+from tests import shard
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--shard", metavar="N/ALL", help="run one part of the suite: 1/6 is the first of six")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if wanted := config.getoption("--shard"):
+        items[:], left_out = shard.keep(items, wanted)
+        config.hook.pytest_deselected(items=left_out)
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 # How a bot like Orca's is built
 
-You talk to an Orca bot every day. This page follows one of your messages through it, and then the bad days: compaction, crash, a late worker, the night. Beside each part stands what Glassbox does in small.
+Orca is an app with chat bots that live for months. This page follows one message through such a bot, and then the bad days: compaction, crash, a late worker, the night. Beside each part stands what Glassbox does in small.
 
 **Where this comes from.** [Orca](https://github.com/stablyai/orca) is open source (MIT). We read one commit, `fe255ac`, and ran nothing. So this is what the code says, not what we saw it do. No Orca code is copied here; the ideas are rebuilt, with thanks.
 

@@ -1,0 +1,22 @@
+name: Idea
+description: A lesson, a fault or a view that is missing.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to see or understand
+      description: Start with the question. A lesson begins with a failure.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How a test would prove it
+      description: What the world (the bank, the mail) must look like at the end.

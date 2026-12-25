@@ -23,8 +23,8 @@ LESSONS = sorted((ROOT / "docs" / "lessons").glob("*.md"))
 PAGES = [
     ROOT / "README.md",
     *(
-        ROOT / "docs" / name
-        for name in ("README.md", "ONE-STEP.md", "BLOCKS.md", "ORCA-BOTS.md", "TRACES.md", "MONITOR.md")
+        ROOT / "docs" / f"{name}.md"
+        for name in ("README", "START", "ONE-STEP", "BLOCKS", "ORCA-BOTS", "TRACES", "MONITOR", "LIMITS")
     ),
     *LESSONS,
 ]

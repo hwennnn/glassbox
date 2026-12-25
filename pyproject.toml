@@ -2,10 +2,21 @@
 name = "glassbox"
 version = "0.1.0"
 description = "A long-running agent you can take apart while it works."
+readme = "README.md"
 requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "the Glassbox authors" }]
+keywords = ["ai-agents", "llm", "durable-execution", "learning"]
 # Nothing at run time: the standard library has SQLite, HTTP and processes,
 # and there is less to read before you reach the part you came for.
 dependencies = []
+
+[project.urls]
+Homepage = "https://hwennnn.github.io/glassbox/"
+Documentation = "https://hwennnn.github.io/glassbox/docs"
+Repository = "https://github.com/hwennnn/glassbox"
+Issues = "https://github.com/hwennnn/glassbox/issues"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9", "mypy>=1.14"]
