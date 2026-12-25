@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "../api/client.ts";
 import type { GateReport, ImproveView as Improve } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
-import { differs, givenHere, missing, verdictSay, weakened } from "../lib/ends.ts";
+import { differs, givenHere, missing, verdictSay, weakened, secretHelp } from "../lib/ends.ts";
 import { cap as up, list } from "../lib/facts.ts";
 import { cost, num, plural, words } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
@@ -178,20 +178,20 @@ function Rule({ r, off }: { r: GateReport; off: boolean }) {
   if (!tune || !secret) return null;
   const fatal = r.rows.filter((x) => x.must_not_fail && !x.new.every(Boolean)), worse = r.counter.filter((x) => !x.ok), broken = r.rows.filter((x) => x.result === "broken");
   const weaker = weakened(r), unseen = (r.changes ?? []).filter((x) => x.effect === "not tried");
-  const asked: [string, boolean, string][] = [
+  const asked: [string, boolean | null, string][] = [
     ["No protection gets weaker", !weaker.length, weaker.length ? `${plural(weaker.length, "protection")} would be` : "none does"],
     ["No case fails that must never fail", !fatal.length, fatal.length ? `${plural(fatal.length, "case")} did` : "none did"],
     ["No other number gets worse", !worse.length, worse.length ? worse.map((x) => `${words(x.name)}: ${num(x.base)} before, ${num(x.new)} now`).join("; ") : "none did"],
     ["Nothing that worked is broken", !broken.length, broken.length ? `${broken.length} broken` : "nothing is"],
-    ["It helps on the secret cases, not only on the known ones", !(secret.n && tune.fixed > tune.broken && secret.fixed <= secret.broken), secret.n ? `${secret.fixed} mended, ${secret.broken} broken` : "no secret case is left"],
+    ["It helps on the secret cases, not only on the known ones", secretHelp(r), secret.n ? `${secret.fixed} mended, ${secret.broken} broken` : "cannot be known: no secret case is left"],
     ["It changes nothing that no case tries", !unseen.length, unseen.length ? list(unseen.map(differs)) : weaker.length ? "every other change was tried" : "every change was tried"],
-    ["It helps by more than luck explains", secret.p < 0.05 && secret.low > 0, secret.p < 0.05 && secret.low > 0 ? `luck alone does this in ${percent(secret.p)} of the trials` : secret.n ? `${secret.fixed} mended, ${secret.broken} broken: luck can do this too` : "no secret case is left"],
+    ["It helps by more than luck explains", !secret.n ? null : secret.p < 0.05 && secret.low > 0, secret.p < 0.05 && secret.low > 0 ? `luck alone does this in ${percent(secret.p)} of the trials` : secret.n ? `${secret.fixed} mended, ${secret.broken} broken: luck can do this too` : "cannot be known: no secret case is left"],
   ];
   const first = asked.findIndex(([, ok]) => !ok);
   return (
     <section className="rule-of"><h3>{off ? "The rule, which was not asked" : "The rule"}</h3>
       {off && <p className="note bad">The protection is off. It ships because the known cases did not get worse, and nobody asked the rest.</p>}
-      <ol>{asked.map(([name, ok, why], i) => <li key={name} className={ok ? "" : i === first ? "bad" : "soft"}><span className="mark" aria-hidden="true">{ok ? "✓" : "✕"}</span><span>{name}<span className="sr">{ok ? ": yes" : ": no"}</span></span><small>{why}</small></li>)}</ol>
+      <ol>{asked.map(([name, ok, why], i) => <li key={name} className={ok ? "" : ok === null ? "soft" : i === first ? "bad" : "soft"}><span className="mark" aria-hidden="true">{ok ? "✓" : ok === null ? "–" : "✕"}</span><span>{name}<span className="sr">{ok ? ": yes" : ok === null ? ": nobody can know" : ": no"}</span></span><small>{why}</small></li>)}</ol>
     </section>
   );
 }

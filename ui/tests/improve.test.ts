@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GateReport, RunDetail, World } from "../src/api/types.ts";
-import { missing, verdictSay } from "../src/lib/ends.ts";
+import { missing, secretHelp, verdictSay } from "../src/lib/ends.ts";
 import { dueIn } from "../src/lib/facts.ts";
 import { differsBy } from "../src/lib/ways.ts";
 
@@ -30,4 +30,9 @@ test("the contracts that end in the asked month are read in the documents, and a
 test("a way says what differs, a setting as well as a protection", () => {
   assert.equal(differsBy({ name: "", guards_off: [], expect: "", settings: { router: false } }), "Setting: works in the chat itself.");
   assert.equal(differsBy({ name: "", guards_off: ["release_gate"], expect: "", settings: {} }), "Off: proof before a change ships.");
+});
+test("without a secret case nobody can say that a change helps", () => {
+  assert.equal(secretHelp(report({}, { n: 0, fixed: 0 })), null);
+  assert.equal(secretHelp(report({}, { fixed: 3 })), true);
+  assert.equal(secretHelp(report({}, { fixed: 0, broken: 1 })), false);
 });

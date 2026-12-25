@@ -4,6 +4,7 @@ import { isOver, runWord } from "../lib/derive.ts";
 import { wayOf } from "../lib/guides.ts";
 import { differsBy } from "../lib/ways.ts";
 import { cost, hour, day, num, plural, secs, span } from "../lib/format.ts";
+import { damageIn } from "../lib/facts.ts";
 import { useStored } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { brokenSay, glanceOf, isBroken, type Purse } from "../lib/glance.ts";
@@ -113,7 +114,7 @@ function Clock({ axis }: { axis: Axis }) {
 const opens = (s: Span) => s.tries > 1 || s.pieces.some((p) => p.bad);
 type Line = { key: string; el: ReactNode };
 function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolean }) {
-  const { route, openStep, run, view } = useLab(), purse = usePurse();
+  const { route, openStep, run, view, snap } = useLab(), purse = usePurse();
   const [turned, setTurned] = useState<Record<string, boolean>>({}); // rows a person has opened or closed
   const box = useRef<HTMLDivElement>(null);
   const step = route.step ? Number(route.step) : null;
@@ -167,7 +168,7 @@ function Tree({ axis, items, words }: { axis: Axis; items: Item[]; words: boolea
     else if (i.type === "step") span_(i, false);
     else { const open = isOpen(i); lines.push({ key: i.key, el: <Group key={i.key} m={i} axis={axis} open={open} flip={() => flip(i.key, !open)} /> }); if (open) i.spans.forEach((s) => span_(s, true)); }
   }
-  return <><Clock axis={axis} /><div className="tree" ref={box} role="list" aria-label="Steps">{lines.map((l) => l.el)}{isBroken(purse) && <div role="listitem" className="ev bad"><span><b>The limit is broken</b><small>{brokenSay(purse!).replace("The limit is broken: ", "").replace(/\.$/, "")}. Nobody stopped it</small></span></div>}</div></>;
+  return <><Clock axis={axis} /><div className="tree" ref={box} role="list" aria-label="Steps">{lines.map((l) => l.el)}{damageIn(snap.world, run!.run.id).map((h) => <div key={h.key} role="listitem" className="ev bad"><button disabled={!h.step} onClick={() => openStep(run!.run.id, h.step!, "happened")}><b>{h.text}</b><small>{h.small}</small></button></div>)}{isBroken(purse) && <div role="listitem" className="ev bad"><span><b>The limit is broken</b><small>{brokenSay(purse!).replace("The limit is broken: ", "").replace(/\.$/, "")}. Nobody stopped it</small></span></div>}</div></>;
 }
 const Price = ({ time, price }: { time: number; price: number | null }) => <>{secs(time)}{price !== null && <span>{price === 0 ? "$0" : cost(price)}</span>}</>;
 // The bar of a step is made of its parts, so its colours say where the time went.

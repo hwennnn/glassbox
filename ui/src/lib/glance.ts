@@ -1,7 +1,7 @@
 // The run in one glance: how it stands, and the places where something cut in or put it right.
 // Taken from the rows of the trace and from the shop's own books, never from the agent's words.
 import type { RunDetail, World } from "../api/types.ts";
-import { books } from "./facts.ts";
+import { books, damageIn } from "./facts.ts";
 import { cost, plural } from "./format.ts";
 import type { Part } from "./story.ts";
 import { spansIn, type Item } from "./trace.ts";
@@ -43,8 +43,13 @@ function headOf(r: RunDetail, items: Item[], world: World | null, purse: Purse |
   const end = items.findLast((i) => i.type === "event" && ENDS.test(i.text)), text = end?.type === "event" ? end.text : "", why = end?.type === "event" ? end.small : "";
   const say = (...s: string[]) => s.filter(Boolean).join(" ");
   if (isBroken(purse)) return { tone: "bad", head: say(brokenSay(purse!), `${r.run.state === "done" ? `${text || "Finished"}` : "This run goes on"} all the same.`, made) };
+  // The checks can hold and the world can still be wrong, so the world is asked first. A green tick needs both.
+  const harm = damageIn(world, r.run.id), lost = r.run.state === "done" && world && !r.run.parent_run_id ? items.flatMap((i) => (i.type === "event" ? (/^The (mail|text|bank) service said OK/.exec(i.text)?.[1] ?? []) : [])).find((k) => !mine(k === "mail" ? world.mail : k === "text" ? world.texts : world.bank).length) : undefined;
+  const over = r.run.state === "done" ? `${text || "Finished"} all the same.` : r.run.state === "needs_you" ? (r.approvals.some((a) => a.state === "open") ? "It waits for your answer." : "It stopped, and needs a person.") : "";
+  if (harm.length) return { tone: "bad", head: say(`${harm.map((h) => h.text).join(", and ")}.`, over, made) };
+  if (lost) return { tone: "bad", head: say(`It says that it is done, and the ${lost === "bank" ? "bank has no payment" : lost === "mail" ? "outbox has no mail" : "text service sent no text"}.`, why === "nobody checked" ? "Nobody checked." : "") };
   switch (r.run.state) {
-    case "done": return { tone: end?.type === "event" && (end.look === "warn" || end.look === "bad") ? "warn" : "good", head: say(`${text || "Finished"}.`, made, why && `${why.charAt(0).toUpperCase()}${why.slice(1)}.`) };
+    case "done": return { tone: end?.type === "event" && (end.look === "warn" || end.look === "bad") ? "warn" : why === "nobody checked" ? "" : "good", head: say(`${text || "Finished"}.`, made, why && `${why.charAt(0).toUpperCase()}${why.slice(1)}.`) };
     case "failed": if (r.run.outcome === "taken_back") return { tone: "", head: say(`Not done, all taken back${why ? `: ${why}` : ""}.`, made) }; return { tone: "bad", head: say(`${text || "It gave up"}${why ? `: ${why}` : ""}.`, made) };
     case "cancelled": return { tone: "", head: say("You stopped it.", made) };
     case "needs_you": return { tone: "warn", head: say(r.approvals.some((a) => a.state === "open") ? "It waits for your answer." : "It stopped, and needs a person.", made) };

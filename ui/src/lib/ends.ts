@@ -36,6 +36,11 @@ export function missing(r: GateReport): string {
   if (more) return `It mended ${count(secret.fixed, "secret case")} and broke ${secret.broken ? count(secret.broken, "", "").trim() : "none"}. ${cap(count(Number(more[1]), "mended case"))} would be enough${Number(more[2]) ? `, with ${count(Number(more[2]), "", "").trim()} broken` : ""}.`;
   return secret.needed || r.reasons.at(-1) || "";
 }
+// Does it help on the cases that nobody has seen? With none left, nobody can say, and that is not a yes.
+export function secretHelp(r: GateReport): boolean | null {
+  const tune = r.splits.find((x) => x.split === "tune"), secret = r.splits.find((x) => x.split === "held_out");
+  return !secret?.n || !tune ? null : !(tune.fixed > tune.broken && secret.fixed <= secret.broken);
+}
 type Way = (f: Facts, more: More) => End;
 
 const dollars = (n: number) => `$${n.toFixed(4)}`;

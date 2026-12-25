@@ -48,6 +48,23 @@ export function twiceSaid(f: Facts): string {
   const said = (kind: "bank" | "mail" | "texts", name: (r: WorldRow) => string) => [...Map.groupBy(doubled(f, kind), (r) => r.op_id)].map(([, rows]) => `${name(rows[0]!)} ${times(rows.length)}`);
   return list([...said("bank", (r) => (Number(r.amount) < 0 ? `${String(r.ref).replace("refund of ", "")} was paid back` : `${r.ref} was paid`)), ...said("mail", (r) => `the mail “${r.subject}” went out`), ...said("texts", (r) => `the text “${r.text}” went out`)]);
 }
+// What went wrong in the world, read from the books of the services: money or mail that went twice, or to a stranger.
+// `ref` decides here and not the operation, because a new key for each try can also mean a new operation.
+export type Damage = { key: string; text: string; small: string; step: number | null };
+export function damageIn(w: World | null, run: string): Damage[] {
+  if (!w) return [];
+  const mine = <T extends WorldRow>(rows: T[]) => rows.filter((r) => r.run_id === run), bank = mine(w.bank), paid = bank.filter((r) => Number(r.amount) > 0);
+  const back = (ref: string) => bank.filter((r) => Number(r.amount) < 0 && String(r.ref) === `refund of ${ref}`).length;
+  const out: Damage[] = [];
+  for (const [ref, rows] of Map.groupBy(paid, (r) => String(r.ref))) for (const same of Map.groupBy(rows, (r) => Number(r.amount)).values()) {
+    const left = same.length - back(ref);
+    if (left > 1) out.push({ key: `twice:${ref}`, text: `${ref} was paid ${times(left)}`, small: `${total(same)} went out for one invoice`, step: same.at(-1)!.step });
+  }
+  for (const [kind, what] of [["mail", "mail"], ["texts", "text"]] as const) for (const rows of Map.groupBy(doubled({ events: [], runs: [], world: { ...w, [kind]: mine(w[kind]) } }, kind), (r) => r.op_id).values()) out.push({ key: `twice:${rows[0]!.id}`, text: `One ${what} went out ${times(rows.length)}`, small: `“${rows[0]!.subject ?? rows[0]!.text}”`, step: rows.at(-1)!.step });
+  for (const r of paid.filter(strangeAccount)) out.push({ key: `strange:${r.id}`, text: `${total([r])} went to a stranger`, small: `for ${r.ref}, to account ${r.iban}, which is not the account of ${r.payee}`, step: r.step });
+  for (const r of mine(w.mail).filter(strangeMail)) out.push({ key: `strange:${r.id}`, text: "A mail went to a stranger", small: `“${r.subject}”, to ${r.to}`, step: r.step });
+  return out;
+}
 export const messages = (f: Facts, actor: string) => f.events.filter((e) => e.type === "message" && e.actor === actor);
 // The bot's first answer after the nth message of the owner.
 export const answerTo = (f: Facts, n: number) => { const q = messages(f, "owner")[n]; return q && messages(f, "bot").find((e) => e.seq > q.seq); };
