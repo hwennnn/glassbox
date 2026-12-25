@@ -89,7 +89,7 @@ const judged = (ok: boolean): Find => (f) => { const e = found(f, /^skill\.judge
 const lookedItself: Find = (f) => { const no = found(f, /^digest\.refused/)[0], lead = f.runs[0]?.run.id, e = no && f.events.find((x) => x.seq > no.seq && x.run_id === lead && x.type === "phase.result" && /doc_read/.test(x.summary)); return e ? { run: 0, step: e.step! } : null; };
 const failedHelpers = (s: { events: LabEvent[]; runs: RunDetail[] }) => found({ ...s, world: null }, /^dispatch\.ended .*: failed/).length;
 
-export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1] };
+export const ORDER: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [1, 0, 3, 2], 4: [2, 0, 1], 5: [1, 0, 2], 6: [1, 0, 2], 7: [0], 8: [1, 0], 9: [2, 1, 0], 10: [1, 0, 2], 11: [1, 0, 3, 2], 12: [1, 0], 13: [1, 0, 2], 14: [1, 0], 15: [2, 0, 1], 16: [1, 0, 2], 17: [2, 3, 1, 0], 18: [3, 1, 2, 0, 4], 19: [2, 0, 1], 20: [1, 0, 2] };
 export const orderOf = (lesson: number, variants: number) => ORDER[lesson]?.filter((v) => v < variants) ?? Array.from({ length: variants }, (_, i) => i);
 
 // The lab names the ways to run a lesson after its protections. These names say what a person will see.
@@ -101,9 +101,11 @@ const WAYS: Record<number, string[]> = {
   14: ["One does everything", "Chat and work apart"], 15: ["Nobody asks who said it", "Lost notes stay lost", "Everything on"], 16: ["No proof needed", "A change must prove itself", "A model that varies"],
   17: ["Every text in every prompt", "One careless line each", "One tested line each", "The same, and nobody judges a new skill"], 18: ["One head reads all", "Helpers, and all is believed", "Helpers that all write", "Helpers, checked", "One head, and more room"],
   19: ["The end of the old chat", "A friendly note", "Contract, plan, note, checker"],
+  20: ["The newest program takes over", "It keeps its program", "The new program knows the old names"],
 };
 export const wayOf = (lesson: number, variant: number, name: string) => WAYS[lesson]?.[variant] ?? name;
 
+const released = tip("Do not answer yet. A day passes, and a new program goes live.", "", (s) => s.over || s.asks.some((a) => a.state !== "open") || has(/^program\.released/)(s));
 const G: Record<string, Tip[]> = {
   "1.0": [
     play("Press Play. The agent closes the month for a small shop."),
@@ -448,6 +450,28 @@ const G: Record<string, Tip[]> = {
     jobEnds("Wait until it is over."),
     group(shift(0), "rules", "Open the next shift, step #, then Rules and tools. Does the note say what is still open?"),
     own((s) => `Press Plan: ${plan(s)}, and the job is called done.`),
+  ],
+  "20.1": [
+    play("Press Play. It pays, sends a text, and hears nothing back."),
+    released,
+    answer(1, "Now tell it that the text arrived. Which program will go on?"),
+    part(seek(/^program\.chosen/), "happened", "Open step #, then Did. The run keeps the program it began with."),
+    orderSays("ORD-77"),
+  ],
+  "20.0": [
+    play("Press Play. The same run, but the newest program takes whatever it finds."),
+    released,
+    answer(1, "Now tell it that the text arrived."),
+    ends("Wait. Three workers try it, one after the other."),
+    part(seek(/^worker\.crashed/), "happened", "Open step #, then Did. The new program does not know the open call."),
+    orderSays("ORD-77"),
+  ],
+  "20.2": [
+    play("Press Play. This time the new program knows the old names."),
+    released,
+    answer(1, "Now tell it that the text arrived."),
+    group(after(seek(/^program\.chosen/), 1), "rules", "Open step #, then Rules and tools. The old run has the new rules now."),
+    tab("shop", (s) => `Look in the shop: ${books(s.world) || "nothing was paid or sent"}. The mail is the new step.`),
   ],
 };
 function stranger(s: Seen): string {

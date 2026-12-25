@@ -17,6 +17,7 @@ GUARDS: dict[str, str] = {
     "budget_reserve": "The worst case is set aside before a call. Off: the money is counted afterwards.",
     "receipts": "The bot knows what the model was already told. Off: a changed file is never mentioned.",
     "memory_putback": "A line lost from memory comes back. Off: a careless edit forgets for good.",
+    "program_version": "A run keeps the program that it began with. Off: whatever is live takes it over.",
     "release_gate": "A change must win on held-out cases. Off: it ships because it looks better.",
 }
 

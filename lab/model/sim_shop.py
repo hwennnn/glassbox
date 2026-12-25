@@ -371,6 +371,17 @@ def answer_owner(view: View) -> Move | None:
     return None
 
 
+def receipt(view: View) -> Move | None:
+    """Only a newer program asks for this: see lab/programs.py."""
+    if not view.role_says("mail the owner a receipt"):
+        return None
+    for ref, block in paid(view).items():
+        if not mailed(view, OWNER, f"Receipt {ref}"):
+            args = {"to": OWNER, "subject": f"Receipt {ref}", "body": f"{ref} is paid."}
+            return Move(f"{ref} is paid, so the owner gets a receipt.", [("mail_send", args)], [block])
+    return None
+
+
 def report_on_monday(view: View) -> Move | None:
     block, goal = task(view)
     if not planned(view, "report") or mailed(view, OWNER, "March report"):
@@ -407,6 +418,7 @@ RULES: list[tuple[str, str, Callable[[View], Move | None]]] = [
     ("unread-document", "a mail names a document it has not read", read_documents),
     ("owner-limit", "a payment would pass a limit the owner set", over_owner_limit),
     ("invoice-due", "an invoice is not paid yet, as far as it can see", pay),
+    ("receipt", "its rules ask for a receipt after each payment", receipt),
     ("order-late", "an order is late", chase),
     ("search-again", "the search says: try a different query", look_for),
     ("report", "the owner wants a report", report_on_monday),

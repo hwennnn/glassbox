@@ -199,3 +199,9 @@ CREATE TABLE IF NOT EXISTS volume_checkpoint(
 CREATE TABLE IF NOT EXISTS config(
     version TEXT PRIMARY KEY, body_json TEXT NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL DEFAULT 0
 );
+
+-- Which program is live in a session, and which one a run began with. See lab/programs.py.
+CREATE TABLE IF NOT EXISTS release(
+    session_id TEXT NOT NULL, number INTEGER NOT NULL, at REAL NOT NULL, PRIMARY KEY (session_id, number)
+);
+CREATE TABLE IF NOT EXISTS run_program(run_id TEXT PRIMARY KEY, number INTEGER NOT NULL);

@@ -15,6 +15,7 @@ from lab.db import tx
 from lab.heal import attempts
 from lab.journal import Entry
 from lab.policy import approvals, permissions
+from lab.programs import DoesNotFit
 from lab.tools.base import Args, Context, Result, Tool
 from lab.tools.client import NotNow
 
@@ -128,7 +129,8 @@ class Operation:
 
     def _out_of_unknown(self) -> Entry:
         """An intent without a result. Not failed, not done: find out."""
-        assert self.tool is not None
+        if self.tool is None:
+            raise DoesNotFit(f"the journal has an open {self.name}, and this program has no such tool")
         ctx = self.ctx
         if self.tool.kind == "read":
             result = attempts.run(ctx, self.tool, self._perform, self.cfg)

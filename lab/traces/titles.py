@@ -16,6 +16,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     "bank_pay": ("Paid {payee} {amount}", "paying {payee} {amount}", "Paid {n} invoices"),
     "mail_send": ("Mailed {to}", "mailing {to}", "Sent {n} mails"),
     "text_send": ("Texted {to}", "texting {to}", "Sent {n} texts"),
+    "message_send": ("Texted {to}", "texting {to}", "Sent {n} texts"),
     "inbox_list": ("Looked at the inbox", "looking at the inbox", "Looked at the inbox {n} times"),
     "inbox_read": ("Read mail {mail_id}", "reading mail {mail_id}", "Read {n} mails"),
     "doc_read": ("Read document {document_id}", "reading document {document_id}", "Read {n} documents"),

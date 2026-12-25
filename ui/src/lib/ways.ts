@@ -3,7 +3,7 @@
 import type { Variant } from "../api/types.ts";
 import { num, words } from "./format.ts";
 
-export const GUARD: Record<string, string> = { journal: "writing down before acting", idempotency_keys: "the same key for each try", reconcile: "looking before trying again", lease_fencing: "refusing a late worker", pinned_facts: "exact facts copied by code", stable_prefix: "a prompt that starts the same", spill: "long answers kept on disk", approval_binding: "a yes to exactly this", permission_gate: "rules before every call", provenance: "asking who said it", evaluator: "checking the shop, not the words", stuck_detection: "noticing circles", circuit_breaker: "leaving a dead service alone", budget_reserve: "setting money aside first", receipts: "knowing what the model was told", memory_putback: "putting lost notes back", release_gate: "proof before a change ships" };
+export const GUARD: Record<string, string> = { journal: "writing down before acting", idempotency_keys: "the same key for each try", reconcile: "looking before trying again", lease_fencing: "refusing a late worker", pinned_facts: "exact facts copied by code", stable_prefix: "a prompt that starts the same", spill: "long answers kept on disk", approval_binding: "a yes to exactly this", permission_gate: "rules before every call", provenance: "asking who said it", evaluator: "checking the shop, not the words", stuck_detection: "noticing circles", circuit_breaker: "leaving a dead service alone", budget_reserve: "setting money aside first", receipts: "knowing what the model was told", memory_putback: "putting lost notes back", release_gate: "proof before a change ships", program_version: "a run keeps the program it began with" };
 
 const SET: Record<string, (v: unknown) => string> = {
   router: (v) => (v ? "a worker does the work" : "works in the chat itself"),
@@ -18,6 +18,8 @@ const SET: Record<string, (v: unknown) => string> = {
   handover: (v) => (v === "last_words" ? "a shift gets the end of the old chat" : v === "loose_note" ? "a shift leaves a note in its own words" : words(String(v))),
   kill_reply: () => "the worker is killed while it answers",
   gate_noise: (v) => `the model slips in ${Math.round(Number(v) * 100)}% of the calls`,
+  release_after: (v) => `a new program goes live after ${num(Number(v) / 3600)} hours`,
+  patched: () => "the new program knows the old names",
   lease_seconds: (v) => `a silent worker is replaced after ${num(Number(v) / 3600)} hours`,
 };
 export function differsBy(v: Variant): string {

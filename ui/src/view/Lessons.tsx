@@ -10,6 +10,7 @@ const CHAPTERS: [string, string, [number, string][]][] = [
   ["It stays in line", "Approvals, traps, money, and knowing it is wrong.", [[8, "You said yes to one amount. It wants another."], [9, "The model believes it. What holds?"], [10, "And nothing had been sent"], [11, "Busy, and getting nowhere"], [12, "Two runs, one purse"], [16, "Which change may ship?"]]],
   ["It lives with you", "How a bot like Orca’s is built.", [[13, "You edit its files. How does it find out?"], [14, "You ask while it works"]]],
   ["It takes on more", "Know-how, helpers, and a job of many days.", [[17, "Many skills, and room for one"], [18, "A pile of contracts, one answer"], [19, "Nobody here was there on the first day"]]],
+  ["It runs for real", "Deploys, half-done work, and the word stop.", [[20, "You deploy while it sleeps"]]],
 ];
 export function Lessons({ lessons }: { lessons: Loaded<{ lessons: Lesson[] }> }) {
   const { startLesson, go } = useLab();

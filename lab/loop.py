@@ -12,7 +12,7 @@ import sqlite3
 from dataclasses import asdict
 from typing import Any
 
-from lab import agents, blobs, clock, config, events, faults, journal, leases, runs, settings, turns, volume
+from lab import agents, blobs, clock, config, events, faults, journal, leases, programs, runs, settings, turns, volume
 from lab.calls import ModelCall, TooBig
 from lab.db import new_id, tx
 from lab.heal import evaluator, stuck
@@ -70,7 +70,8 @@ class Worker:
         self.conn, self.run = conn, run
         self.session = runs.get_session(conn, run.session_id)
         self.cfg = config.load(conn, self.session, run)
-        self.agent = agents.get(run.agent)
+        self.program = programs.choose(conn, self.session, run)
+        self.agent = self.program.build(agents.get(run.agent))
         self.fenced = self.session.on("lease_fencing")
         self.state = fold(journal.read(conn, run.id))
         volume.wake(conn, self.session.id, run.id, run.step)
@@ -168,7 +169,8 @@ class Worker:
                 entry = skipped(context, asked["name"], asked["args"], "an earlier call in this step stopped the run")
             else:
                 self.between_phases()  # the last look at cancel and at the kill switch before an effect
-                entry = Operation(context, tools.get(asked["name"]), asked["name"], asked["args"], self.cfg).run()
+                tool = programs.tool_for(self.session, self.program, tools, asked["name"])
+                entry = Operation(context, tool, asked["name"], asked["args"], self.cfg).run()
             result = entry.payload["result"]
             if result["then"] and then is None:
                 then = {"do": result["then"], "op_id": entry.op_id, "ok": result["ok"], **result["data"]}
@@ -456,7 +458,8 @@ class Worker:
                 continue
             context = Context(self.conn, self.session, self.run, self.run.step, op_id, cancelling=True)
             try:
-                entry = Operation(context, tools[op["tool"]], op["tool"], op["args"], self.cfg).run()
+                tool = programs.tool_for(self.session, self.program, tools, op["tool"])
+                entry = Operation(context, tool, op["tool"], op["args"], self.cfg).run()
                 notes.append(f"{op['tool']} was under way: {entry.payload['result']['text']}")
             except NotNow as error:
                 self._let_go(str(error))  # the kill switch. The wish to cancel stays, for the next worker

@@ -15,6 +15,7 @@ import importlib
 import importlib.util
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from lab.model import sim_shop, sim_summary
@@ -56,9 +57,19 @@ def complete(request: str) -> str:
     return _reply(data, Move("I have nothing left to do."), ("nothing", "no rule matched"), skipped)
 
 
+# A tool list is read, not known by heart: the same tool under a new name is found by what it says about itself.
+OTHER_NAMES = {"text_send": "message_send"}
+
+
+def _as_listed(view: View, name: str) -> str:
+    other = OTHER_NAMES.get(name, name)
+    return other if name not in view.tools and other in view.tools else name
+
+
 def _with_its_tools(view: View, move: Move, rule: tuple[str, str]) -> tuple[Move, tuple[str, str]]:
     """It can only call what stands in the tool list. Without the tool it still says that it does it: the words are
     as sure as before, and nothing happens."""
+    move = replace(move, calls=[(_as_listed(view, name), args) for name, args in move.calls])
     missing = sorted({name for name, _ in move.calls if name not in view.tools})
     if not missing:
         return move, rule

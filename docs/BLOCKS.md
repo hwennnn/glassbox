@@ -42,6 +42,7 @@ For each saved prompt of a run, one kind of block is taken out and the simulated
 | 17 | tools, rules, home, turn, task | pinned, budget |
 | 18 | tools, rules, summary, turn, task | pinned, budget |
 | 19 | tools, rules, home, turn, budget, task | pinned |
+| 20 | tools, rules, turn, task | pinned, budget |
 
 See the steps for one lesson:
 

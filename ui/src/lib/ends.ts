@@ -136,5 +136,9 @@ const ENDS: Record<number, Way> = {
     const orders = f.world?.orders ?? [], moved = orders.filter((o) => o.status === "moved").length, mails = f.world?.mail.length ?? 0, end = found(f, /^job\.done/)[0]?.summary ?? "", caught = found(f, /^job\.checked/).filter((e) => e.status !== "ok").length;
     return { say: all(`${moved} of ${orders.length} orders are moved, and ${count(mails, "mail")} went out.`, /Nobody looked/.test(end) ? "The job was called done, and nobody looked." : /checker looked/.test(end) ? `A checker looked at every order${caught ? `, and sent the work back ${times(caught)}` : ""}.` : ""), ok: moved === orders.length && mails === orders.length };
   },
+  20: (f) => {
+    const o = order(f, "ORD-77"), crashed = found(f, /^worker\.crashed/).length, by = /^Program (\d+)/.exec(found(f, /^program\.chosen/).at(-1)?.summary ?? "")?.[1], state = f.runs[0]?.run.state;
+    return { say: all(crashed > 0 && `${cap(count(crashed, "worker"))} crashed on the old journal, and the run was given up.`, state === "done" && by && `Program ${by} ended the job.`, o?.op_id ? `The order says “${o.status}”.` : "The order was never set.", (f.world?.mail.length ?? 0) > 0 && "The receipt went out too."), ok: state === "done" && !!o?.op_id };
+  },
 };
 export const endOf = (lesson: number, f: Facts, more: More): End => ENDS[lesson]?.(f, more) ?? { say: "", ok: null };

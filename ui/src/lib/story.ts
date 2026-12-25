@@ -23,7 +23,10 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
   const rest = () => mine.slice(i + 1).filter((x) => x.step === e.step);
   const s = e.summary;
   switch (e.type) {
-    case "fault.kill": case "worker.kill": case "worker.crashed":
+    case "worker.crashed": return { icon: "x", text: "The worker crashed", small: /DoesNotFit/.test(s) ? "the journal names a tool that this program does not have" : "on an error of its own", tone: "bad", part: "happened" };
+    case "program.released": return { icon: "file", text: "A new program went live", small: "one tool has another name, and there is a step more", tone: "warn" };
+    case "program.chosen": { const m = /Program (\d+) takes the run\. It began with program (\d+)/.exec(s); return m && { icon: "key", text: m[1] === m[2] ? `Program ${m[1]} goes on with it` : `Program ${m[1]} took the run`, small: m[1] === m[2] ? "the one it began with" : `it began with program ${m[2]}`, part: "happened" }; }
+    case "fault.kill": case "worker.kill":
       return { icon: "x", text: "The worker was killed", small: e.type === "worker.kill" ? "by you" : (POINT[/ at (\w+)\./.exec(s)?.[1] ?? ""] ?? ""), tone: "bad", part: "happened" };
     case "fault.freeze": case "worker.freeze":
       return { icon: "ice", text: "The worker froze", small: "it does not move, and nobody is told", tone: "bad", part: "happened" };

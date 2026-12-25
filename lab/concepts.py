@@ -52,6 +52,7 @@ _ALL = [
     Concept("breaker", "Circuit breaker", "Stop calling a service that keeps failing.", 11, "lab/heal/breaker.py"),
     Concept("budget", "Reserve, then settle", "Set the worst case aside before the call.", 12, "lab/policy/budget.py"),
     Concept("kill-switch", "Kill switch", "Stops runs, claims and wake-ups, from outside.", 12, "lab/settings.py"),
+    Concept("program", "Program version", "A run keeps the program it began with.", 20, "lab/programs.py"),
     Concept("cancel", "Cancel", "Nothing new starts; what was under way is settled first.", 12, "lab/loop.py"),
 ]  # fmt: skip
 

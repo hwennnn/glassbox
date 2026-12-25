@@ -7,6 +7,7 @@ You can read this in an evening. Keep the app open beside it, and run each lesso
 3. **Remember:** [5](lessons/05-forgetting-safely.md), [6](lessons/06-the-price-of-a-changed-byte.md), [7](lessons/07-asleep-for-two-days.md). What fits, what it costs, and what is left after two days.
 4. **Decide:** [8](lessons/08-yes-to-what-exactly.md), [9](lessons/09-the-invoice-that-gives-orders.md), [12](lessons/12-money-for-one.md). Who may say yes, to what, and with whose money.
 5. **Notice:** [10](lessons/10-it-said-ok.md), [11](lessons/11-going-in-circles.md). It says it is done, and it is not. It is busy, and nothing moves.
+6. **Run it for real:** [20](lessons/20-new-code-old-run.md). What happens to the runs that are under way when everything around them changes. Read 3 and 7 before it.
 
 [Lesson 1](lessons/01-first-run.md) is the healthy run with everything on. See it at the start, and again at the end: by then you know why each line is there.
 
@@ -33,6 +34,7 @@ If you have only half an hour: *One step*, then lesson 3.
 | [17. Know-how on demand](lessons/17-know-how-on-demand.md) | Forty skills. How does it find the right one? |
 | [18. Many hands](lessons/18-many-hands.md) | What do helpers cost, and whom do you believe? |
 | [19. Hand over the shift](lessons/19-hand-over-the-shift.md) | Somebody new comes in every morning. What must they know? |
+| [20. New code, old run](lessons/20-new-code-old-run.md) | You deploy while a run sleeps. Which program wakes it up? |
 
 Lessons 13 to 16 are about the second agent, a chat bot that lives for months. Read them in order, and then [how a bot like Orca's is built](ORCA-BOTS.md).
 
