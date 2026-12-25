@@ -14,7 +14,7 @@ const FACETS: [string, string][] = [["happened", "What happened"], ["kind", "Whe
 const PLAIN: Record<string, string> = { unknown: "Nobody knows", read_back: "Read back, not done again", engine: "The engine", people: "You" };
 const COLUMNS: [string, string][] = [["took", "Took"], ["tokens", "Tokens in"], ["cached", "Cached"], ["cost", "Cost"]];
 // The same words as in lab/traces/table.py, so that a red row, a red bar and the total are one thing.
-const isWrong = (r: ExploreRow) => ["failed", "refused"].includes(r.status) || r.marks.some((m) => ["killed", "frozen", "check_failed"].includes(m));
+const isWrong = (r: ExploreRow) => ["failed", "refused"].includes(r.status) || r.marks.some((m) => ["killed", "frozen", "check_failed", "new_key"].includes(m));
 
 // Every step of every run: find some, see when they were, sort them, open one beside the table.
 export function Explore() {

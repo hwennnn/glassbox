@@ -5,6 +5,7 @@ import { cameOf, type Came } from "../lib/came.ts";
 import { wayOf } from "../lib/guides.ts";
 import { useLoad, type Loaded } from "../lib/hooks.ts";
 import { Empty, Failed, Icon } from "./bits.tsx";
+import { SHORT, takeShort } from "../lib/short.ts";
 import { useLab } from "./context.ts";
 import { Pic } from "./Pic.tsx";
 
@@ -17,8 +18,6 @@ const CHAPTERS: [string, string, [number, string][]][] = [
   ["It takes on more", "Know-how, helpers, and a job of many days.", [[17, "Many skills, and room for one"], [18, "A pile of contracts, one answer"], [19, "Nobody here was there on the first day"]]],
   ["It runs for real", "Deploys, half-done work, and the word stop.", [[20, "You deploy while it sleeps"], [21, "Ordered and paid, and no van"], [22, "One bad job stops the good ones"], [23, "Two schedulers, and a weekend off"]]],
 ];
-// Three lessons that show the idea: it survives, it remembers, it stays in line.
-const SHORT: [number, string][] = [[2, "Kill it halfway. The next worker goes on."], [5, "Fill its memory. See what may be lost."], [9, "Send it a trap. See what stops it."]];
 
 export function Lessons({ lessons }: { lessons: Loaded<{ lessons: Lesson[] }> }) {
   const { startLesson, go } = useLab();
@@ -33,13 +32,13 @@ export function Lessons({ lessons }: { lessons: Loaded<{ lessons: Lesson[] }> })
     <div className="home">
       <div className="hero">
         <div><h1>Watch an agent work for days. Then break it.</h1><p>A bookkeeper runs a small shop on this computer. Open any step to see what it knew and why it acted.</p></div>
-        <div className="hero-do">{next && <button className="btn pri" onClick={() => void startLesson(next.id)}>{fresh ? "Start with lesson 1" : `Go on with lesson ${next.n}`}</button>}{!fresh && <small>{done} of {lessons.data.lessons.length} played</small>}</div>
+        <div className="hero-do">{next && <button className="btn pri" onClick={() => { takeShort(false); void startLesson(next.id); }}>{fresh ? "Start with lesson 1" : `Go on with lesson ${next.n}`}</button>}{!fresh && <small>{done} of {lessons.data.lessons.length} played</small>}</div>
       </div>
-      <section className="five" aria-label="The short way"><h2>Only five minutes? Play these three.</h2>
-        <ol>{SHORT.map(([n, say]) => { const l = by.get(n); return l && <li key={n}><button onClick={() => void startLesson(l.id)}><Pic n={n} /><b>{say}</b><small>{played.has(n) ? "Played. Play it again" : `Lesson ${n}`}</small></button></li>; })}</ol></section>
+      <section className="five" aria-label="The short way"><h2>{SHORT.every(([n]) => played.has(n)) ? "You played the short way. Play it again, or go on below." : "Only five minutes? Play these three."}</h2>
+        <ol>{SHORT.map(([n, say]) => { const l = by.get(n); return l && <li key={n}><button onClick={() => { takeShort(true); void startLesson(l.id); }}><Pic n={n} /><b>{say}</b><small>{played.has(n) ? "Played. Play it again" : `Lesson ${n}`}</small></button></li>; })}</ol></section>
       {chapters.map(([name, about, list]) => (
         <section className="ch" key={name}><div><h2>{name}</h2><p>{about}{name === "It lives with you" && <> <button className="link" onClick={() => go({ doc: "docs/ORCA-BOTS.md" })}>Read how</button></>}</p></div>
-          <div className="ls">{list.map(([n, say]) => { const l = by.get(n); return l && <div className="l-box" key={n}><button className="l" onClick={() => void startLesson(l.id)}><Pic n={n} /><span><b><i>{n}</i> {l.title}</b>{say}</span></button>{came.has(n) && <Result l={l} c={came.get(n)!} />}</div>; })}</div></section>
+          <div className="ls">{list.map(([n, say]) => { const l = by.get(n); return l && <div className="l-box" key={n}><button className="l" onClick={() => { takeShort(false); void startLesson(l.id); }}><Pic n={n} /><span><b><i>{n}</i> {l.title}</b>{say}</span></button>{came.has(n) && <Result l={l} c={came.get(n)!} />}</div>; })}</div></section>
       ))}
     </div>
   );

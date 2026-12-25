@@ -1,5 +1,7 @@
 """Approvals, budget, permissions, the kill switch and cancel, on real processes."""
 
+from dataclasses import replace
+
 import pytest
 
 from lab import clock, runs, settings
@@ -32,6 +34,17 @@ def test_a_no_is_final(lab):
     approvals.decide(lab.conn, q["id"], "deny", q["args_hash"])
     game.until_rest()
     assert not game.world()["payment"] and list(game.states().values()) == ["done"]
+
+
+def test_a_no_ends_the_job_and_the_judge_does_not_ask_for_the_payment_again(lab):
+    lesson = replace(BIG, acceptance=({"check": "paid", "reference": "INV-801", "amount": 64_000},))
+    game = lab.begin(lesson)
+    game.until_rest()
+    [q] = game.open_questions()
+    approvals.decide(lab.conn, q["id"], "deny", q["args_hash"])
+    game.until_rest()
+    assert not game.world()["payment"] and list(game.states().values()) == ["done"] and not game.open_questions()
+    assert not [e for e in lab.seen(game, "phase.check") if "NOT DONE" in e["summary"]]
 
 
 def test_a_late_yes_is_no_yes(lab):

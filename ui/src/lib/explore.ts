@@ -16,7 +16,7 @@ export const VIEWS: { name: string; about: string; filters: Filters }[] = [
   { name: "What went wrong", about: "A worker died, a call failed or was refused, or a check said no.", filters: { wrong: "1" } },
   { name: "Most expensive", about: "What one step cost, the highest first.", filters: { sort: "cost" } },
   { name: "Cache broke", about: "The start of the prompt had changed or was too old, so it was paid in full again.", filters: { happened: "cache_broke", sort: "cost" } },
-  { name: "Done twice?", about: "Tried again, or taken over by another worker. The Shop page shows what really happened.", filters: { happened: "retried,recovered,unknown" } },
+  { name: "Done twice?", about: "Tried again, or taken over by another worker. The Shop page shows what really happened.", filters: { happened: "retried,recovered,new_key,unknown" } },
 ];
 export const QUICK: { name: string; key: string; value: string }[] = [
   { name: "Went wrong", key: "wrong", value: "1" },

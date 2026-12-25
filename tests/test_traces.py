@@ -404,3 +404,13 @@ def test_the_example_has_the_fields_of_the_answer(lab, played, name):
     rows, sums = ("spans", "totals") if name == "trace" else ("rows", "total")
     assert example[rows][0].keys() == real[rows][0].keys()
     assert example[sums].keys() == real[sums].keys()
+
+
+def test_money_that_was_sent_again_with_a_new_key_is_no_recovery(lab, played):
+    """The bank paid twice. The list of all steps may not call that "Read back, not done again"."""
+    step = [s for s in named(told(lab, played[3, 1]), "step") if "new_key" in s["marks"]]
+    assert step and all(s["status"] != "read_back" and "recovered" not in s["marks"] for s in step)
+    table.catch_up(lab.conn)
+    rows = explore.explore(lab.conn, {"happened": "new_key", "run": played[3, 1].run_ids[0]})["rows"]
+    assert [r["step"] for r in rows] == [s["step"] for s in step]
+    assert not explore.explore(lab.conn, {"happened": "new_key", "run": played[3, 2].run_ids[0]})["rows"]

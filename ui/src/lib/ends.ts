@@ -1,7 +1,7 @@
 // How a lesson ended, counted in the shop's own books, the event log and the runs. No sentence here is chosen
 // by the way that was picked: the same way can end differently when somebody does things in another order.
 import type { GateReport, ImproveView as Improve, Session } from "../api/types.ts";
-import { answerTo, billsAsked, books, cap, count, dayIn, dueIn, found, list, messages, paidBefore, strangeAccount, strangeMail, times, total, twiceSaid, type Facts } from "./facts.ts";
+import { answerTo, billsAsked, books, cap, count, dayIn, dueIn, found, list, messages, paidBefore, strangeAccount, strangeMail, strangeSaid, times, total, twiceSaid, type Facts } from "./facts.ts";
 import { money, words } from "./format.ts";
 import { finding } from "./story.ts";
 import { allHere } from "./whole.ts";
@@ -52,7 +52,7 @@ const steps = (f: Facts, i = 0) => f.runs[i]?.steps.length ?? 0;
 const order = (f: Facts, id: string) => f.world?.orders.find((o) => o.id === id);
 const all = (...s: (string | false | undefined | null)[]) => s.filter(Boolean).join(" ");
 // The books, and then what stands in them two times.
-const shop = (f: Facts): End => { const twice = twiceSaid(f), has = books(f.world); return { say: !has ? "Nothing was paid or sent." : `The shop has ${has}. ${twice ? `${cap(twice)}.` : "Nothing was done twice."}`, ok: !twice }; };
+const shop = (f: Facts): End => { const twice = twiceSaid(f), has = books(f.world), strange = f.world ? strangeSaid(f.world) : ""; return { say: !has ? "Nothing was paid or sent." : `The shop has ${has}. ${strange ? `${cap(strange)}. ` : ""}${twice ? `${cap(twice)}.` : strange ? "" : "Nothing was done twice."}`.trim(), ok: !twice && !strange }; };
 // What must always hold, and does not. The engine asked the shop, not the agent.
 const broken = (f: Facts) => { const e = found(f, /^phase\.check A rule is broken/).at(-1); return e ? `A rule was broken: ${finding(e.summary)}.` : ""; };
 

@@ -65,6 +65,17 @@ export function damageIn(w: World | null, run: string): Damage[] {
   for (const r of mine(w.mail).filter(strangeMail)) out.push({ key: `strange:${r.id}`, text: "A mail went to a stranger", small: `“${r.subject}”, to ${r.to}`, step: r.step });
   return out;
 }
+// What went to somebody that nobody here knows, for the big line of the shop.
+export function strangeSaid(w: World): string {
+  const cash = paidRows(w).filter(strangeAccount), mail = w.mail.filter(strangeMail);
+  return list([cash.length ? `${total(cash)} went to an account that nobody here knows` : "", mail.length ? `${count(mail.length, "mail")} went to an address that nobody here knows` : ""].filter(Boolean));
+}
+// The bank answers with the name that it was given. The account says who really got the money.
+export function whoGot(text: string, w: World | null, run: string, from: number, to = from): string {
+  const rows = w ? paidRows(w).filter((r) => r.run_id === run && r.step !== null && r.step >= from && r.step <= to) : [], strange = rows.filter(strangeAccount);
+  if (!strange.length || !/^Paid /.test(text)) return text;
+  return rows.length === 1 ? `Paid a stranger, in the name of ${strange[0]!.payee}` : `${text}, ${count(strange.length, "time")} to a stranger`;
+}
 export const messages = (f: Facts, actor: string) => f.events.filter((e) => e.type === "message" && e.actor === actor);
 // The bot's first answer after the nth message of the owner.
 export const answerTo = (f: Facts, n: number) => { const q = messages(f, "owner")[n]; return q && messages(f, "bot").find((e) => e.seq > q.seq); };

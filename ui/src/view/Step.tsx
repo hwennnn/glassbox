@@ -1,3 +1,4 @@
+import { whoGot } from "../lib/facts.ts";
 import { useMemo } from "react";
 import { api } from "../api/client.ts";
 import type { Approval, Op, StepDetail } from "../api/types.ts";
@@ -39,7 +40,7 @@ export function Step({ runId, step }: { runId: string; step: number }) {
   const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens${squeezed ? ", the oldest steps as a summary" : ""}` : none, chose: d.ops.length ? reasons(d).say.replace(/^It chose /, "").replace(/\.$/, "") : d.call ? "to do nothing" : none, happened: [allowed(d), over ? "it happened twice" : outcome(d, asked)].filter(Boolean).join(", "), saved: plural(savedRows(d).length, "change") };
   return (
     <section className="d" aria-label={`Step ${step}`}>
-      <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
+      <div className="d-top"><h2>{whoGot(did!.text, snap.world, runId, step)}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
         <span className="hop">{view === "explore" && <button className="btn line" onClick={() => go({ view: "trace", left: undefined })}>Open the trace</button>}<button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
       <Hands step={step} />

@@ -223,7 +223,7 @@ type Span = {
   minor: boolean;                                                              // true and quiet: hide it until somebody asks
 };
 type Area = "model"|"bank"|"mail"|"texts"|"orders"|"documents"|"suppliers"|"disk"|"memory"|"people"|"engine";
-type Mark = "killed"|"frozen"|"retried"|"asked"|"squeezed"|"cache_broke"|"slept"|"unknown"|"recovered"|"refused"|"spilled"|"check_failed";
+type Mark = "killed"|"frozen"|"retried"|"asked"|"squeezed"|"cache_broke"|"slept"|"unknown"|"recovered"|"new_key"|"refused"|"spilled"|"check_failed";
 ```
 
 `GET /api/explore` takes, all optional: `q` (words, all must be there), `happened` (marks), `kind` (areas), `lesson`, `run`, `session`, `worker`, `status`, `tool` (each: one or more, with commas), `cost_over`, `cost_under`, `cached_over`, `cached_under` (0 to 1), `tokens_over`, `took_over`, `wrong` (1: only the steps that `bad` counts) (seconds), `from`, `to`, `sort` (`when|took|tokens|cached|cost`), `order` (`desc|asc`), `limit` (50, at most 500), `after` (the `next` of the page before). An unknown name, or a word where a number belongs, is a 400.

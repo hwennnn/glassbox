@@ -1,7 +1,7 @@
 // The run as a tree with times: steps, the parts inside a step, and the events between them.
 // Built from the event log only. A step that was interrupted is shown once for each worker that had it,
 // because "who did it" and "who only read it back" is the whole point of a journal.
-import type { LabEvent, RunDetail, StepSummary } from "../api/types.ts";
+import type { LabEvent, RunDetail, StepDetail, StepSummary } from "../api/types.ts";
 import { num } from "./format.ts";
 import { fold, type Part, type Row } from "./story.ts";
 import { callsOf, named, tell, type Call, type Did, type Tone } from "./words.ts";
@@ -89,7 +89,7 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
 
   const spansOf = (row: Row, s: StepSummary, did: Did, calls: Call[]): Span[] => {
     const evs = byStep.get(s.step) ?? [], cuts = [0];
-    evs.forEach((e, i) => { if (i && ((e.type === "phase.claim" && /took over/.test(e.summary)) || (thaw && stray && e.seq > thaw.seq && evs[i - 1]!.seq < thaw.seq && /^phase\./.test(e.type)))) cuts.push(i); });
+    evs.forEach((e, i) => { if (i && ((e.type === "phase.claim" && (/took over/.test(e.summary) || evs.slice(cuts.at(-1), i).some((x) => x.type === "worker.crashed"))) || (thaw && stray && e.seq > thaw.seq && evs[i - 1]!.seq < thaw.seq && /^phase\./.test(e.type)))) cuts.push(i); });
     const base = { type: "step" as const, run: row.run, step: s, said: named(s.title), did, tries: cuts.length };
     if (!evs.length) return [{ ...base, key: `${row.run}/${s.step}`, seq: row.steps.length > 1 ? s.first_seq : row.seq, text: did.text, small: did.small, kind: kindOf(did, calls), tone: did.tone, from: s.at_sim, to: s.at_sim, worker: 0, by: "", pieces: [], cost: s.cost, back: false, last: true }];
     const spans = cuts.map((from, i): Span => {
@@ -101,7 +101,9 @@ export function buildTrace(r: RunDetail, events: LabEvent[], rows: Row[], guards
       const cut = !lastOne && !late, pieces = piecesOf(part, `${s.step}.${i}`, end, cut, guards.idempotency_keys !== false, long);
       const asked = pieces.some((p) => p.asked), again = i > 0 && !asked, some = (re: RegExp) => part.some((e) => re.test(e.summary));
       const own = i > 0 || cut ? callsOf(part) : calls, d = i > 0 || cut ? tell(own, s.title) : did;
-      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || pieces.some((p) => p.kind === "tool" && !p.back && !p.small) ? "Did it again, without looking" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? (guards.idempotency_keys === false ? "Sent it with a new key, then went on" : long ? "Looked at the bank, then went on" : "Asked again, then went on") : some(/Settled \(a read/) ? "Read it again, then went on" : some(/Settled/) ? "Could not find out, and went on" : part.some((e) => e.type === "worker.crashed") ? "Read it back, and could not go on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : i > 0 && !own.length && !part.some((e) => e.type === "phase.decide") ? "Thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
+      // With the journal on, a call that begins here was never begun before: the first worker had written nothing about it.
+      const redone = pieces.some((p) => p.kind === "tool" && !p.back && !p.small);
+      const text = late ? "The late worker went on" : again ? (some(/to take back, newest first/) ? "Went on taking it back" : some(/simply done again/) || (redone && guards.journal === false) ? "Did it again, without looking" : redone ? "Read back the choice, then did it" : some(/Settled \(find/) ? "Looked it up, then went on" : some(/Settled \(settle unknown/) ? (guards.idempotency_keys === false ? "Sent it with a new key, then went on" : long ? "Looked at the bank, then went on" : "Asked again, then went on") : some(/Settled \(a read/) ? "Read it again, then went on" : some(/Settled/) ? "Could not find out, and went on" : part.some((e) => e.type === "worker.crashed") ? "Read it back, and could not go on" : "Read it back, then went on") : cut && !own.length ? "Was thinking" : i > 0 && !own.length && !part.some((e) => e.type === "phase.decide") ? "Thinking" : cut && d.text === "Wrote a mail" ? "Writing a mail" : d.text;
       const who = late ? workerIn(thaw!.summary) : workerIn(mine.findLast((e) => e.type === "phase.claim" && e.seq <= (part.find((x) => x.type === "phase.claim") ?? first).seq)?.summary ?? "");
       return { ...base, key: `${row.run}/${s.step}${i ? `.${i}` : ""}`, seq: i ? (part.find((e) => e.type === "phase.claim")?.seq ?? first.seq) + 0.25 : row.steps.length > 1 ? s.first_seq : row.seq, text, small: again || late || (cut && d.kind !== "pay") ? "" : d.small, kind: again ? "system" : kindOf(d, own), tone: late || some(/simply done again/) ? "warn" : cut ? "" : d.tone, from: start, to: Math.max(end, pieces.reduce((a, p) => Math.max(a, p.to), 0)), worker: who ? crew.indexOf(who) + 1 : 0, by: who ?? "", pieces, cost: null, back: again, last: lastOne };
     });
@@ -159,4 +161,10 @@ export function workingTime(spans: { from: number; to: number }[]): number {
   let sum = 0, until = -Infinity;
   for (const s of [...spans].sort((a, b) => a.from - b.from)) { if (s.to > until) { sum += s.to - Math.max(s.from, until); until = s.to; } }
   return sum;
+}
+
+// How much of all that was sent came from the cache. Every call that was paid counts, the one for a summary too, as in Explore and SQL.
+export function cacheShare(all: Pick<StepDetail, "call" | "other_calls">[]): number | null {
+  const sent = all.flatMap((d) => [d.call?.tokens, ...d.other_calls.map((c) => c.tokens)]).filter((t) => !!t), read = sent.reduce((a, t) => a + t.cached, 0), whole = sent.reduce((a, t) => a + t.cached + t.input + t.written, 0);
+  return whole ? read / whole : null;
 }

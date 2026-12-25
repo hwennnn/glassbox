@@ -37,7 +37,8 @@ FACETS = {"happened": "mark", "kind": "area", "lesson": "lesson", "status": "sta
 HAPPENED = {
     "killed": "Worker killed", "frozen": "Worker frozen", "retried": "Retried", "asked": "Asked a person",
     "squeezed": "Memory squeezed", "cache_broke": "Cache broke", "slept": "Slept", "unknown": "Nobody knew",
-    "recovered": "Recovered", "refused": "Refused", "spilled": "Spilled to disk", "check_failed": "The check said no",
+    "recovered": "Recovered", "new_key": "Sent again with a new key",
+    "refused": "Refused", "spilled": "Spilled to disk", "check_failed": "The check said no",
 }  # fmt: skip
 SHOWN = (
     "id, run_id, session_id, lesson, agent, step, worker, start, end, duration, title, says, detail, kind, area, tool,"

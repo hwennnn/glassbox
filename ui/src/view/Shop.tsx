@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { WorldRow } from "../api/types.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
-import { books, cap, twiceSaid } from "../lib/facts.ts";
+import { books, cap, strangeSaid, twiceSaid } from "../lib/facts.ts";
 import { clockTime, day, money, plural, when } from "../lib/format.ts";
 import { who } from "../lib/words.ts";
 import { Empty } from "./bits.tsx";
@@ -21,10 +21,11 @@ export function ShopPage() {
   const { snap, atSim, go, openStep } = useLab(), waits = Object.values(snap.runs).flatMap((r) => r.approvals).find((a) => a.state === "open");
   const stopped = snap.events.filter((e) => e.type === "phase.gate" && /^\w+: deny/.test(e.summary) && e.step !== null && e.run_id).filter((e, i, all) => all.findIndex((x) => x.run_id === e.run_id && x.step === e.step) === i);
   const w = useMemo(() => snap.world && worldAt(snap.world, atSim), [snap.world, atSim]);
-  const twice = w ? twiceSaid({ events: [], runs: [], world: w }) : "";
+  // Damage first, in red: money that a stranger has is worse than money that went twice.
+  const harm = w ? [strangeSaid(w), twiceSaid({ events: [], runs: [], world: w })].filter(Boolean).map((x) => `${cap(x)}.`).join(" ") : "";
   return (
     <section className="page flat" aria-label="Shop">
-      {w && <div className="says"><h1 className={twice ? "bad" : ""}>{twice ? `${cap(twice)}.` : `${cap(books(w)) || "Nothing was paid or sent"}${books(w) ? ". Nothing was done twice." : atSim === null ? " yet." : "."}`}</h1><p>{twice && `The shop has ${books(w)}. `}{w.bank_balance !== null && <><b>{money(w.bank_balance)}</b> is left in the bank. </>}This page reads the shop’s own books, not what the agent says.</p>
+      {w && <div className="says"><h1 className={harm ? "bad" : ""}>{harm ? harm : `${cap(books(w)) || "Nothing was paid or sent"}${books(w) ? ". Nothing was done twice." : atSim === null ? " yet." : "."}`}</h1><p>{harm && `The shop has ${books(w)}. `}{w.bank_balance !== null && <><b>{money(w.bank_balance)}</b> is left in the bank. </>}This page reads the shop’s own books, not what the agent says.</p>
         {atSim === null && stopped.length > 0 && <p>{plural(stopped.length, "try", "tries")} did not get this far, because a rule said no: {stopped.map((e, i) => <span key={e.seq}>{i > 0 && ", "}<button className="link" onClick={() => openStep(e.run_id!, e.step!, "chose")}>step {e.step}</button></span>)}.</p>}
         {atSim === null && waits && <p><button className="btn pri" onClick={() => go({ view: "trace", run: waits.run_id, step: undefined })}>{waits.kind === "outcome" ? "Tell it what you saw here" : "Answer its question"}</button></p>}</div>}
       <Shop />

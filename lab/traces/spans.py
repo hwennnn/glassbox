@@ -384,7 +384,7 @@ class Part:
         }
         span.cost = sum(c.cost for c in paid)
         span.world_rows = [row for c in tools for row in c.world_rows]
-        span.marks = self._marks(tools, back)
+        span.marks = self._marks(tools, ops, back)
         span.ended = titles.ended(span.marks, status, len([e for e in self._of("attempt") if _waited(e)]))
         if no_money:
             span.ended = "no money left"
@@ -408,14 +408,14 @@ class Part:
             return "waiting"
         if "run.failed" in self.types:
             return "failed"
-        if back:
+        if back and not _new_key(ops):
             return "read_back"
         states = {op["status"] for op in ops}
         if states and states <= {"failed", "refused"}:
             return "refused" if "refused" in states else "failed"
         return "done"
 
-    def _marks(self, tools: list[Span], back: bool) -> list[str]:
+    def _marks(self, tools: list[Span], ops: list[titles.Op], back: bool) -> list[str]:
         found = {
             "killed": "fault.kill" in self.types,
             "frozen": "fault.freeze" in self.types,
@@ -425,12 +425,18 @@ class Part:
             "cache_broke": any(c.name == "model" and "cache_broke" in c.marks for c in self.children),
             "slept": "run.parked" in self.types,
             "unknown": any(c.status == "unknown" for c in self.children),
-            "recovered": back,
+            "recovered": back and not _new_key(ops),
+            "new_key": _new_key(ops),
             "refused": any(c.status == "refused" for c in tools),
             "spilled": any("spilled" in c.marks for c in tools),
             "check_failed": any(e["status"] == "fail" for e in self._of("phase.check")),
         }
         return [name for name, true in found.items() if true]
+
+
+def _new_key(ops: list[titles.Op]) -> bool:
+    """A next worker sent money again under a new key. The bank could not know the first try: no recovery."""
+    return any(str(op.get("how") or "").endswith(", new key") for op in ops)
 
 
 def _said(event: Event) -> str:

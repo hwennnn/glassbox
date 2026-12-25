@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client.ts";
 import type { Approval, LabEvent, RunDetail } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
+import { whoGot } from "../lib/facts.ts";
 import { wholeOf } from "../lib/whole.ts";
 import { money, when } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
@@ -66,8 +67,8 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
   );
 }
 function Did({ a }: { a: Act }) {
-  const { openStep } = useLab();
-  const inside = <><Icon name={a.icon} /><span><b>{a.text}</b>{a.more}</span>{a.from > 0 && <span className="ref">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
+  const { openStep, snap } = useLab();
+  const inside = <><Icon name={a.icon} /><span><b>{whoGot(a.text, snap.world, a.run, a.from, a.to)}</b>{a.more}</span>{a.from > 0 && <span className="ref">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
   return a.from > 0 ? <button className={`act ${a.tone}`} onClick={() => openStep(a.run, a.from)}>{inside}</button> : <p className={`act ${a.tone}`}>{inside}</p>;
 }
 function Said({ i: { kind, text, note, step, old }, run }: { i: { kind: "me" | "it"; text: string; note?: string; step?: number; old?: boolean }; run: string }) {

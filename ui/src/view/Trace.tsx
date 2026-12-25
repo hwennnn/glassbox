@@ -4,12 +4,12 @@ import { isOver, runWord } from "../lib/derive.ts";
 import { wayOf } from "../lib/guides.ts";
 import { differsBy } from "../lib/ways.ts";
 import { cost, hour, day, num, plural, secs, span } from "../lib/format.ts";
-import { damageIn } from "../lib/facts.ts";
+import { damageIn, whoGot } from "../lib/facts.ts";
 import { useStored } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { brokenSay, glanceOf, isBroken, type Purse } from "../lib/glance.ts";
 import { buildLine } from "../lib/story.ts";
-import { axisOf, buildTrace, KINDS, spansIn, worked, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
+import { axisOf, buildTrace, cacheShare, KINDS, spansIn, worked, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
 import { Chevron, Switch } from "./bits.tsx";
 import { Own, OWN } from "./Own.tsx";
 import { useLab } from "./context.ts";
@@ -31,7 +31,7 @@ export function Trace({ chat }: { chat: ReactNode }) {
   const spans = useMemo(() => spansIn(items), [items]);
   const axis = useMemo(() => axisOf(spans.flatMap((s) => (s.pieces.length ? s.pieces : [s]))), [spans]);
   const runs = snap.session!.runs, names = runNames(runs, lesson?.view === "bot");
-  const calls = [...details.values()].flatMap((d) => d.call ?? []), read = calls.reduce((a, c) => a + c.tokens.cached, 0), all = calls.reduce((a, c) => a + c.tokens.cached + c.tokens.input + c.tokens.written, 0);
+  const share = cacheShare([...details.values()]);
   const first = spans[0]?.from ?? 0, last = spans.reduce((a, s) => Math.max(a, s.to), 0);
   return (
     <section className="run" aria-label="The run"><h1 className="sr">Trace: what the run did, step by step</h1>
@@ -40,7 +40,7 @@ export function Trace({ chat }: { chat: ReactNode }) {
         {runs.length > 1 && (runs.length < 4
           ? <div className="seg" role="group" aria-label="Which run">{runs.map((r, i) => <button key={r.id} data-tip={`run-${i}`} aria-pressed={run?.run.id === r.id} onClick={() => go({ run: r.id, step: undefined })}>{names[i]}</button>)}</div>
           : <label data-tip={runs.map((_, i) => `run-${i}`).join(" ")}><span className="sr">Which run</span><select value={run?.run.id} onChange={(e) => go({ run: e.target.value, step: undefined })}>{runs.map((r, i) => <option key={r.id} value={r.id}>{names[i]}, {runWord(r).toLowerCase()}</option>)}</select></label>)}
-        {spans.length > 0 && <p className="totals"><span><b>{num(run!.steps.length)}</b> {run!.steps.length === 1 ? "step" : "steps"}</span><span><b>{secs(worked(spans))}</b> working</span>{last - first > worked(spans) * 1.2 && <span className="in-all"><b>{span(last - first)}</b> in all</span>}<span><b>{cost(run!.steps.reduce((a, s) => a + s.cost, 0))}</b></span>{all > 0 && <span><b>{Math.round((read / all) * 100)}%</b> cached</span>}</p>}
+        {spans.length > 0 && <p className="totals"><span><b>{num(run!.steps.length)}</b> {run!.steps.length === 1 ? "step" : "steps"}</span><span><b>{secs(worked(spans))}</b> working</span>{last - first > worked(spans) * 1.2 && <span className="in-all"><b>{span(last - first)}</b> in all</span>}<span><b>{cost(run!.steps.reduce((a, s) => a + s.cost, 0))}</b></span>{share !== null && <span><b>{Math.round(share * 100)}%</b> cached</span>}</p>}
         <span className="grow" />
         {mode === "steps" && !special && spans.length > 0 && <span className="words"><Switch on={!!words} set={(v) => setWords(v ? "yes" : "")}>The agent’s words</Switch></span>}
         <div className="seg" role="group" aria-label="View">{MODES.map(([id, name]) => <button key={id} aria-pressed={!special && mode === id} data-tip={id === "steps" && special ? "steps" : undefined} onClick={() => { setMode(id); setOwn(false); }}>{name}</button>)}{own && <button data-tip="own" aria-pressed={special} onClick={() => { setOwn(true); setLook({ done: [...look.done, "own"] }); }}>{own}</button>}</div>
@@ -58,7 +58,7 @@ function usePurse(): Purse | null {
 function Story() {
   const { run, items, snap, openStep, route } = useLab();
   const purse = usePurse();
-  const g = useMemo(() => glanceOf(run!, items, snap.world, 7, purse), [run, items, snap.world, purse?.used]);
+  const g = useMemo(() => glanceOf(run!, items, snap.world, 7, purse, !!snap.session?.stopped), [run, items, snap.world, purse?.used, snap.session?.stopped]);
   const quiet = (n: number) => n > 0 && <li className="quiet">{plural(n, "step")}</li>;
   return (
     <div className="story">
@@ -183,11 +183,12 @@ function Bars({ axis, from, to, pieces, faint }: { axis: Axis; from: number; to:
   );
 }
 function Row({ s, axis, inside, open, here, flip, press }: { s: Span; axis: Axis; inside: boolean; open: boolean; here: "true" | "half" | undefined; flip: () => void; press: () => void }) {
+  const { snap } = useLab();
   return (
     <div role="listitem" className={`r ${inside ? "deep" : ""} ${s.back ? "back" : ""} t-${s.tone || "none"}`} data-worker={s.worker % 5} data-here={here}>
       <button className="chev" tabIndex={-1} aria-label={`${open ? "Close" : "Open"} the parts of step ${s.step.step}`} aria-expanded={open} onClick={flip} disabled={!s.pieces.length}>{s.pieces.length > 0 && <Chevron />}</button>
       <button className="go" data-step={s.last ? s.step.step : undefined} aria-current={here === "true" ? "true" : undefined} data-tip={s.last ? `step-${s.step.step}` : undefined} title={s.worker ? `Worker ${s.worker}` : undefined} onClick={press}>
-        <span className="n"><em>{s.step.step}</em><span className={`dot k-${s.kind}`} /><span className="t">{s.text}{s.small && <small>{s.small}</small>}</span></span>
+        <span className="n"><em>{s.step.step}</em><span className={`dot k-${s.kind}`} /><span className="t">{whoGot(s.text, snap.world, s.run, s.step.step)}{s.small && <small>{s.small}</small>}</span></span>
         <span className="w"><Bars axis={axis} from={s.from} to={s.to} pieces={s.pieces} /><s {...beside(axis, s.from, s.to)}>{s.step.inherited_from ? "copied" : <Price time={worked([s])} price={s.cost} />}</s></span>
       </button>
     </div>

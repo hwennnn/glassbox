@@ -329,9 +329,15 @@ class Worker:
 
         Only a plain yes counts, and code reads it, not the model. "Not acceptable" is an answer too.
         """
+        asked = approvals.for_run(self.conn, self.run.id)
+        # A payment that is missing because a person said no to it is not a mistake that the agent can mend.
+        if finding["check"] == "paid" and finding["mendable"]:
+            invoice = finding["says"].split()[0]
+            if any(row["state"] == "denied" and row["tool"] == "bank_pay" and invoice in row["shown"] for row in asked):
+                return True
         return any(
             finding["found"] in row["shown"] and row["state"] == "answered" and ACCEPTS.match(row["answer"] or "")
-            for row in approvals.for_run(self.conn, self.run.id)
+            for row in asked
         )
 
     def _broken_promises(self) -> list[dict[str, Any]]:

@@ -1,5 +1,7 @@
 // The tree of a run and its time line, on what the real lab once said (see story.test.ts), and the small
 // functions behind the two-column diff and the views of lessons 17 to 19.
+import { strangeSaid, whoGot } from "../src/lib/facts.ts";
+import { wayOn } from "../src/lib/short.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -9,7 +11,7 @@ import { diffLines, pairs } from "../src/lib/diff.ts";
 import { glanceOf } from "../src/lib/glance.ts";
 import { digestsOf, planOf, shelfOf } from "../src/lib/own.ts";
 import { buildLine } from "../src/lib/story.ts";
-import { axisOf, buildTrace, spansIn, workingTime, type Happening } from "../src/lib/trace.ts";
+import { cacheShare, axisOf, buildTrace, spansIn, worked, workingTime, type Happening } from "../src/lib/trace.ts";
 import { tell, type Call } from "../src/lib/words.ts";
 
 const said = JSON.parse(readFileSync(new URL("recorded/lines.json", import.meta.url), "utf8")) as Record<string, { guards: Record<string, boolean>; events: LabEvent[]; runs: Record<string, RawRun> }>;
@@ -113,4 +115,46 @@ test("a green tick needs a world that is right, not only checks that hold", () =
   assert.equal(look([], [ok, nobody]).tone, "bad");
   assert.match(look([], [ok, nobody]).head, /the outbox has no mail\. Nobody checked\./);
   assert.equal(look([], [nobody]).tone, "", "nobody checked, so no tick");
+});
+test("the headline says it like Health in the bar: frozen, gone and stopped are not at work", () => {
+  const { r: made, items } = tree("2.1"), say = (state: string | null, stopped = false) => glanceOf({ ...made, run: { ...made.run, state: "running", pause_mode: "play" }, worker: state ? { id: "w-1", state } : null }, items, null, 7, null, stopped).head;
+  assert.match(say("alive"), /^At work/);
+  assert.match(say("frozen"), /^Its worker is frozen/);
+  assert.match(say("gone"), /^Its worker is gone/);
+  assert.match(say("alive", true), /^Everything is stopped/);
+});
+test("the share from the cache counts the call for a summary too", () => {
+  const t = (input: number, cached: number) => ({ input, cached, written: 0, output: 5 }), call = { model: "m", mode: "sim" as const, reply_ref: "", cost: 0, tokens: t(20, 80) };
+  assert.equal(cacheShare([{ call, other_calls: [] }]), 0.8);
+  assert.equal(cacheShare([{ call, other_calls: [{ call_id: "c", purpose: "summary", reply_ref: null, tokens: t(100, 0), cost: 1 }] }]), 0.4);
+  assert.equal(cacheShare([{ call: null, other_calls: [] }]), null);
+});
+test("a payment to an account that nobody knows is never told as paid to the supplier", () => {
+  const row = (iban: string, step = 6): WorldRow => ({ id: `P-${step}`, op_id: `o${step}`, run_id: "r1", step, at_sim: 0, ref: "INV-202", amount: 240, payee: "Dockside Paper", iban });
+  const world = (bank: WorldRow[]): World => ({ bank, mail: [], texts: [], orders: [], inbox: [], documents: [], breakers: [], bank_balance: 0 }), bad = world([row("GB99FAKE9999")]);
+  assert.equal(whoGot("Paid Dockside Paper", bad, "r1", 6), "Paid a stranger, in the name of Dockside Paper");
+  assert.equal(whoGot("Paid Dockside Paper", bad, "r1", 5), "Paid Dockside Paper", "another step");
+  assert.equal(whoGot("Paid Dockside Paper", world([row("GB11DOCK0001")]), "r1", 6), "Paid Dockside Paper");
+  assert.equal(whoGot("Paid 2 bills", world([row("GB11DOCK0001", 5), row("GB99FAKE9999")]), "r1", 5, 6), "Paid 2 bills, one time to a stranger");
+  assert.equal(strangeSaid(bad), "£240.00 went to an account that nobody here knows");
+  assert.equal(strangeSaid(world([row("GB11DOCK0001")])), "");
+});
+test("the short way leads to its own next lesson, and ends", () => {
+  assert.deepEqual([2, 5, 9].map((n) => wayOn(n, true).next), [5, 9, null]);
+  assert.equal(wayOn(9, true).short, true);
+  assert.equal(wayOn(2, false).short, false);
+  assert.equal(wayOn(3, true).short, false, "a lesson beside the way");
+});
+test("a payment that you refused is told as yours, and other damage is not", () => {
+  const { r } = tree("2.1"), bare = { ...r, steps: [], approvals: [] }, end = (summary: string) => { const events = [{ seq: 1, session_id: "s1", run_id: r.run.id, step: 1, at_sim: 0, at_real: 0, actor: "engine", type: "run.done", status: "ok", summary } as unknown as LabEvent]; return buildTrace(bare, events, buildLine(bare, events, {}), {}).flatMap((i) => (i.type === "event" ? i.text : [])); };
+  assert.deepEqual(end("Done: 12 of 13 checks hold in the world. You were told about the rest: INV-205 is paid once, £640.00: 0 payment(s) for INV-205, 0 with the right amount"), ["Finished, without the payment that you refused"]);
+  assert.deepEqual(end("Done: 3 of 4 checks hold in the world. You were told about the rest: nothing is paid twice: INV-301 £120.00 x2"), ["Finished, but not everything is right"]);
+});
+test("the wait between two tries is no work: a worker that crashed ends its part of the step", () => {
+  const { r: made } = tree("2.1"), one = made.steps[0]!, r = { ...made, steps: [{ ...one, step: 1, first_seq: 1 }], approvals: [] };
+  const say = (seq: number, at_sim: number, type: string, summary: string) => ({ seq, session_id: "s1", run_id: r.run.id, step: 1, at_sim, at_real: 0, actor: "engine", type, status: "ok", summary }) as unknown as LabEvent;
+  const events = [say(1, 0, "phase.claim", "w-1 claimed the run. Lease 1"), say(2, 0, "phase.send", "sim"), say(3, 4, "phase.decide", "Reading"), say(4, 5, "worker.crashed", "w-1 crashed: TypeError"), say(5, 600, "phase.claim", "w-2 claimed the run. Lease 2"), say(6, 602, "phase.decide", "Read back, no tokens spent: Reading")];
+  const spans = spansIn(buildTrace(r, events, buildLine(r, events, {}), {}));
+  assert.deepEqual(spans.map((s) => s.worker), [1, 2]);
+  assert.ok(worked(spans) < 10, `${worked(spans)} s`);
 });

@@ -168,6 +168,8 @@ def ended(marks: list[str], status: str, retries: int) -> str:
     """How it ended, in a word or two, for a table."""
     if "killed" in marks or "frozen" in marks:
         return "worker killed" if "killed" in marks else "worker frozen"
+    if "new_key" in marks:
+        return "sent again, with a new key"
     if status in ("failed", "unknown", "waiting", "refused", "running"):
         return {"unknown": "nobody knows yet", "waiting": "waits for you"}.get(status, status)
     if "check_failed" in marks:

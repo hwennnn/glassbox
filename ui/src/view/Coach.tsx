@@ -11,13 +11,14 @@ import { useLoad } from "../lib/hooks.ts";
 import type { Part } from "../lib/story.ts";
 import { Icon } from "./bits.tsx";
 import { takenOut } from "../lib/layers.ts";
+import { isShort, wayOn } from "../lib/short.ts";
 import { RULES } from "../lib/rules.ts";
 import { useLab } from "./context.ts";
 
 // One line: do this now. It moves on by itself, and the place it speaks of gets a ring. In the sidebar and on
 // tabs a ring reads as the focus of the keyboard, so there the place gets a dot (`--spot` in the styles).
 export function Coach() {
-  const { snap, lesson, variant, catalog, route, view, look, run, startLesson, setLook, go } = useLab();
+  const { snap, lesson, variant, catalog, route, view, look, run, startLesson, setLook, go, visit } = useLab();
   const s = snap.session!, tips = lesson ? guideOf(lesson.n, variant) : [];
   const runs = s.runs.flatMap((r) => snap.runs[r.id] ?? []);
   const whole = wholeOf(s.runs, snap.events);
@@ -54,15 +55,16 @@ export function Coach() {
   if (now >= tips.length) {
     // The other way was played in a session of its own. What is said of it is what its end card said then.
     const before = good !== undefined ? kept(lesson.n, good) : null, two: [number, End][] = before && end.say ? [[good!, before], [variant, end]] : [];
-    const following = catalog?.lessons[catalog.lessons.findIndex((l) => l.id === lesson.id) + 1];
+    const way = wayOn(lesson.n, isShort()), following = way.short ? catalog?.lessons.find((l) => l.n === way.next) : catalog?.lessons[catalog.lessons.findIndex((l) => l.id === lesson.id) + 1];
     return (
       <section className="coach end" aria-label="Guide">
         <div className="grow">{RULES[lesson.n] && <p className="rule"><small>Remember</small> {RULES[lesson.n]}</p>}
         {two.length > 0 ? <div className="endings">{two.map(([v, e]) => <p key={v}><span className={e.ok === false ? "ic bad" : "ic"}><Icon name={e.ok === false ? "x" : e.ok ? "done" : "look"} /></span><span><b>{wayOf(lesson.n, v, lesson.variants[v]!.name)}.</b> {e.say}</span></p>)}</div>
-          : <p className="grow"><b>{then === undefined ? `That was lesson ${lesson.n}.` : here === 0 && end.ok && !also.length ? "You saw it work." : `${wayOf(lesson.n, variant, lesson.variants[variant]!.name)}.`}</b> {end.say}{also.length > 0 ? ` ${also.length > 1 ? "These protections were" : "This protection was"} off: ${list(also.map((g) => GUARD[g] ?? words(g)))}.` : then !== undefined && end.ok && off(then) && " Now see it without the protection."}</p>}</div>
+          : <p className="grow"><b>{then === undefined ? (way.short && way.next === null ? "That was the short way." : `That was lesson ${lesson.n}.`) : here === 0 && end.ok && !also.length ? "You saw it work." : `${wayOf(lesson.n, variant, lesson.variants[variant]!.name)}.`}</b> {end.say}{also.length > 0 ? ` ${also.length > 1 ? "These protections were" : "This protection was"} off: ${list(also.map((g) => GUARD[g] ?? words(g)))}.` : then !== undefined && end.ok && off(then) && " Now see it without the protection."}</p>}</div>
         <button className="link" onClick={() => setAt(0)}>The tips again</button>
         {then !== undefined ? <button className="btn pri" data-tip="next" onClick={() => void startLesson(lesson.id, then)}>{!off(variant) && off(then) ? "Run it without the protection" : `Next: ${lower(wayOf(lesson.n, then, lesson.variants[then]!.name))}`}</button>
-          : following && <button className="btn pri" data-tip="next" onClick={() => void startLesson(following.id)}>Next lesson: {following.title}</button>}
+          : following && <button className="btn pri" data-tip="next" onClick={() => void startLesson(following.id)}>{way.short ? "Next on the short way" : "Next lesson"}: {following.title}</button>}
+        {then === undefined && way.short && !following && <button className="btn pri" data-tip="next" onClick={() => visit("lessons")}>See all lessons</button>}
       </section>
     );
   }
