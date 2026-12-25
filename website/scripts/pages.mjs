@@ -15,7 +15,7 @@ const repo = 'https://github.com/hwennnn/glassbox/blob/main';
 
 const lessonFiles = readdirSync(path.join(root, 'docs', 'lessons')).filter((f) => /^\d\d-.+\.md$/.test(f)).sort();
 
-const own = ['README', 'START', 'ONE-STEP', 'BLOCKS', 'TRACES', 'ORCA-BOTS', 'MONITOR', 'ARCHITECTURE', 'LIMITS'];
+const own = ['README', 'START', 'ONE-STEP', 'BLOCKS', 'TRACES', 'ORCA-BOTS', 'MONITOR', 'STRESS', 'ARCHITECTURE', 'LIMITS'];
 const others = readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md') && !own.includes(f.slice(0, -3))).sort();
 
 /** One entry per page. `section` is the heading of the part of the file that is the page. */
@@ -28,6 +28,7 @@ const pages = [
   { from: 'docs/TRACES.md', to: 'how/traces', about: 'From events to spans, and to a table you can ask questions.' },
   { from: 'docs/ORCA-BOTS.md', to: 'how/long-lived-bot', about: 'One message through a chat bot that lives for months.' },
   { from: 'docs/MONITOR.md', to: 'how/monitor', about: 'Which numbers, which alerts, and who waits when there are more agents than workers.' },
+  { from: 'docs/STRESS.md', to: 'how/stress', about: 'Every fault, with all protections on and with one off, judged by the bank and not by the agent.' },
   ...others.map((file) => ({ from: `docs/${file}`, to: `how/${file.slice(0, -3).toLowerCase()}`, sentence: true })),
   { from: 'docs/ARCHITECTURE.md', to: 'how/architecture', about: 'The processes, the tables, the clock, and what each fault must end in.', without: 'HTTP API' },
   { from: 'docs/ARCHITECTURE.md', to: 'reference/api', section: 'HTTP API', title: 'HTTP API', about: 'Every address of the local server, and the JSON it answers.' },

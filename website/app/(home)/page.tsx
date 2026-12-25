@@ -59,6 +59,31 @@ const learn = [
   },
 ];
 
+// All three are pictures of real runs: website/scripts/shoot-app.mjs takes them.
+const views = [
+  {
+    title: 'Monitor',
+    body: 'All runs in one place: which need you, what they cost, and an alert when a bill is paid twice.',
+    file: '/img/monitor.png',
+    alt: 'Monitor: three runs wait for you, and an alert says that an invoice was paid twice',
+    href: '/docs/how/monitor',
+  },
+  {
+    title: 'Fleet',
+    body: 'More agents than workers. Kill a worker, and see who takes over its job.',
+    file: '/img/fleet.png',
+    alt: 'Fleet: worker 2 was killed, and worker 1 took its job over',
+    href: '/docs/how/monitor',
+  },
+  {
+    title: 'Stress test',
+    body: 'Every fault, with all protections on and with one off. The bank is asked, not the agent.',
+    file: '/img/stress.png',
+    alt: 'Stress test: a table of faults, and what happened with all protections on and with one off',
+    href: '/docs/how/stress',
+  },
+];
+
 const real = [
   'The processes. A crash is SIGKILL on a real worker',
   'The database, the journal and the leases',
@@ -110,14 +135,14 @@ export default function HomePage() {
           {/* eslint-disable @next/next/no-img-element */}
           <img
             src={`${basePath}${pictures.light}`}
-            alt="The Glassbox app: a run of the agent, step by step, with one step open"
+            alt="The trace of lesson 3: worker 1 was killed after the bank paid, and worker 2 finished the job without paying again"
             width={2880}
             height={1800}
             className="h-auto w-full rounded-xl border shadow-lg dark:hidden"
           />
           <img
             src={`${basePath}${pictures.dark}`}
-            alt="The Glassbox app: a run of the agent, step by step, with one step open"
+            alt="The trace of lesson 3: worker 1 was killed after the bank paid, and worker 2 finished the job without paying again"
             width={2880}
             height={1800}
             className="hidden h-auto w-full rounded-xl border shadow-lg dark:block"
@@ -145,6 +170,22 @@ export default function HomePage() {
           <p className="mx-auto mt-14 max-w-2xl text-center text-sm text-fd-muted-foreground">
             Each guard can be switched off. You see the failure first, and the guard second.
           </p>
+        </div>
+      </section>
+
+      <section className="border-t">
+        <div className="mx-auto w-full max-w-6xl px-6 py-24">
+          <h2 className="text-center text-2xl font-semibold tracking-tight md:text-3xl">Look after many runs</h2>
+          <div className="mt-12 grid gap-10 lg:grid-cols-3">
+            {views.map(({ title, body, file, alt, href }) => (
+              <Link key={title} href={href} className="group">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${basePath}${file}`} alt={alt} width={2880} height={1800} loading="lazy" className="h-auto w-full rounded-lg border shadow-sm" />
+                <h3 className="mt-4 font-medium group-hover:text-fd-primary">{title}</h3>
+                <p className="mt-2 text-sm text-fd-muted-foreground">{body}</p>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 

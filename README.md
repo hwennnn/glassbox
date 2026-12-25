@@ -6,11 +6,19 @@ A long-running AI agent you can take apart while it works. It runs on your compu
 
 [Docs](https://hwennnn.github.io/glassbox/docs) · [Start](https://hwennnn.github.io/glassbox/docs/start) · [Lessons](docs/README.md) · [Limits](docs/LIMITS.md)
 
-<!-- The picture goes here: website/public/img/app-light.png and app-dark.png -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="website/public/img/app-dark.png">
+  <img src="website/public/img/app-light.png" alt="The trace of lesson 3. Worker 1 was killed after the bank paid. Worker 2 asked the bank again with the same key, and the invoice was paid once. On the right, step 1 is open: what the model saw, chose, did and saved.">
+</picture>
 
 The agent does the books of a small made-up shop, Harbour Street Books. It reads mail, pays invoices, asks before big payments, and sleeps until a supplier answers. You see everything it did, step by step. Open a step and you see the exact text the model was given, what was left out, what the code decided, and what was saved.
 
 Then break it. Kill it halfway, freeze it, lose an answer, lose its disk, lie to it in an invoice, put it to sleep for two days. Look at how it comes back. Each guard can be switched off, so you see the failure first and the guard second.
+
+| All runs, and what needs you | More agents than workers | Every fault, with the guard on and off |
+|---|---|---|
+| <img src="website/public/img/monitor.png" alt="Monitor: three runs wait for you, and an alert says that an invoice was paid twice"> | <img src="website/public/img/fleet.png" alt="Fleet: worker 2 was killed, and worker 1 took its job over"> | <img src="website/public/img/stress.png" alt="Stress test: a table of faults, and what happened with all protections on and with one off"> |
+| [Monitor](docs/MONITOR.md) | [Fleet](docs/MONITOR.md#a-fleet-more-agents-than-workers) | [Stress test](docs/STRESS.md) |
 
 ## Run it
 
