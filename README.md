@@ -1,3 +1,5 @@
+<img src="website/app/icon.svg" width="72" height="72" alt="">
+
 # Glassbox
 
 A long-running AI agent you can take apart while it works. It runs on your computer, and it needs no key and no account.
