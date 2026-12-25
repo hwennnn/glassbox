@@ -4,6 +4,7 @@ import type { GateReport, ImproveView as Improve, Session } from "../api/types.t
 import { answerTo, billsAsked, books, cap, count, dayIn, dueIn, found, list, messages, paidBefore, strangeAccount, strangeMail, times, total, twiceSaid, type Facts } from "./facts.ts";
 import { money, words } from "./format.ts";
 import { finding } from "./story.ts";
+import { allHere } from "./whole.ts";
 
 export type End = { say: string; ok: boolean | null }; // null: neither good nor bad, only a fact
 export type More = { notes: string | null; improve: Improve | null }; // what only the pages Bot and Improve read
@@ -144,7 +145,7 @@ const ENDS: Record<number, Way> = {
   23: (f) => {
     // The planned mornings of this session, whatever its clock says: the first ring, and three days more.
     const rang = found(f, /^alarm\.rang/), first = rang.reduce((a, e) => Math.min(a, e.at_sim), Infinity), last = first + 3 * 86400;
-    if (!rang.some((e) => e.at_sim >= last) || f.runs.some((r) => !/^(done|failed|cancelled)$/.test(r.run.state))) return { say: `Not all four mornings have come yet, and ${count(f.world?.bank.length ?? 0, "payment")} ${f.world?.bank.length === 1 ? "is" : "are"} made. Wait for the last one.`, ok: null };
+    if (!rang.some((e) => e.at_sim >= last) || !allHere(f.runs.map((r) => r.run), rang) || f.runs.some((r) => !/^(done|failed|cancelled)$/.test(r.run.state))) return { say: `Not all four mornings have come yet, and ${count(f.world?.bank.length ?? 0, "payment")} ${f.world?.bank.length === 1 ? "is" : "are"} made. Wait for the last one.`, ok: null };
     const days = [0, 1, 2, 3].map((n) => new Date((first + n * 86400) * 1000)).map((d) => [d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }), (f.world?.bank ?? []).filter((r) => r.ref === `INV-23${String(d.getUTCDate()).padStart(2, "0")}`).length] as const);
     const twice = days.filter(([, n]) => n > 1).map(([d]) => d), none = days.filter(([, n]) => !n).map(([d]) => d), skipped = rang.some((e) => /were missed/.test(e.summary));
     return { say: all(!twice.length && !none.length && "Four mornings, four payments.", twice.length > 0 && `${list(twice)} ${twice.length > 1 ? "were" : "was"} paid twice.`, none.length > 0 && `${list(none)} ${none.length > 1 ? "were" : "was"} not paid${skipped ? ", because the rule is to skip" : ""}.`), ok: twice.length ? false : none.length ? null : true };

@@ -69,7 +69,7 @@ Nothing is deleted. The full history stays in the journal, and a search tool can
 
 - [Compaction and retrieval](https://garden.hwendev.com/ai-infra/context-compaction-and-retrieval): fixed fields, evidence ids, and exact numbers word for word.
 - [Context management](https://garden.hwendev.com/ai-infra/context-management) covers spilling. Do not copy its compaction code: it keeps the first 300 characters of the *last* message, so the goal is lost.
-- When to compact is a trade-off, not a law. We use 75% of the room, because our window is tiny.
+- When to compact is a trade-off, not a law. We use 75% of the room, because our window is tiny. That is 66% of the whole window, as the bar shows.
 - Keeping the *end* of a long output is good for logs. For a JSON document the end is just brackets.
 
 ## Questions

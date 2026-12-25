@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client.ts";
 import type { Approval, LabEvent, RunDetail } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
+import { wholeOf } from "../lib/whole.ts";
 import { money, when } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { sayNext } from "../lib/guides.ts";
@@ -45,6 +46,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
     return () => ro.disconnect();
   }, [items.length]);
   const name = bot ? titled(run.run.agent) : "the bookkeeper", closed = snap.session!.stopped || (!bot && isOver(run.run));
+  const whole = wholeOf(snap.session!.runs, snap.events), goesOn = !bot && isOver(run.run) && !!whole && !whole.over;
   const send = async (t: string) => { if (t.trim() && (await act("Sending the message", () => api.message(snap.session!.id, run.run.id, t.trim())))) setText(""); };
   // Only when the guide asks for it: two quick presses must not send two messages.
   const hint = bot && lesson && /^(say|free)$/.test(look.place) ? sayNext(lesson.n, variant, items.filter((i) => i.kind === "me").length) : null;
@@ -56,7 +58,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
       </div></div>
       {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, ${new Set(hint.match(/INV-\d+/g)).size} in all.` : hint}</button>}
       <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-        <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={snap.session!.stopped ? "Everything is stopped" : closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
+        <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={snap.session!.stopped ? "Everything is stopped" : goesOn ? "This run has ended, the job goes on" : closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
         {text.trim() && <button className="btn line">Send</button>}
       </form>

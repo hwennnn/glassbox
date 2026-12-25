@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { ControlAction } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
+import { wholeOf } from "../lib/whole.ts";
 import { day, hour } from "../lib/format.ts";
 import { orderOf, wayOf } from "../lib/guides.ts";
 import { differsBy, GUARD } from "../lib/ways.ts";
@@ -30,7 +31,8 @@ function Doing() {
   const own = lesson?.view === "bot" ? snap.runs[snap.session!.runs[0]?.id ?? ""] : run;
   if (!own) return null;
   const many = snap.session!.runs.length > 8, over = snap.session!.runs.filter(isOver).length;
-  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own, snap.session!.stopped, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
+  const whole = wholeOf(snap.session!.runs, snap.events), job = lesson?.view !== "bot" && whole && isOver(own.run) ? whole.word : null;
+  const [word, tone] = job ?? (many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own, snap.session!.stopped, lesson?.view === "bot", rows.some((r) => r.text === "Out of money")));
   return <span className={`pill ${tone}`} role="status">{word}</span>;
 }
 function Picker() {

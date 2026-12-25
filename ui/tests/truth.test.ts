@@ -79,7 +79,7 @@ test("one invoice paid by two runs was paid twice, in the shop and at the end of
   assert.equal(twiceSaid({ events: [], runs: [], world: world({ bank: two }) }), "INV-2330 was paid twice");
   assert.equal(twiceSaid({ events: [], runs: [], world: world({ bank: [two[0]!, pay("P-2", "r3:2:0", -15)] }) }), "", "paid once and paid back once is no double");
 });
-const RINGS = (start: number, days: number[]) => days.map((n) => event("alarm.rang", `Scheduler A rang for day ${n}`, { at_sim: start + n * 86400 }));
+const RINGS = (start: number, days: number[]) => days.map((n) => event("alarm.rang", `Scheduler A rang for day ${n}`, { at_sim: start + n * 86400, run_id: `r${n + 1}` }));
 const mornings = (start: number, days: number[], paid: number[]): Facts => ({ events: RINGS(start, days), runs: days.map((n) => run(`r${n + 1}`)), world: world({ bank: paid.map((n, i) => row(`P-${i}`, `r${i}:1:0`, { ref: `INV-23${String(new Date((start + n * 86400) * 1000).getUTCDate()).padStart(2, "0")}`, payee: "N", amount: 15 })) }) });
 const FRIDAY = Date.UTC(2026, 2, 27, 8) / 1000, LATER = Date.UTC(2026, 3, 8, 13) / 1000; // a Wednesday
 test("lesson 23 gives no verdict before the last morning", () => {

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "./api/client.ts";
 import { EMPTY, LiveSession } from "./api/live.ts";
 import type { RunDetail } from "./api/types.ts";
 import { isOver } from "./lib/derive.ts";
+import { nextRun, wholeOf } from "./lib/whole.ts";
 import { orderOf } from "./lib/guides.ts";
 import { useLoad, useMedia, useRoute, useStored, useWidth } from "./lib/hooks.ts";
 import { buildLine, star, type Told } from "./lib/story.ts";
@@ -94,10 +95,12 @@ export function App() {
 
   const list = lessons.data?.lessons ?? [];
   const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
+  const follows = useRef(""); // the run that the page chose by itself. Another one was chosen by you, and stays
   const begin: Lab["startLesson"] = (id, asked, guards) =>
     act("Starting the lesson", async () => {
       const l = list.find((x) => x.id === id), variant = asked ?? (l ? orderOf(l.n, l.variants.length)[0] : 0)!;
       const made = await api.start(id, variant, guards);
+      follows.current = made.run_ids[0] ?? "";
       go({ s: made.session_id, run: made.run_ids[0], step: undefined, part: undefined, left: undefined, view: undefined, sheet: undefined, cmp: undefined, v: String(variant), doc: undefined, page: undefined, q: undefined });
     });
   // Cancel is only a request: a worker settles what is under way first. So wait until it is over.
@@ -139,7 +142,9 @@ export function App() {
   };
   useKeys(lab, () => setKeys((v) => !v), () => setFinding(true));
   // The very first time, open the most interesting step by itself: nobody knows yet that steps can be opened.
-  const resting = run && (run.run.state === "needs_you" || isOver(run.run)) ? star(run.steps) : null;
+  const whole = wholeOf(runs, snap.events), goesOn = !!whole && !whole.over, onward = view === "trace" && !route.step && atSim === null && runId === follows.current ? nextRun(whole, runs, runId ?? "") : null;
+  useEffect(() => { if (onward) { follows.current = onward; go({ run: onward }); } }, [onward]);
+  const resting = run && !goesOn && (run.run.state === "needs_you" || isOver(run.run)) ? star(run.steps) : null;
   useEffect(() => { if (resting && !met && run && view === "trace") { setMet("yes"); if (!route.step && !narrow) lab.openStep(run.run.id, resting); } }, [resting, view]);
 
   // A question to you, or a place in the chat that the guide points at, opens the chat again.
@@ -164,7 +169,7 @@ export function App() {
   const ready = !!snap.session && needsRun, finds = view === "explore" && route.sql === undefined && !!route.step;
   const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = (finds || (ready && view !== "playground" && step !== null && !route.cmp)) && (!narrow || pane === "step" || view !== "trace");
   // The tip stands in the chat while the work goes on. The end card compares two runs and needs the whole width.
-  const coach = ready && !snap.session!.stopped ? <Coach key={`tip-${route.s}`} /> : null, tipInChat = withChat && !narrow && !runs.every(isOver);
+  const coach = ready && !snap.session!.stopped ? <Coach key={`tip-${route.s}`} /> : null, tipInChat = withChat && !narrow && (goesOn || !runs.every(isOver));
   const alone = narrow && (withChat || withStep);
   return (
     <LabContext value={lab}>

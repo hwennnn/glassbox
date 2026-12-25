@@ -30,3 +30,5 @@ export function differsBy(v: Variant): string {
   const off = v.guards_off.map((g) => GUARD[g] ?? words(g)), set = Object.entries(v.settings ?? {}).map(([k, x]) => SET[k]?.(x) ?? `${words(k)}: ${JSON.stringify(x)}`);
   return [off.length && `Off: ${off.join(", ")}.`, set.length && `Setting: ${set.join(", ")}.`].filter(Boolean).join(" ") || "Every protection is on.";
 }
+// Protections that are off in this run and not by the way that was picked: somebody turned them off.
+export const offHere = (guards: Record<string, boolean>, way: string[]) => Object.keys(guards).filter((g) => !guards[g] && !way.includes(g));
