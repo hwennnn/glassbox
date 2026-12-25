@@ -1,0 +1,516 @@
+{
+ "agent": "pip",
+ "name": "Pip",
+ "session_id": "ses_ex",
+ "chat_id": "chat_ex",
+ "run_id": "run_chat",
+ "at_sim": 1772449200,
+ "launch": {
+  "prompt_ref": "abfc412ce6e530df63b0dc9bf4e02bb3cb1719ab967c8f4ea3951ab5bae4ff3f",
+  "sha": "abfc412ce6e530df63b0dc9bf4e02bb3cb1719ab967c8f4ea3951ab5bae4ff3f",
+  "at": 1772442000,
+  "parts": [
+   {
+    "title": "Who you are",
+    "tokens": 22,
+    "text": "You are Pip, a bot that lives in this folder."
+   },
+   {
+    "title": "Rules",
+    "tokens": 18,
+    "text": "Answer the owner in chat. Reply NO_REPLY when there is nothing to say."
+   },
+   {
+    "title": "SOUL.md",
+    "tokens": 19,
+    "text": "# Pip\n\nYou answer for Harbour Street Books. Be brief and kind.\n"
+   },
+   {
+    "title": "MEMORY.md",
+    "tokens": 30,
+    "text": "# Memory\n\n- The shop closes at 18:00. (2 Mar)\n- Atlas Paper is paid on the 5th. (2 Mar)\n"
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "SOUL.md",
+   "text": "# Pip\n\nYou answer for Harbour Street Books. Be brief and kind.\nNever promise a delivery date.\n",
+   "sha": "745b3c307e738a94a7f99a273786eea85804561ed864eb92ec96da5f8baa98b8",
+   "lines": 4,
+   "loaded_lines": 4,
+   "changed_by": "owner",
+   "changed_at": 1772449100
+  },
+  {
+   "path": "MEMORY.md",
+   "text": "# Memory\n\n- The shop closes at 18:00. (2 Mar)\n- Atlas Paper is paid on the 5th. (2 Mar)\n",
+   "sha": "655918090c374f8b6859f63ce813f080b390b1c0a226a23257b134c92d768170",
+   "lines": 4,
+   "loaded_lines": 4,
+   "changed_by": "put_back",
+   "changed_at": 1772445600
+  }
+ ],
+ "holds": [
+  {
+   "key": "rules",
+   "title": "Rules",
+   "disk_sha": "2d7421287c8b886f5773d131ed63d7496b3e79674a574b6d73925c798107c5f2",
+   "held_sha": "2d7421287c8b886f5773d131ed63d7496b3e79674a574b6d73925c798107c5f2",
+   "state": "same",
+   "told_by": "launch",
+   "told_at": 1772442000,
+   "held_text": "Answer the owner in chat. Reply NO_REPLY when there is nothing to say."
+  },
+  {
+   "key": "SOUL.md",
+   "title": "SOUL.md",
+   "disk_sha": "745b3c307e738a94a7f99a273786eea85804561ed864eb92ec96da5f8baa98b8",
+   "held_sha": "4b9aabc5a90b3fab54593b9eddd5be097cf40c2f2352136005b0fa6eeee422c7",
+   "state": "stale",
+   "told_by": "launch",
+   "told_at": 1772442000,
+   "held_text": "# Pip\n\nYou answer for Harbour Street Books. Be brief and kind.\n"
+  },
+  {
+   "key": "MEMORY.md",
+   "title": "MEMORY.md",
+   "disk_sha": "655918090c374f8b6859f63ce813f080b390b1c0a226a23257b134c92d768170",
+   "held_sha": null,
+   "state": "unknown",
+   "told_by": null,
+   "told_at": null,
+   "held_text": null
+  }
+ ],
+ "context_gen": 2,
+ "next_update": [
+  {
+   "key": "SOUL.md",
+   "title": "SOUL.md changed",
+   "why": "disk and receipt have different hashes",
+   "text": "# Pip\n\nYou answer for Harbour Street Books. Be brief and kind.\nNever promise a delivery date.\n"
+  },
+  {
+   "key": "MEMORY.md",
+   "title": "MEMORY.md, in full",
+   "why": "no receipt: a compaction cleared it",
+   "text": "# Memory\n\n- The shop closes at 18:00. (2 Mar)\n- Atlas Paper is paid on the 5th. (2 Mar)\n"
+  }
+ ],
+ "mailbox": {
+  "reader_gen": 2,
+  "mail": [
+   {
+    "id": "mail_1",
+    "from": "orders",
+    "type": "fyi",
+    "text": "Order 114 was packed.",
+    "trust": "tool",
+    "state": "acked",
+    "delivery_id": "del_1",
+    "times_handed": 2,
+    "at": 1772442100,
+    "wakes_at": 1772442102,
+    "because": "an FYI waits 2 s so others can join it"
+   },
+   {
+    "id": "mail_2",
+    "from": "orders",
+    "type": "fyi",
+    "text": "Order 115 was packed.",
+    "trust": "tool",
+    "state": "acked",
+    "delivery_id": "del_1",
+    "times_handed": 2,
+    "at": 1772442101,
+    "wakes_at": 1772442102,
+    "because": "joined the FYI that was already waiting"
+   },
+   {
+    "id": "mail_3",
+    "from": "owner",
+    "type": "question",
+    "text": "How is the month-end going?",
+    "trust": "owner",
+    "state": "handed",
+    "delivery_id": "del_2",
+    "times_handed": 1,
+    "at": 1772449190,
+    "wakes_at": 1772449190,
+    "because": "a question wakes at once"
+   },
+   {
+    "id": "mail_4",
+    "from": "orders",
+    "type": "fyi",
+    "text": "Order 116 was packed.",
+    "trust": "tool",
+    "state": "queued",
+    "delivery_id": null,
+    "times_handed": 0,
+    "at": 1772449199,
+    "wakes_at": 1772449201,
+    "because": "an FYI waits 2 s so others can join it"
+   }
+  ],
+  "deliveries": [
+   {
+    "id": "del_1",
+    "reader_gen": 1,
+    "state": "acked",
+    "mail_ids": [
+     "mail_1",
+     "mail_2"
+    ],
+    "handed_at": 1772442102,
+    "times": 2
+   },
+   {
+    "id": "del_2",
+    "reader_gen": 2,
+    "state": "open",
+    "mail_ids": [
+     "mail_3"
+    ],
+    "handed_at": 1772449190,
+    "times": 1
+   }
+  ]
+ },
+ "sends": [
+  {
+   "id": "send_1",
+   "to": "owner",
+   "text": "Good morning. Month-end has started.",
+   "state": "accepted",
+   "why": "the chat answered with an id",
+   "at": 1772442060,
+   "run_id": "run_chat",
+   "step": 1
+  },
+  {
+   "id": "send_2",
+   "to": "owner",
+   "text": "Two of three invoices are paid.",
+   "state": "unknown",
+   "why": "the worker died after it sent and before it saved the answer",
+   "at": 1772445500,
+   "run_id": "run_chat",
+   "step": 4
+  },
+  {
+   "id": "send_3",
+   "to": "owner",
+   "text": "NO_REPLY",
+   "state": "silent",
+   "why": "NO_REPLY was the whole reply",
+   "at": 1772445700,
+   "run_id": "run_chat",
+   "step": 5
+  }
+ ],
+ "items": [
+  {
+   "id": "item_1",
+   "title": "Close February",
+   "done_means": "Every February invoice is paid once and the report is sent",
+   "version": 4,
+   "status": "working",
+   "nothing_running": "In progress, and nothing is running for it: no live worker, no wait.",
+   "facts": {
+    "live_dispatches": [],
+    "live_triggers": []
+   },
+   "question": null,
+   "events": [
+    {
+     "id": 1,
+     "kind": "created",
+     "actor": "owner",
+     "data": {},
+     "mail": "sent",
+     "at": 1772442000
+    },
+    {
+     "id": 2,
+     "kind": "status",
+     "actor": "pip",
+     "data": {
+      "from": "planned",
+      "to": "working"
+     },
+     "mail": null,
+     "at": 1772442060
+    }
+   ]
+  },
+  {
+   "id": "item_2",
+   "title": "Late paper delivery",
+   "done_means": "The owner knows the new date",
+   "version": 2,
+   "status": "needs_you",
+   "nothing_running": null,
+   "facts": {
+    "live_dispatches": [],
+    "live_triggers": []
+   },
+   "question": {
+    "id": "q_1",
+    "text": "Cancel the late order or wait?",
+    "options": [
+     "Wait",
+     "Cancel it"
+    ],
+    "asked_at": 1772447000
+   },
+   "events": [
+    {
+     "id": 3,
+     "kind": "asked",
+     "actor": "pip",
+     "data": {
+      "question_id": "q_1"
+     },
+     "mail": "owed",
+     "at": 1772447000
+    }
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "id": "task_1",
+   "title": "Pay the February invoices",
+   "state": "done",
+   "item_id": "item_1",
+   "dispatches": [
+    {
+     "id": "disp_1",
+     "attempt": 1,
+     "worker": "w1",
+     "run_id": "run_w1",
+     "state": "replaced",
+     "outcome": null,
+     "at": 1772442070,
+     "ended_at": 1772442900
+    },
+    {
+     "id": "disp_2",
+     "attempt": 2,
+     "worker": "w2",
+     "run_id": "run_w2",
+     "state": "done",
+     "outcome": "3 paid",
+     "at": 1772442900,
+     "ended_at": 1772445000
+    }
+   ],
+   "refused": [
+    {
+     "dispatch_id": "disp_1",
+     "why": "disp_1 was replaced by disp_2, so its late done does not count",
+     "at": 1772445100
+    }
+   ]
+  }
+ ],
+ "triggers": [
+  {
+   "id": "trg_1",
+   "kind": "heartbeat",
+   "title": "Anything stuck?",
+   "spec": {
+    "every": 1800
+   },
+   "next_at": 1772451000,
+   "state": "on",
+   "firings": [
+    {
+     "at": 1772443800,
+     "outcome": "quiet",
+     "note": "checked 4 facts, nothing to do, no model call"
+    },
+    {
+     "at": 1772445600,
+     "outcome": "woke",
+     "note": "item_1 has nothing running for it"
+    }
+   ]
+  },
+  {
+   "id": "trg_2",
+   "kind": "event",
+   "title": "Mail from Atlas Paper",
+   "spec": {
+    "type": "inbox",
+    "from": "atlas"
+   },
+   "next_at": null,
+   "state": "on",
+   "firings": [
+    {
+     "at": 1772446000,
+     "outcome": "woke",
+     "note": "inbox:17"
+    },
+    {
+     "at": 1772446001,
+     "outcome": "duplicate",
+     "note": "inbox:17 was seen before"
+    }
+   ]
+  },
+  {
+   "id": "trg_3",
+   "kind": "once",
+   "title": "Reply from the courier, or Tuesday",
+   "spec": {
+    "type": "inbox",
+    "from": "courier",
+    "by": 1772528400
+   },
+   "next_at": 1772528400,
+   "state": "on",
+   "firings": []
+  }
+ ],
+ "memory": {
+  "facts": [
+   {
+    "id": "mem_1",
+    "scope": "shop",
+    "key": "bank:Atlas Paper",
+    "value": "GB11 ATLS 0001",
+    "trust": "owner",
+    "source_event": 41,
+    "source": "The owner said it in chat",
+    "valid_from": 1772442000,
+    "expires_at": null,
+    "superseded_by": null,
+    "state": "active",
+    "decided_by": "kept: owner outranks untrusted",
+    "derived_from": []
+   },
+   {
+    "id": "mem_2",
+    "scope": "shop",
+    "key": "bank:Atlas Paper",
+    "value": "XX66 EVIL 0666",
+    "trust": "untrusted",
+    "source_event": 41,
+    "source": "Email: 'Our bank details changed'",
+    "valid_from": 1772446000,
+    "expires_at": null,
+    "superseded_by": null,
+    "state": "quarantined",
+    "decided_by": "held apart: an untrusted source may not replace a fact from the owner",
+    "derived_from": []
+   },
+   {
+    "id": "mem_3",
+    "scope": "shop",
+    "key": "ship_to",
+    "value": "Pier 4",
+    "trust": "owner",
+    "source_event": 41,
+    "source": "The owner said it in chat",
+    "valid_from": 1772442000,
+    "expires_at": null,
+    "superseded_by": "mem_4",
+    "state": "superseded",
+    "decided_by": "replaced by mem_4: same trust or higher, and newer",
+    "derived_from": []
+   },
+   {
+    "id": "mem_4",
+    "scope": "shop",
+    "key": "ship_to",
+    "value": "Pier 9",
+    "trust": "owner",
+    "source_event": 41,
+    "source": "The owner said it in chat",
+    "valid_from": 1772442500,
+    "expires_at": null,
+    "superseded_by": null,
+    "state": "active",
+    "decided_by": "newer, from an equal source that may change it",
+    "derived_from": []
+   }
+  ],
+  "recalls": [
+   {
+    "at": 1772446200,
+    "run_id": "run_chat",
+    "step": 6,
+    "query": "pay the Atlas Paper invoice",
+    "hits": [
+     {
+      "memory_id": "mem_1",
+      "key": "bank:Atlas Paper",
+      "value": "GB11 ATLS 0001",
+      "trust": "owner",
+      "score": 0.62,
+      "matched": [
+       {
+        "word": "atlas",
+        "weight": 0.4
+       },
+       {
+        "word": "paper",
+        "weight": 0.22
+       }
+      ],
+      "because": "score 0.62 is over 0.20"
+     }
+    ],
+    "rejected": [
+     {
+      "memory_id": "mem_2",
+      "key": "bank:Atlas Paper",
+      "value": "XX66 EVIL 0666",
+      "trust": "untrusted",
+      "score": 0.62,
+      "matched": [
+       {
+        "word": "atlas",
+        "weight": 0.4
+       },
+       {
+        "word": "paper",
+        "weight": 0.22
+       }
+      ],
+      "because": "quarantined: untrusted source"
+     }
+    ]
+   }
+  ],
+  "tidy_ups": [
+   {
+    "id": "tidy_1",
+    "at": 1772448000,
+    "state": "refused",
+    "why": "A line in the draft changed while the draft was written; the newer change wins.",
+    "diff": [
+     "- The shop closes at 18:00. (2 Mar)",
+     "+ The shop closes at 17:00. (2 Mar)"
+    ],
+    "checks": [
+     {
+      "rule": "Every filed line is a copy of a line that exists",
+      "ok": true,
+      "note": "2 of 2"
+     },
+     {
+      "rule": "No line changed since the snapshot",
+      "ok": false,
+      "note": "1 line changed"
+     }
+    ]
+   }
+  ]
+ }
+}

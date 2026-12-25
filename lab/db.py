@@ -1,0 +1,81 @@
+"""Opening lab.db, and the one way to write to it.
+
+Every process (server, workers) opens its own connection to the same file. WAL mode lets
+readers carry on while one writer writes.
+"""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from lab import paths
+
+SCHEMA_DIR = Path(__file__).parent / "schema"
+
+
+def connect(path: Path | str | None = None) -> sqlite3.Connection:
+    """Open lab.db and make sure every table in lab/schema/*.sql exists."""
+    conn = open_file(path or paths.lab_db())
+    for file in sorted(SCHEMA_DIR.glob("*.sql")):
+        _load(conn, file.read_text())
+    return conn
+
+
+def open_file(path: Path | str) -> sqlite3.Connection:
+    # isolation_level=None: Python starts no transaction behind our back. We say BEGIN ourselves,
+    # because where a transaction starts and ends is exactly what this app is about.
+    conn = sqlite3.connect(path, isolation_level=None, timeout=10, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 10000")
+    conn.execute("PRAGMA journal_mode = WAL")
+    # NORMAL survives a killed process, which is what we test. It can lose the last
+    # commits if the whole computer loses power; FULL would not.
+    conn.execute("PRAGMA synchronous = NORMAL")
+    return conn
+
+
+@contextmanager
+def tx(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """All or nothing. A tx inside a tx joins the outer one.
+
+    IMMEDIATE takes the write lock at the start, so what we read inside cannot be
+    changed by another process before we write.
+    """
+    if conn.in_transaction:
+        yield conn
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def new_id(conn: sqlite3.Connection, prefix: str) -> str:
+    """Short, readable ids: r1, r2, s1. Counted in the database, so two processes never share one."""
+    with tx(conn):
+        row = conn.execute(
+            "INSERT INTO counter(name, n) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET n = n + 1 RETURNING n",
+            (prefix,),
+        ).fetchone()
+    return f"{prefix}{row['n']}"
+
+
+def _load(conn: sqlite3.Connection, script: str) -> None:
+    # Several processes may open a new file at the same moment, so the tables are made
+    # inside one write transaction, and every CREATE says IF NOT EXISTS.
+    with tx(conn):
+        for statement in _statements(script):
+            conn.execute(statement)
+
+
+def _statements(script: str) -> Iterator[str]:
+    part = ""
+    for line in script.splitlines(keepends=True):
+        part += line
+        if sqlite3.complete_statement(part):
+            yield part
+            part = ""

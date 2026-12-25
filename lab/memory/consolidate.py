@@ -1,0 +1,137 @@
+"""The nightly tidy-up. The model drafts; code checks; code writes.
+
+The run that drafts has no tools. The worst it can do is write a bad draft, and
+a bad draft is refused. Lines that go out move to an archive file; they are not
+deleted.
+"""
+
+import json
+import re
+from collections.abc import Callable
+from typing import Any
+
+from lab.bot import home
+from lab.bot.ctx import Ctx
+from lab.memory import notes, provenance
+from lab.memory.recall import COMMON
+
+ARCHIVE = "memory/archive.md"
+KEEP_AT_LEAST = 60  # below this many facts a tidy-up may take out only a fifth
+DATE = re.compile(r"\(\d{1,2} \w{3}\)")
+NAME = re.compile(r"\b[A-Z][a-z]+\b")
+
+ASK = """Tidy these notes. You have no tools; answer with JSON only:
+{{"remove": [lines that are old or said twice, copied exactly],
+ "add": [{{"line": "- new line", "from": [the lines it joins, copied exactly]}}]}}
+
+{notes}"""
+
+
+def draft(ctx: Ctx, chat_id: str, home_dir: str, ask_model: Callable[[str], str]) -> str:
+    """Take a snapshot, ask for a draft, save both. Nothing in the home changes here."""
+    snapshot = home.read(home_dir, notes.PATH)
+    reply = ask_model(ASK.format(notes=home.memory_as_notes(snapshot)))
+    tidy_id = ctx.new_id("tidy")
+    try:
+        wanted = json.loads(reply)
+        parsed: dict[str, Any] = {"remove": list(wanted.get("remove", [])), "add": list(wanted.get("add", []))}
+        for new in parsed["add"]:
+            new["line"], new["from"]  # noqa: B018  a missing field is a draft we cannot read
+    except (ValueError, TypeError, KeyError, AttributeError):
+        parsed = {"remove": [], "add": [], "unreadable": reply[:200]}
+    ctx.db.execute(
+        "INSERT INTO tidy_up (id, chat_id, base_ref, draft_json, checks_json, state, why, at) "
+        "VALUES (?,?,?,?,'[]','draft','',?)",
+        (tidy_id, chat_id, ctx.put(snapshot), json.dumps(parsed), ctx.now()),
+    )
+    ctx.emit("tidy.drafted", "bot", f"{tidy_id}: remove {len(parsed['remove'])}, add {len(parsed['add'])}")
+    return tidy_id
+
+
+def check(snapshot: str, now_on_disk: str, wanted: dict) -> list[dict]:
+    """Every rule is plain code over the snapshot and the draft. One failed rule refuses the whole draft."""
+    facts, gone, added = notes.facts_in(snapshot), wanted["remove"], wanted["add"]
+    touched = gone + [line for new in added for line in new["from"]]
+    changed = [line for line in touched if line in facts and line not in now_on_disk.splitlines()]
+    strangers = [line for line in touched if line not in facts]
+    undated = [line for line in gone if not DATE.search(line)]
+    limit = max(len(facts) // 5, len(facts) - KEEP_AT_LEAST, 1)
+    # A line that lives on in a joined line is not lost, so it does not count.
+    lost = [line for line in gone if not any(line in new["from"] for new in added)]
+    mixed = [new["line"] for new in added if len({_names(line) for line in new["from"]}) > 1]
+    unsourced = [new["line"] for new in added if not new["from"]]
+    laundered = [
+        new["line"]
+        for new in added
+        if "(from outside:" not in new["line"] and any("(from outside:" in line for line in new["from"])
+    ]
+    secret = [new["line"] for new in added if provenance.looks_secret(new["line"])]
+
+    def rule(words: str, bad: list[Any], note: str = "") -> dict:
+        return {"rule": words, "ok": not bad, "note": note or ("; ".join(map(str, bad)) if bad else "ok")}
+
+    return [
+        rule("The draft can be read", ["not JSON"] if "unreadable" in wanted else []),
+        rule("Every line it touches is a copy of a line that exists", strangers),
+        rule("No line it touches changed since the snapshot", changed),
+        rule("A line without a date is never taken out", undated),
+        rule("It takes out at most a fifth", lost if len(lost) > limit else [], f"{len(lost)} out, {limit} allowed"),
+        rule("A new line names the lines it comes from", unsourced),
+        rule("It joins only lines about the same names", mixed),
+        rule("A line from outside stays marked as from outside", laundered),
+        rule("No new line looks like a secret", secret),
+    ]
+
+
+def _names(line: str) -> frozenset[str]:
+    """Words with a capital, without dates and small words such as "The".
+
+    A first word like "Closing" counts as a name too. So the rule refuses some
+    good joins. That costs a duplicate line; joining two people costs a fact.
+    """
+    return frozenset(name for name in NAME.findall(DATE.sub("", line)) if name.lower() not in COMMON)
+
+
+def apply(ctx: Ctx, tidy_id: str, home_dir: str) -> str:
+    """Check the draft against the file as it is NOW, and write all of it or none of it."""
+    row = ctx.row("SELECT * FROM tidy_up WHERE id=?", tidy_id)
+    if row is None or row["state"] != "draft":
+        return row["state"] if row else "refused"
+    wanted, snapshot = json.loads(row["draft_json"]), ctx.get(row["base_ref"])
+    on_disk = home.read(home_dir, notes.PATH)
+    checks = check(snapshot, on_disk, wanted)
+    failed = [one for one in checks if not one["ok"]]
+    if failed:
+        return _close(ctx, tidy_id, checks, "refused", "; ".join(one["rule"] for one in failed) + " (failed)")
+
+    # Lines the chat wrote since the snapshot are not in the draft, and they stay: we edit the current file.
+    lines = [line for line in on_disk.splitlines() if line not in wanted["remove"]]
+    lines += [new["line"] for new in wanted["add"]]
+    if wanted["remove"]:
+        archive = home.read(home_dir, ARCHIVE) or "# Archive\n"
+        kept = [line for line in wanted["remove"] if line not in archive.splitlines()]
+        home.write(ctx, row["chat_id"], home_dir, ARCHIVE, archive + "".join(line + "\n" for line in kept), "tidy_up")
+    if not home.replace(ctx, row["chat_id"], home_dir, notes.PATH, on_disk, "\n".join(lines) + "\n", "tidy_up"):
+        return _close(ctx, tidy_id, checks, "refused", "MEMORY.md changed at the last moment; the newer change wins")
+    return _close(ctx, tidy_id, checks, "applied", "every check passed")
+
+
+def _close(ctx: Ctx, tidy_id: str, checks: list[dict], state: str, why: str) -> str:
+    ctx.db.execute(
+        "UPDATE tidy_up SET state=?, why=?, checks_json=? WHERE id=?", (state, why, json.dumps(checks), tidy_id)
+    )
+    ctx.emit("tidy." + state, "memory", f"{tidy_id}: {why}")
+    return state
+
+
+def undo(ctx: Ctx, tidy_id: str, home_dir: str) -> None:
+    """One tidy-up is one change, so it can be taken back as one: put back what it removed, take out what it added."""
+    row = ctx.row("SELECT * FROM tidy_up WHERE id=? AND state='applied'", tidy_id)
+    if row is None:
+        return
+    wanted = json.loads(row["draft_json"])
+    added = [new["line"] for new in wanted["add"]]
+    kept = "\n".join(line for line in home.read(home_dir, notes.PATH).splitlines() if line not in added) + "\n"
+    text, _ = notes.put_back(ctx.get(row["base_ref"]), kept)
+    home.write(ctx, row["chat_id"], home_dir, notes.PATH, text, "owner")
+    ctx.emit("tidy.undone", "owner", f"{tidy_id} was taken back")

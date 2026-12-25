@@ -61,6 +61,8 @@ eval_case(id, from_event, input_ref, expect_json, split, frozen_at)
 candidate(id, base_config, change_json, state, report_ref), config(version, body_json, state)
 ```
 
+`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
+
 A run's state changes only by `UPDATE ... WHERE id=? AND version=? AND lease_gen=?`. Zero rows changed means someone else owns it: stop.
 
 ## One step
@@ -167,10 +169,129 @@ type StepDetail = {
 };
 ```
 
+### The bot's view
+
+`GET /api/bot/:agent?session=` returns `BotView`. Without `session` it is the newest session that has this agent. Times are simulated. A `*_ref` is a blob sha for `GET /api/blobs/:sha`. Example: `ui-fixtures/bot.json`.
+
+```ts
+type BotView = {
+  agent: string; name: string; session_id: string; chat_id: string; run_id: string | null; at_sim: number;
+  launch: { prompt_ref: string; sha: string; at: number;                     // built once, never edited
+            parts: { title: string; tokens: number; text: string }[] } | null;
+  files: { path: string; text: string; sha: string; lines: number; loaded_lines: number;   // on disk now
+           changed_by: "owner"|"bot"|"outside"|"put_back"|"tidy_up"|"start"; changed_at: number }[];
+  holds: { key: string; title: string; disk_sha: string|null; held_sha: string|null;       // what the model holds
+           state: "same"|"stale"|"unknown"; told_by: "launch"|"update"|"own_write"|null; told_at: number|null;
+           held_text: string|null }[];
+  context_gen: number;                                                       // goes up at each compaction
+  next_update: { key: string; title: string; why: string; text: string }[];  // rides in front of the next message
+  mailbox: { reader_gen: number;
+             mail: { id: string; from: string; type: "message"|"fyi"|"question"|"report"|"answer"|"item"|"wake"; text: string;
+                     trust: Trust; state: "queued"|"handed"|"acked"; delivery_id: string|null; times_handed: number;
+                     at: number; wakes_at: number|null; because: string }[];
+             deliveries: { id: string; reader_gen: number; state: "open"|"acked"; mail_ids: string[]; handed_at: number; times: number }[] };
+  sends: { id: string; to: string; text: string; state: "pending"|"accepted"|"rejected"|"unknown"|"silent"; why: string; at: number;
+           run_id: string|null; step: number|null }[];
+  items: { id: string; title: string; done_means: string; version: number;
+           status: "planned"|"working"|"waiting"|"needs_you"|"done"|"cancelled";
+           nothing_running: string|null;                                     // the note, computed from facts
+           facts: { live_dispatches: string[]; live_triggers: string[] };
+           question: { id: string; text: string; options: string[]; asked_at: number } | null;
+           events: { id: number; kind: string; actor: string; data: unknown; mail: "owed"|"sent"|null; at: number }[] }[];
+  tasks: { id: string; title: string; state: "ready"|"running"|"done"|"failed"; item_id: string|null;
+           dispatches: { id: string; attempt: number; worker: string; run_id: string|null;
+                         state: "running"|"done"|"failed"|"replaced"; outcome: string|null; at: number; ended_at: number|null }[];
+           refused: { dispatch_id: string; why: string; at: number }[] }[];
+  triggers: { id: string; kind: "timer"|"event"|"once"|"heartbeat"; title: string; spec: unknown; next_at: number|null;
+              state: "on"|"spent"|"off";
+              firings: { at: number; outcome: "woke"|"quiet"|"duplicate"|"no_match"; note: string }[] }[];
+  memory: { facts: MemoryFact[];
+            recalls: { at: number; run_id: string|null; step: number|null; query: string;
+                       hits: RecallRow[]; rejected: RecallRow[] }[];
+            tidy_ups: { id: string; at: number; state: "draft"|"applied"|"refused"; why: string; diff: string[];
+                        checks: { rule: string; ok: boolean; note: string }[] }[] };
+};
+type Trust = "owner" | "tool" | "model" | "untrusted";
+type MemoryFact = { id: string; scope: string; key: string; value: string; trust: Trust; source_event: number|null; source: string;
+                    valid_from: number; expires_at: number|null; superseded_by: string|null;
+                    state: "active"|"superseded"|"disputed"|"quarantined"|"forgotten"; decided_by: string;   // the rule, in words
+                    derived_from: string[] };
+type RecallRow = { memory_id: string; key: string; value: string; trust: Trust; score: number;
+                   matched: { word: string; weight: number }[]; because: string };
+```
+
+Actions, all with `session` in the body. Each answers with the new `BotView`, or 409 and `{error, why}` when a rule refuses.
+
+```
+POST /api/bot/:agent/mail        {from, type, text, trust?}
+POST /api/bot/:agent/forget      {line} or {memory_id}     the only way a remembered line leaves
+POST /api/bot/:agent/compact                               at the next step boundary
+POST /api/bot/:agent/tidy                                  run the nightly tidy-up now
+POST /api/bot/:agent/answer      {item_id, question_id, answer}
+PUT  /api/bot/:agent/files       {path, text}
+```
+
+### The improvement view
+
+`GET /api/improve` returns `ImproveView`. Example: `ui-fixtures/improve.json`.
+
+```ts
+type ImproveView = {
+  clusters: { id: string; title: string; rule: string; count: number; severity: "money"|"wrong"|"waste";
+              examples: { run_id: string; step: number; event_seq: number; note: string }[] }[];
+  cases: { id: string; title: string; cluster_id: string|null; from_run: string|null; from_event: number|null;
+           split: "tune"|"held_out"; must_not_fail: boolean; input_ref: string;
+           expect: { check: string; words: string }; frozen_at: number }[];      // held-out cases are listed, not shown to the proposer
+  candidates: { id: string; title: string; cluster_id: string|null; base: string; version: string;
+                level: "remove_step"|"approval"|"check"|"rule_text"|"memory"; diff: string[]; predicts: string;
+                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back";
+                report: GateReport | null }[];
+  versions: { version: string; state: "live"|"canary"|"retired"|"draft"; share: number; from_candidate: string|null; body: unknown;
+              runs: number; bad_runs: number }[];
+  rollouts: { at: number; action: "canary"|"live"|"rollback"; from: string; to: string; why: string;
+              not_undone: string[] }[];                                          // what a rollback leaves in the world
+};
+type GateReport = {
+  verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
+  splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
+            fixed: number; broken: number; diff: number; low: number; high: number; p: number;
+            needed: string }[];
+  rows: { case_id: string; title: string; split: "tune"|"held_out"; must_not_fail: boolean;
+          base: boolean[]; new: boolean[]; result: "same_pass"|"same_fail"|"fixed"|"broken"|"flaky"; note: string }[];
+  counter: { name: string; base: number; new: number; ok: boolean; why: string }[];   // the number that catches a gamed score
+};
+```
+
+```
+POST /api/improve/scan                                     read traces, make clusters
+POST /api/improve/cases          {cluster_id}              freeze cases from its runs
+POST /api/improve/candidates     {preset} or {title, cluster_id, change}
+POST /api/improve/gate           {candidate_id}
+POST /api/improve/canary         {candidate_id, share}     refused unless the gate passed
+POST /api/improve/live           {candidate_id}
+POST /api/improve/rollback       {why}
+```
+
+### Where the bot joins the loop
+
+The bot edits no engine file. The loop calls one object, chosen by `run.agent`; the default one does nothing. `Block` is the engine's context block.
+
+```python
+class AgentHooks:
+    def home(self, run) -> list[Block]: ...              # layer 3, the same bytes for the life of the run
+    def deliver(self, run, step) -> list[Block]: ...     # updates and mail, for the tail
+    def recall(self, run, step) -> tuple[list[Block], list[Dropped]]: ...
+    def told(self, run, step, call_id) -> None: ...      # the call returned: write receipts, acknowledge mail
+    def compacted(self, run) -> None: ...                # forget the receipts
+    def gate(self, run, op) -> tuple[str, str] | None: ...   # (verdict, because) before an effect
+    def turn_end(self, run, step, reply) -> None: ...    # put memory back, post or stay silent
+```
+
 ## Layout and owners
 
 ```
 lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py   engine
+lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py     engine
 lab/context/ (assemble, tokens, cache, spill, compact, evidence)                                  engine
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
 lab/model/ (sim, openai_compatible)                                                               engine
@@ -182,6 +303,14 @@ lab/lessons/*.py                                                                
 ui/                                                                                               ui
 docs/lessons/*.md                                                                                 docs, after the mechanisms work
 ```
+
+### Where the parts meet
+
+- An agent is an `Agent` in `lab/agents.py`: its tools, its rules, and hooks the loop calls (`home`, `deliver`, `recall`, `compacted`, `step_ended`). The bot registers its own in `lab/bot/agent.py`. A tool is a `Tool` in `lab/tools/base.py`.
+- Routes: the server includes `router` (from `lab/web.py`) out of `lab/bot/api.py` and `lab/improve/api.py` if they exist.
+- Scheduler: on each tick the server calls `tick(conn)` out of `lab/bot/triggers.py` if it exists. A repeating trigger never makes the clock jump, or time would run away.
+- Sim rules of the bot live in `lab/bot/sim_rules.py`, under the same import rule as `lab/model/sim.py`.
+- Lessons: `lab/lessons/lesson_NN.py` with `LESSON = Lesson(...)`.
 
 ## Lessons
 
