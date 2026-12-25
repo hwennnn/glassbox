@@ -30,7 +30,7 @@ def run(variant: int, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 def test_the_gate_lets_one_of_four_through(monkeypatch):
     end = run(2, monkeypatch)
     view = end["improve"]
-    # 16 orders of the month and the canary's old half; 10 searches and the 3 that came later.
+    # 10 searches of the month, and the 3 that came later.
     assert {c["id"]: c["count"] for c in view["clusters"]}["in_circles"] == 13
     by_title = {c["title"].split(" (")[0]: c for c in view["candidates"]}
     gamed, equal, few, good = (

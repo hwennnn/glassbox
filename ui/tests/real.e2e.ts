@@ -1,34 +1,13 @@
 // The owner's path on the real lab: its server, its workers, its bank. A kill here is a real SIGKILL.
 // Whether money moved is asked of the bank's own rows, never of the screen.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { startLab } from "./lab.ts";
 
-const root = new URL("../../", import.meta.url).pathname;
-const data = mkdtempSync(join(tmpdir(), "glassbox-ui-"));
-let lab: ChildProcess, browser: Browser, base: string;
-
-before(async () => {
-  // Port 0: the system picks a free one, and the server prints it.
-  lab = spawn(process.env.PYTHON ?? "python3", ["-m", "lab.server", "--port", "0"], { cwd: root, env: { ...process.env, GLASSBOX_DATA: data, PYTHONUNBUFFERED: "1" }, stdio: ["ignore", "pipe", "inherit"] });
-  base = await new Promise((ok, no) => {
-    lab.stdout!.on("data", (d) => { const url = /http:\/\/\S+/.exec(String(d)); if (url) ok(url[0]); });
-    lab.on("exit", (code) => no(new Error(`the lab stopped with ${code}`)));
-  });
-  browser = await chromium.launch({ channel: "chrome" });
-});
-after(async () => {
-  await browser?.close();
-  // SIGINT, so the lab stops its own workers and services before it goes.
-  const gone = new Promise((ok) => lab.on("exit", ok));
-  lab.kill("SIGINT");
-  await gone;
-  rmSync(data, { recursive: true, force: true });
-});
+let lab: Awaited<ReturnType<typeof startLab>>, browser: Browser, base: string;
+before(async () => { lab = await startLab(); base = lab.url; browser = await chromium.launch({ channel: "chrome" }); });
+after(async () => { await browser?.close(); await lab?.close(); });
 
 const get = async (path: string) => (await fetch(base + path)).json();
 const hash = (p: Page, k: string) => new URLSearchParams(new URL(p.url()).hash.slice(1)).get(k);
@@ -80,7 +59,7 @@ test("lesson 1: step, read a context, kill, resume, approve, fork", async () => 
 
   // The yes, and the end of the month.
   await ask.getByRole("button", { name: "Approve" }).click();
-  await until("the run is done", async () => (await row()).state === "done", 40);
+  await until("the run is done", async () => (await row()).state === "done", 40).catch(async (e) => { const { steps: _, ...now } = (await row()) as object & { steps?: unknown }; console.log(now, await get("/api/sessions/" + s)); throw e; });
   assert.deepEqual(await paid(s), ["INV-201", "INV-202", "INV-203", "INV-204", "INV-205", "INV-206"]);
   await page.locator(".say", { hasText: /^Done/ }).waitFor();
   assert.equal(await page.getByText("happened twice").count(), 0);
@@ -99,15 +78,26 @@ test("lesson 1: step, read a context, kill, resume, approve, fork", async () => 
   await page.close();
 });
 
-test("improve: a proposed change goes through the gate", async () => {
+test("lesson 16: cases, a change that passes the gate, half of the new runs, and back", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20000);
   await page.goto(base);
-  await page.getByRole("button", { name: /First run/ }).click();
-  await page.getByText("Nothing has run yet.").waitFor();
-  await page.getByRole("button", { name: "Improve", exact: true }).click();
+  await page.getByRole("button", { name: /Getting better/ }).click();
+  await until("the lesson is open", async () => !!hash(page, "s"));
+  await until("the month of jobs is over", async () => ((await get(`/api/sessions/${hash(page, "s")}`)) as { runs: { state: string }[] }).runs.every((r) => ["done", "failed", "cancelled"].includes(r.state)), 60);
   await page.getByRole("button", { name: "read the traces again" }).click();
+  await page.locator("li", { hasText: "Said done, and it was not" }).getByRole("button", { name: "Freeze cases from it" }).click();
   await page.getByRole("button", { name: "Look before saying done" }).click();
   await page.locator(".cand", { hasText: "Look before saying done" }).waitFor();
+  await page.getByRole("button", { name: "Run the gate", exact: true }).click();
+  await page.locator(".verdict").waitFor();
+  await page.locator(".gate td", { hasText: / to / }).first().waitFor();
+  await page.getByRole("button", { name: "Give it half of the new runs" }).click();
+  await page.locator("tr", { hasText: "canary" }).waitFor();
+  await page.getByRole("button", { name: "start eight new jobs" }).click();
+  await until("new runs exist", async () => ((await get("/api/improve")) as { versions: { state: string; runs: number }[] }).versions.some((v) => v.state === "canary" && v.runs > 0));
+  await page.getByRole("button", { name: "Roll back", exact: true }).click();
+  await until("the old version has all new runs again", async () => ((await get("/api/improve")) as { versions: { version: string; share: number }[] }).versions.find((v) => v.version === "v1")!.share === 1);
+  assert.equal(await page.getByRole("alert").count(), 0);
   await page.close();
 });

@@ -4,7 +4,7 @@ import sqlite3
 from typing import Any
 
 from lab import blobs, journal, runs
-from lab.concepts import CONCEPTS
+from lab.concepts import CONCEPTS, OF_EVENT
 from lab.policy import approvals
 from lab.state import fold
 
@@ -291,6 +291,7 @@ def _concepts(marks: list[str], events: list[sqlite3.Row]) -> list[str]:
         out.append("stuck")
     if any(t.startswith("volume.") for t in types):
         out.append("volume")
+    out += [OF_EVENT[e["type"]] for e in events if e["type"] in OF_EVENT]
     out += ["step", "context"]
     return list(dict.fromkeys(out))
 

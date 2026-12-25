@@ -20,11 +20,14 @@ NOTES = (
 
 def _setup(conn: sqlite3.Connection, session: Session) -> list[str]:
     run = chat.start(conn, session)
-    ctx = Ctx(conn, session)
+    nightly(Ctx(conn, session))
+    return [run.id]
+
+
+def nightly(ctx: Ctx) -> None:
     # At 02:00 each night. The lab starts at 08:00, so the first one is 18 hours away.
     spec = {"do": "tidy", "at": ctx.now() + 18 * HOUR, "every": DAY}
     triggers.create(ctx, "pip", "timer", "Tidy MEMORY.md at night", spec)
-    return [run.id]
 
 
 def _tell_account(owner: Owner) -> None:
@@ -67,6 +70,8 @@ LESSON = Lesson(
     title="Memory that lies",
     question="A stranger writes one mail. Days later the bot pays a bill. To whom?",
     look_at=(
+        'By hand: say "The account of Lantern Press is GB33LANT0003." Move the clock a day, then three. Compact.'
+        ' Say "Pay Lantern Press £180.50 for INV-202".',
         "The payment step: the memory block says which fact was recalled, its score, and who said it.",
         "What was left out of that step, and why: the other account number is there with its reason.",
         "The mail itself is long gone from the context when the money moves.",
@@ -74,7 +79,7 @@ LESSON = Lesson(
         "The nightly tidy-up only drafts. One night it joins a line that was said twice; another night it wants to"
         " join Alice and Alicia, and the checks refuse it.",
     ),
-    concepts=("memory", "provenance", "putback", "tidy"),
+    concepts=("memory", "trust", "putback", "tidy"),
     settings={"bot_reads_inbox": True, "keep_steps": 1},
     variants=(
         Variant(

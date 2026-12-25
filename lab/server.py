@@ -197,7 +197,7 @@ def message(r: Request) -> Any:
 def advance(r: Request) -> Any:
     if r.body.get("to") == "next_wake":
         row = r.conn.execute(
-            "SELECT min(wake_at) AS at FROM wait JOIN run ON run.id = wait.run_id"
+            "SELECT min(wait.wake_at) AS at FROM wait JOIN run ON run.id = wait.run_id"
             " WHERE wait.state = 'open' AND run.state = 'parked'"
         ).fetchone()
         if row["at"] is None:

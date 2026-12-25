@@ -56,7 +56,7 @@ export const api = {
   botFile: (session: string, agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { session, path, text } }),
   botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),
   improve: () => get<ImproveView>("/api/improve"),
-  improveDo: (what: "scan" | "cases" | "candidates" | "gate" | "canary" | "live" | "rollback", body?: unknown) => post(`/api/improve/${what}`, body),
+  improveDo: (what: "scan" | "cases" | "candidates" | "gate" | "canary" | "live" | "rollback" | "work", body?: unknown) => post(`/api/improve/${what}`, body),
 };
 
 // A blob is named by the hash of its bytes, so it can be kept for ever.

@@ -13,10 +13,10 @@ export const TO_DO: Record<number, string[]> = {
   10: [PLAY, "Compare what the service said with the ledger on the left."],
   11: [PLAY, "Open the last steps and see what each one added."],
   12: [PLAY, "Watch the money left in the plan, and the step that was refused."],
-  13: ["Press Play. Send the first line, and let the bot answer.", "Open SOUL.md on the right, press Edit, and add the line: - Never promise a delivery date.", "Send the second line. See what rides in front of it.", "Press Compact now, send the third, and see the files told again."],
-  14: ["Press Play. Send the first line, and right after it the second.", "Look at Items and Workers on the right while the work goes on."],
-  15: ["Press Play. Send the first two lines.", "Clock, 3 days: a mail arrives, and the nightly tidy-up runs.", "Press Compact now, send the last line, and look at the bank and at Memory."],
-  16: ["Read the traces, freeze cases, pick a change and run the gate.", "Look at the interval before the average."],
+  13: ["Send the first line, and let the bot answer.", "Open SOUL.md on the right, press Edit, and add the line: - Never promise a delivery date.", "Send the second line. See what rides in front of it.", "Press Compact now, send the third, and see the files told again."],
+  14: ["Send the first line, and right after it the second.", "Look at Items and Workers on the right while the work goes on."],
+  15: ["Send the first two lines.", "Clock, 3 days: a mail arrives, and the nightly tidy-up runs.", "Press Compact now, send the last line, and look at the bank and at Memory."],
+  16: ["Wait until the month of small jobs has run. Move the clock 3 days if it rests.", "Read the traces, and freeze cases from each group.", "Propose the four changes one by one and run the gate on each.", "Give the one that passed half of the new runs, start new jobs, then roll back."],
 };
 
 // What the owner can send in the lessons with a bot. The simulated model knows these words; it does not

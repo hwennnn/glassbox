@@ -46,7 +46,11 @@ def _ranked(rows: list[dict[str, Any]], query: str, parts: Any) -> list[dict[str
     counts = [Counter(parts(row["text"])) for row in rows]
     # A part that is everywhere says little; one that is rare says much.
     weight = {part: math.log(1 + len(rows) / (1 + sum(part in c for c in counts))) for part in wanted}
-    scored = [(sum(weight[p] * c[p] / (c[p] + 1.5) for p in wanted), row) for c, row in zip(counts, rows, strict=True)]
+    # One occurrence counts 1; ten count little more than two.
+    scored = [
+        (sum(weight[p] * 2.5 * c[p] / (c[p] + 1.5) for p in wanted), row) for c, row in zip(counts, rows, strict=True)
+    ]
+    # A row that shares only a third of the question is not an answer to it.
     scored = [pair for pair in scored if pair[0] > 0.3 * sum(weight.values())]
     return [row for _, row in sorted(scored, key=lambda pair: -pair[0])]
 

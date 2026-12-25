@@ -38,6 +38,7 @@ const KINDS: [RegExp, MarkKind][] = [
   [/^fault|^volume\.lost/, "fault"],
   [/^run\.(done|failed|cancelled|ended)/, "end"],
 ];
+export const isOver = (r: Pick<RunRow, "state">) => ["done", "failed", "cancelled"].includes(r.state);
 export const isPhase = (type: string) => type.startsWith("phase.");
 // Most phases are quiet: the step row stands for them. Only trouble and a compaction get a row of their own.
 export function kindOf(e: Pick<LabEvent, "type" | "status">): MarkKind {

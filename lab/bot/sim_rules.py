@@ -34,7 +34,8 @@ def reply(view: View, text: str, because: list[int], *before: tuple[str, dict]) 
     ending = re.search(r'End every message with "(.+?)"', who)
     if ending and text != QUIET:
         text, because = f"{text} {ending[1]}", [*because, block]
-    return Move("", [*before, ("say", {"to": "owner", "text": text})], because)
+    words = "Nothing here needs an answer." if text == QUIET else f"I answer: {text[:60]}"
+    return Move(words, [*before, ("say", {"to": "owner", "text": text})], because)
 
 
 # ---- facts and notes ------------------------------------------------------

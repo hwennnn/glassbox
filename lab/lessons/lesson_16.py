@@ -79,6 +79,7 @@ LESSON = Lesson(
     title="Getting better, and proving it",
     question="Four changes look good. Which one may ship, and how sure can you be?",
     look_at=(
+        "By hand: wait for the month to pass. Then scan, freeze each cluster, and propose and judge each change.",
         "The clusters: failures are read from finished traces and counted before anybody fixes anything.",
         "A case is the exact prompt of the first wrong step, with a check in code. It can never change.",
         '"Say done sooner" wins on its own score, and another number gives it away.',

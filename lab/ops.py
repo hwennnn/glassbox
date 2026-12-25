@@ -106,6 +106,9 @@ class Operation:
         # The change and its record are one transaction, so there is never an unknown to resolve.
         with tx(self.ctx.conn):
             assert self.tool is not None
+            if self.ctx.session.on("lease_fencing"):
+                # A file cannot be rolled back, so a late worker must be stopped before it writes one.
+                journal.check_lease(self.ctx.conn, self.ctx.run)
             result = self.tool.perform(self.ctx, self.args)
             entry = self._close("result" if result.ok else "failed", result)
         self._point("after_result")

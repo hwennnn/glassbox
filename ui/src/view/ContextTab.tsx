@@ -54,7 +54,7 @@ export function ContextTab({ d }: { d: StepDetail }) {
           <ol className="blocks">
             {c.blocks.map((b) => (
               <li key={b.no} id={`block-${b.no}`}>
-                {c.broke_at_block === b.no && <p className="broke"><b>The cache broke here.</b> From this block on nothing was read from it. {c.broke_why}</p>}
+                {c.broke_at_block === b.no && <p className="broke"><b>The cache broke here.</b> From this block on nothing was read from it. Why: {c.broke_why?.replace(/\.$/, "")}.</p>}
                 <button className="block" aria-expanded={open === b.no} onClick={() => setOpen(open === b.no ? null : b.no)}>
                   <Swatch layer={b.layer} /><span className="t">{b.title}</span><span className="why">{b.reason}</span>
                   <span className={`chg ${b.changed}`}>{b.changed === "same" ? "" : b.changed}</span><span className="cache"><i className={`key c-${b.cache}`} />{CACHE[b.cache].word}</span><span className="r mono">{num(b.tokens)}</span>

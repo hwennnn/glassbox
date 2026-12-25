@@ -46,13 +46,14 @@ LESSON = Lesson(
     title="A bot with a home",
     question="The bot was started weeks ago. You edit its files today. How does it find out?",
     look_at=(
+        'By hand: ask "When will the book boxes come?". Add "Never promise a delivery date." to SOUL.md. Ask again.',
         "In the bot's view: what is on disk, beside what the model holds.",
         "Step 2: the launch prompt in the context is still the old one. The change stands in front of the message.",
         "The stranger's mail stands in a fence, marked as content.",
         "Your thanks get no reply: the bot answers NO_REPLY, and nothing is sent.",
         "The compaction clears the receipts, so the files are told in full again, before the very next call.",
     ),
-    concepts=("context", "receipt", "compaction"),
+    concepts=("receipt", "compaction", "silence", "send"),
     settings={"keep_steps": 1},
     variants=(
         Variant(

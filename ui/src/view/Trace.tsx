@@ -11,7 +11,7 @@ export function Trace() {
   const { snap, route, run, go } = useLab();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [only, setOnly] = useState(true);
+  const [only, setOnly] = useState(false);
   const steps = useMemo(() => Object.fromEntries(Object.entries(snap.runs).map(([id, r]) => [id, r.steps])), [snap.runs]);
   const runs = snap.session!.runs;
   const focus = only && runs.length > 1 ? (run?.run.id ?? null) : null;
@@ -81,7 +81,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
   const first = events[0]!, last = events.at(-1)!;
   const pct = (seq: number) => `${(xOf(axis, seq) * 100).toFixed(3)}%`;
   const move = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); setAt(x > 0.995 ? null : seqAt(axis, x)); };
-  const badOf = (b: { run_id: string; step: number }) => steps[b.run_id]?.find((s) => s.step === b.step)?.phases.some((p) => p.status === "fail" || p.status === "unknown");
+  const badOf = (b: { run_id: string; step: number }) => steps[b.run_id]?.find((s) => s.step === b.step)?.badges.some((b) => badgeTone(b) === "bad");
   const key = (e: React.KeyboardEvent) => {
     const stops = (run?.steps ?? []).map((s) => s.last_seq);
     const now = at ?? last.seq;
@@ -96,7 +96,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
       <div className="lane-names" aria-hidden="true">{shown.map((l) => <span key={l.run + l.worker} title={`${l.run}, ${l.worker}`}>{forks && <i>{l.run.replace(/^run[-_]/, "")} </i>}{l.worker}</span>)}{!shown.length && <span>no worker</span>}</div>
       <div className="track" ref={box} role="slider" tabIndex={0} aria-label="Point in time" aria-valuemin={first.seq} aria-valuemax={last.seq} aria-valuenow={at ?? last.seq} aria-valuetext={at === null ? "live" : dayTime(events.findLast((e) => e.seq <= at)!.at_sim)}
         onKeyDown={key} onPointerDown={(e) => { if ((e.target as HTMLElement).closest("button")) return; e.currentTarget.setPointerCapture(e.pointerId); move(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e); }}>
-        {gaps.map(({ from, to }) => { const w = xOf(axis, to.seq) - xOf(axis, from.seq); return <div key={to.seq} className="gap" style={{ left: pct(from.seq), width: `${w * 100}%` }} title={`${span(to.at_sim - from.at_sim)} with nothing running`}><span>{span(to.at_sim - from.at_sim)}</span></div>; })}
+        {gaps.map(({ from, to }) => { const w = xOf(axis, to.seq) - xOf(axis, from.seq); return <div key={to.seq} className="gap" style={{ left: pct(from.seq), width: `${w * 100}%` }} title={`${span(to.at_sim - from.at_sim)} with nothing running`}>{w > 0.05 && <span>{span(to.at_sim - from.at_sim)}</span>}</div>; })}
         <div className="lanes">
           {shown.map((l) => (
             <div key={l.run + l.worker} className="lane">
@@ -180,9 +180,10 @@ function ItemRow({ item, tokens, slim, many, open, later }: { item: Item; tokens
   const m = MARKS[item.mark];
   return (
     <button className={`mark ${m.tone}${dimmed}`} title={e.summary} onClick={() => (e.step && e.run_id ? openStep(e.run_id, e.step) : setAt(e.seq))}>
-      <span className="n" aria-hidden="true">{m.sign}</span>{!slim && <span className="time mono">{clockTime(e.at_sim)}</span>}<span className="title"><b>{m.word}</b>{!slim && ` ${e.summary}`}</span>
+      <span className="n" aria-hidden="true">{m.sign}</span>{!slim && <span className="time mono">{clockTime(e.at_sim)}</span>}<span className="title">{many && e.run_id && <i className="mono">{e.run_id} </i>}<b>{m.word}</b>{!slim && ` ${e.summary}`}</span>
     </button>
   );
 }
 const TONE: [RegExp, string][] = [[/crash|kill|refus|fail|denied|twice|stuck|fenced/, "bad"], [/unknown|approval|wait|fault/, "warn"]];
-export const Badge = ({ b }: { b: string }) => <span className={`tag ${TONE.find(([re]) => re.test(b.toLowerCase()))?.[1] ?? ""}`}>{b.replaceAll("_", " ")}</span>;
+const badgeTone = (b: string) => TONE.find(([re]) => re.test(b.toLowerCase()))?.[1] ?? "";
+export const Badge = ({ b }: { b: string }) => <span className={`tag ${badgeTone(b)}`}>{b.replaceAll("_", " ")}</span>;

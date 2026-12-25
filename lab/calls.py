@@ -174,6 +174,7 @@ class ModelCall:
         """A call like any other: it costs money, and that money is set aside first."""
         tokens = count(request)
         worst = cache.price(self.cfg, plain=tokens, written=0, cached=0, output=600)
+        self._settle_lost_summary()
         budget.reserve(self.conn, self.session, self.run, worst)
         call_id = new_id(self.conn, "m")
         self._save_request(call_id, "compact", request, tokens, None)
@@ -247,6 +248,18 @@ class ModelCall:
                         "UPDATE model_call SET cost = ? WHERE call_id = ?", (worst, entry.payload["call_id"])
                     )
                 self.say("send", f"An earlier call never came back. Counted at its worst case, ${worst:.4f}", "unknown")
+
+    def _settle_lost_summary(self) -> None:
+        """The same for a summary that an earlier worker asked for and did not live to read."""
+        lost = self.conn.execute(
+            "SELECT call_id, estimate FROM model_call WHERE run_id = ? AND purpose = 'compact' AND cost IS NULL",
+            (self.run.id,),
+        ).fetchall()
+        for row in lost:
+            worst = cache.price(self.cfg, plain=row["estimate"], written=0, cached=0, output=600)
+            with tx(self.conn):
+                budget.settle(self.conn, self.session, self.run, worst, worst)
+                self.conn.execute("UPDATE model_call SET cost = ? WHERE call_id = ?", (worst, row["call_id"]))
 
     # --- writing it down ---
 

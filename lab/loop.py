@@ -283,7 +283,9 @@ class Worker:
             until = f"Wakes at {clock.show(wake_at)} at the latest"
         kind = "event" if wait["mail_from"] else "timer"
         words = f"Asleep: {wait['reason']}. No worker, no tokens. {until}"
-        # The copy of the disk is made before the run lets go, while the disk is surely ours.
+        # The copy of the disk is made before the run lets go, while the disk is still ours.
+        if self.fenced:
+            journal.check_lease(self.conn, self.run)
         volume.sleep(self.conn, self.session.id, self.run.id, self.run.step)
         with tx(self.conn):
             self._add_wait(kind, {"sender": wait["mail_from"]}, wake_at, wait["reason"])

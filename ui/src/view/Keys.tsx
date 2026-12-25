@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { api } from "../api/client.ts";
+import { isOver } from "../lib/derive.ts";
 import type { Lab } from "./context.ts";
 
 export const TABS = ["phases", "context", "why", "actions", "saved", "learn"];
@@ -12,7 +13,7 @@ export function useKeys(lab: Lab, toggle: () => void) {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.matches("input, textarea, select")) return;
-      const { route, run, go, act, setAt, openStep } = now.current;
+      const { route, run, go, act, setAt, openStep, snap, playAll } = now.current;
       if (e.key === "?") return toggle();
       if (!run || (route.view ?? "run") !== "run") return;
       const steps = run.steps.map((s) => s.step);
@@ -21,7 +22,7 @@ export function useKeys(lab: Lab, toggle: () => void) {
         const to = here < 0 ? (e.key === "j" ? 0 : steps.length - 1) : here + (e.key === "j" ? 1 : -1);
         if (steps[to] !== undefined) openStep(run.run.id, steps[to]);
       } else if (e.key === "Escape") go(route.cmp ? { cmp: undefined } : { step: undefined });
-      else if (e.key === "p") { const a = run.run.pause_mode === "play" ? "pause" : "play"; void act(a, () => api.control(run.run.id, a)); }
+      else if (e.key === "p") playAll(snap.session!.runs.some((r) => !isOver(r) && r.pause_mode === "play") ? "pause" : "play");
       else if (e.key === "n") void act("Next step", () => api.control(run.run.id, "step"));
       else if (e.key === "l") setAt(null);
       else if (e.key === "/") { e.preventDefault(); document.getElementById("search")?.focus(); }

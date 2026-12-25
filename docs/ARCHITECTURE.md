@@ -47,7 +47,7 @@ dropped(call_id, layer, title, origin_event, reason, tokens)
 model_call(call_id, run_id, step, model, mode, request_ref, reply_ref, prefix_hash, broke_at_block,
            tok_input, tok_cached, tok_written, tok_output, cost, at)
 blob(sha, media, bytes)
-approval(id, run_id, op_id, args_hash, args_ref, state, decided_by, policy_version, expires_at)
+approval(id, run_id, op_id, args_hash, args_ref, state, decided_by, policy_version, expires_at, used_by)
 evidence(id, run_id, source, chunk_no, text, trust)
 memory(id, scope, key, value, source_event, trust, valid_from, superseded_by, expires_at, state)
 wait(id, run_id, kind, match_json, wake_at, state)              -- timer | event | person
@@ -131,7 +131,7 @@ GET  /api/sessions                       all of them, newest first
 GET  /api/sessions/:id                   runs, guards, clock, faults
 GET  /api/events?session=&after=         page of events
 GET  /api/stream?session=&after=         the same as server-sent events; resumes by seq
-GET  /api/runs/:id                       run row, steps[] (step, title, phases, badges, cost)
+GET  /api/runs/:id                       run row, worker, approvals[] (exact arguments, text shown), waits[], steps[] (step, title, phases, badges, cost)
 GET  /api/runs/:id/steps/:n              StepDetail (below)
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
@@ -147,11 +147,10 @@ GET  /api/world?session=                 bank, mail, texts, orders, inbox, docum
 GET  /api/volume/:run?path=              files, checkpoints; POST .../checkpoint, .../clone, .../sleep, .../wake, .../lose
 GET  /api/bot/:agent                     home on disk, what the model holds (receipts), items, mailbox, tasks, triggers
 PUT  /api/bot/:agent/files               {path, text}   edit SOUL.md or MEMORY.md as the owner
-GET  /api/approvals?session=             approvals with the exact arguments and the text shown
 GET  /api/improve  POST /api/improve/... cases, clusters, candidates, gate reports, versions
 ```
 
-Answers not spelled out here have their exact shape in `ui/src/api/types.ts`. Chat is the events of type `message`; the text is in `payload_ref`.
+The UI's names for these answers are in `ui/src/api/types.ts`; `ui/src/api/adapt.ts` is the one place that turns one into the other (pence to pounds, an op id into its step).
 
 ```ts
 type StepDetail = {
@@ -231,6 +230,7 @@ POST /api/bot/:agent/forget      {line} or {memory_id}     the only way a rememb
 POST /api/bot/:agent/compact                               at the next step boundary
 POST /api/bot/:agent/tidy                                  run the nightly tidy-up now
 POST /api/bot/:agent/answer      {item_id, question_id, answer}
+POST /api/bot/:agent/start_again {task_id}                 a new attempt; the old one is told to stop, and its report is refused
 PUT  /api/bot/:agent/files       {path, text}
 ```
 
@@ -267,9 +267,10 @@ type GateReport = {
 
 ```
 POST /api/improve/scan                                     read traces, make clusters
-POST /api/improve/cases          {cluster_id}              freeze cases from its runs
-POST /api/improve/candidates     {preset} or {title, cluster_id, change}
+POST /api/improve/cases          {cluster_id}              freeze cases from its runs, and ordinary steps of clean runs
+POST /api/improve/candidates     {preset} or {title, cluster_id, change}   presets: read_back, just_finish, ask_always, four_orders
 POST /api/improve/gate           {candidate_id}
+POST /api/improve/work                                     lesson 16: eight new small jobs, each draws its version
 POST /api/improve/canary         {candidate_id, share}     refused unless the gate passed
 POST /api/improve/live           {candidate_id}
 POST /api/improve/rollback       {why}
@@ -277,25 +278,22 @@ POST /api/improve/rollback       {why}
 
 ### Where the bot joins the loop
 
-The bot edits no engine file. The loop calls one object, chosen by `run.agent`; the default one does nothing. `Block` is the engine's context block.
+Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` registers two agents: `pip`, and `pip_alone`, which has no workers and does the work in the chat's own run (lesson 14, router off).
 
-```python
-class AgentHooks:
-    def home(self, run) -> list[Block]: ...              # layer 3, the same bytes for the life of the run
-    def deliver(self, run, step) -> list[Block]: ...     # updates and mail, for the tail
-    def recall(self, run, step) -> tuple[list[Block], list[Dropped]]: ...
-    def told(self, run, step, call_id) -> None: ...      # the call returned: write receipts, acknowledge mail
-    def compacted(self, run) -> None: ...                # forget the receipts
-    def gate(self, run, op) -> tuple[str, str] | None: ...   # (verdict, because) before an effect
-    def turn_end(self, run, step, reply) -> None: ...    # put memory back, post or stay silent
-```
+- A chat is a run that parks with `hours: None`: no clock wakes it, only its mailbox does.
+- `compacted` may return notes. They are told before the call that follows the compaction, or that one answer would go out without them.
+- `lab.bot.triggers.next_moments` tells the scheduler when an FYI has waited long enough or a wait ends. Repeating timers are left out.
+- A fork of a chat gets the home, the receipts, the memory and the mail as they were before that step (`lab/bot/fork.py`). Items, tasks and wake-ups are not copied.
+- `tests/make_fixtures.py` writes the two examples in `ui-fixtures/` from real runs.
 
 ## Layout and owners
 
 ```
 lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py   engine
 lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py     engine
-lab/context/ (assemble, tokens, cache, spill, compact, evidence)                                  engine
+lab/calls.py (one model call) ops.py (one tool call) detail.py replay.py faults.py concepts.py      engine
+lab/config.py settings.py orphan.py                                                                 engine
+lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py            engine
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
 lab/model/ (sim, openai_compatible)                                                               engine
 lab/services/                                                                                     engine
@@ -323,4 +321,12 @@ The shared world: a small shop, Harbour Street Books, whose agent closes the mon
 
 ## Checks
 
-`./check.sh`: format, lint, types, unit tests, the crash matrix (every fault point x every service, asserting on the world's own database), UI build and types. No hosted CI. A test never asserts on the trace alone when the world can be asked.
+`./check.sh`: format, lint, types, unit tests, the crash matrix (every fault point x every service, asserting on the world's own database), UI build and types. No hosted CI. `./check.sh --fast` leaves out every test that starts a process. A test never asserts on the trace alone when the world can be asked.
+
+The right ending of each cell, where every crash is a real SIGKILL (`after_claim_pause`: SIGSTOP) followed by a new worker:
+
+| Dies at | Bank | Mail | Texts | Orders |
+|---|---|---|---|---|
+| `after_claim_pause`, `before_intent`, `after_result`, `mid_compaction`, `before_checkpoint` | once | once | once | once |
+| `after_intent` (nothing was sent) | once: same key | once: not in the outbox, so sent | **unknown**: a person is asked | once: version unchanged, so set |
+| `service_committed_no_reply`, `reply_not_saved` | once: the bank knows the key | once: found in the outbox | **unknown**: a person is asked | once: version moved, so read |

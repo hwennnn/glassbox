@@ -34,7 +34,7 @@ function Guide() {
   const say = SAY[lesson.n] ?? [];
   return (
     <details className="guide" open={open === "open"} onToggle={(e) => setOpen(e.currentTarget.open ? "open" : "closed")}>
-      <summary><b>{lesson.title}.</b> <span className="dim">{lesson.one_line}</span></summary>
+      <summary><b>{lesson.title}{lesson.title.endsWith("?") ? "" : "."}</b> <span className="dim">{lesson.one_line}</span></summary>
       <dl>
         <dt>Do</dt><dd><ol>{(TO_DO[lesson.n] ?? ["Press Play."]).map((t) => <li key={t}>{t}</li>)}</ol></dd>
         {say.length > 0 && <><dt>Say</dt><dd className="phrases">{say.map((t) => <button key={t} disabled={at !== null || !run} title={`Send it as the owner: ${t}`} onClick={() => void act("Sending the message", () => api.message(snap.session!.id, run!.run.id, t))}>{t}</button>)}</dd></>}
@@ -70,7 +70,7 @@ function Chat() {
   const box = useRef<HTMLDivElement>(null);
   const end = at ?? Infinity;
   const asks = useMemo(() => Object.values(snap.runs).flatMap((r) => r.approvals).filter((a) => atSim === null || a.at_sim <= atSim), [snap.runs, atSim]);
-  const rows = useMemo(() => talkOf(snap.events.filter((e) => e.seq <= end), snap.world?.mail.filter((m) => atSim === null || m.at_sim <= atSim) ?? [], asks, snap.session!.runs), [snap.events, snap.world, asks, end, atSim, snap.session]);
+  const rows = useMemo(() => talkOf(snap.events.filter((e) => e.seq <= end), snap.world?.mail.filter((m) => atSim === null || m.at_sim <= atSim) ?? [], asks, run?.run ?? null), [snap.events, snap.world, asks, end, atSim, run]);
   const waiting = asks.filter((a) => a.state === "open").length;
   // Stay at the newest message. The full text of a message is read after its row is there, so watch the height.
   useEffect(() => {
@@ -104,15 +104,15 @@ type Line = { key: string; at: number; who: string; text: string; by?: string; r
 type Talk = Line | { key: string; at: number; ask: Approval };
 // The conversation is not a table of its own: it is what the owner said, what the bot sent, and what the
 // agent mailed to the owner.
-function talkOf(events: LabEvent[], mail: WorldRow[], asks: Approval[], runs: RunRow[]): Talk[] {
-  // A fork was given the same task, so it is shown for the first life of a run only.
-  const out: Talk[] = runs.filter((r) => r.goal && !r.parent_run_id).map((r) => ({ key: `goal ${r.id}`, at: 0, who: "You", by: `the task of ${r.agent}`, text: r.goal, run_id: null, step: null }));
+function talkOf(events: LabEvent[], mail: WorldRow[], asks: Approval[], run: RunRow | null): Talk[] {
+  // With many runs only the task of the one in focus is shown.
+  const out: Talk[] = run ? [{ key: `goal ${run.id}`, at: run.created_at, who: "You", by: `the task of ${run.id}`, text: run.goal, run_id: null, step: null }] : [];
   for (const e of events) {
     const base = { key: `e${e.seq}`, at: e.at_sim, run_id: e.run_id, step: e.step };
     const early = e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary);
     if (early) out.push({ ...base, who: "You", text: e.summary.slice(7), step: null });
     else if (e.type === "owner.said") out.push({ ...base, who: "You", text: e.summary });
-    else if (e.type === "message") out.push({ ...base, who: e.actor === "owner" ? "You" : e.actor, text: e.summary });
+    else if (e.type === "message") out.push({ ...base, who: e.actor === "owner" ? "You" : e.actor === "bot" ? "Bot" : e.actor, text: e.summary });
   }
   for (const m of mail) if (/^owner@/.test(String(m.to))) out.push({ key: `m${m.id}`, at: m.at_sim, who: "Agent", by: `by mail, ${m.subject}`, text: String(m.body ?? ""), run_id: m.run_id, step: m.step });
   for (const a of asks) out.push({ key: a.id, at: a.at_sim, ask: a });

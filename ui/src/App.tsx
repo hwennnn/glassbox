@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "./api/client.ts";
 import { EMPTY, LiveSession } from "./api/live.ts";
+import { isOver } from "./lib/derive.ts";
 import { useLoad, useMedia, useRoute, useStored } from "./lib/hooks.ts";
 import { BotView } from "./view/BotView.tsx";
 import { Compare } from "./view/Compare.tsx";
@@ -55,7 +56,9 @@ export function App() {
   const startLesson: Lab["startLesson"] = (id, variant, guards) =>
     act("Starting the lesson", async () => {
       const next = list.find((l) => l.id === id);
-      const v = variant ?? Math.max(0, next?.variants.findIndex((x) => !x.guards_off.length) ?? 0);
+      // Start with the most guards on. Switching one off is the second act.
+      const offs = next?.variants.map((x) => x.guards_off.length) ?? [0];
+      const v = variant ?? offs.indexOf(Math.min(...offs));
       const made = await api.start(id, v, guards);
       const view = next?.view ?? "run";
       go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined, v: String(v) });
@@ -67,6 +70,7 @@ export function App() {
   const atSim = useMemo(() => (at === null ? null : (snap.events.findLast((e) => e.seq <= at)?.at_sim ?? null)), [at, snap.events]);
   const lab: Lab = {
     snap, route, go, catalog: lessons.data, lesson, at, atSim, setAt, act, startLesson,
+    playAll: (action) => void act(action === "play" ? "Play" : "Pause", () => Promise.all(runs.filter((r) => !isOver(r)).map((r) => api.control(r.id, action)))),
     run: runId ? (snap.runs[runId] ?? null) : null,
     openStep: (run, step, tab, session) => { go({ ...(session ? { s: session } : {}), run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
   };

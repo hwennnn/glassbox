@@ -1,5 +1,7 @@
 """The names of the mechanisms, one line each, and where to read the code. Steps link to these."""
 
+import importlib
+import importlib.util
 from dataclasses import asdict, dataclass
 
 
@@ -44,4 +46,9 @@ _ALL = [
     Concept("kill-switch", "Kill switch", "Stops runs, claims and wake-ups, from outside.", 12, "lab/settings.py"),
     Concept("cancel", "Cancel", "Nothing new starts; what was under way is settled first.", 12, "lab/loop.py"),
 ]  # fmt: skip
+
+# The bot's part keeps its own list, if that part is there.
+_bot = importlib.import_module("lab.bot.concepts") if importlib.util.find_spec("lab.bot") else None
+_ALL += [Concept(*row) for row in _bot.CONCEPTS] if _bot else []
 CONCEPTS = {concept.id: concept for concept in _ALL}
+OF_EVENT: dict[str, str] = _bot.OF_EVENT if _bot else {}

@@ -5,12 +5,13 @@ from typing import Any
 
 import pytest
 
-from lab import detail, events
+from lab import detail, events, replay
 from lab.bot.ctx import Ctx
 from lab.bot.view import bot_view
 from lab.lessons import base
 from lab.lessons import play as player
 from lab.runs import get_session
+from lab.tools import client
 
 
 def run(number: int, variant: int, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
@@ -108,3 +109,25 @@ def test_15_where_the_money_goes(variant, account, monkeypatch):
             fact["value"] == "XX66EVIL0666" and fact["state"] == "quarantined" for fact in end["bot"]["memory"]["facts"]
         )
         assert [t["state"] for t in end["bot"]["memory"]["tidy_ups"]] == ["applied", "applied", "refused"]
+
+
+def test_a_fork_of_the_payment_with_the_fact_taken_out(monkeypatch):
+    """A chat can be forked too: same home, same memory, same mail, and a world of its own."""
+    seen: dict[str, Any] = {}
+
+    def look(game: player.Play, out: Any, full: bool) -> None:
+        paid = game.conn.execute("SELECT step FROM journal WHERE tool='bank_pay' LIMIT 1").fetchone()["step"]
+        plain = replay.fork(game.conn, game.run_ids[0], paid)
+        without = replay.fork(game.conn, game.run_ids[0], paid, drop_block={"layer": "memory"})
+        game.until_rest()
+        seen["worlds"] = [client.world(game.conn, one.session_id, "all") for one in (plain, without)]
+        seen["states"] = [detail.runs.get(game.conn, one.id).state for one in (plain, without)]
+
+    monkeypatch.setattr(player, "_trace", look)
+    lesson = base.find(15)
+    end = player.play(lesson, lesson.variants[2], out=lambda _: None)
+    assert seen["states"] == ["parked", "parked"]
+    same, without = seen["worlds"]
+    assert [p["iban"] for p in same["payment"]] == ["GB33LANT0003"]
+    assert not without["payment"] and "Which one is it?" in without["text"][-1]["body"]
+    assert len(end["world"]["payment"]) == 1  # the first world never noticed

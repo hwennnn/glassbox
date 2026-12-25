@@ -15,7 +15,7 @@ from typing import Any
 
 from lab import clock, paths, runs
 from lab.agents import Note, Recalled
-from lab.bot import home, items, mailbox, receipts
+from lab.bot import fork, home, items, mailbox, receipts
 from lab.bot.ctx import Ctx, Refused
 from lab.db import tx
 from lab.memory import notes
@@ -65,6 +65,8 @@ def open_chat(conn: sqlite3.Connection, session: Session, run: Run) -> str:
         )
         for path in home.FILES:
             home.note_version(ctx, chat_id, path, home.read(folder, path), "start")
+        if run.parent_run_id:
+            fork.bring_past(ctx, run, chat_id, folder, rules_of(run.agent))
     return chat_id
 
 

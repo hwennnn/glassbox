@@ -1,7 +1,7 @@
 // The live picture of one session. Events arrive by stream; the rest is read again when
 // events say something changed. Closing this page changes nothing in the lab.
 import { api, ApiError } from "./client.ts";
-import type { LabEvent, RunDetail, Session, World } from "./types.ts";
+import type { LabEvent, RunDetail, RunRow, Session, World } from "./types.ts";
 
 export type Snapshot = {
   session: Session | null;
@@ -19,6 +19,8 @@ export class LiveSession {
   private listeners = new Set<() => void>();
   private source: EventSource | null = null;
   private buffer: LabEvent[] = [];
+  private newest = new Map<string, number>(); // the last event of each run
+  private marks = new Map<string, string>(); // what each run looked like when it was read
   private flushTimer = 0;
   private refreshTimer = 0;
   private retryTimer = 0;
@@ -80,6 +82,7 @@ export class LiveSession {
     const fresh = this.buffer.sort((a, b) => a.seq - b.seq).filter((ev) => (ev.seq > last ? ((last = ev.seq), true) : false));
     this.buffer = [];
     if (!fresh.length) return;
+    for (const e of fresh) if (e.run_id) this.newest.set(e.run_id, e.seq);
     this.set({ events: this.snap.events.concat(fresh) });
     this.soon();
   }
@@ -97,8 +100,12 @@ export class LiveSession {
     this.refreshing = true;
     try {
       const [session, world] = await Promise.all([api.session(this.id), api.world(this.id)]);
-      const details = await Promise.all(session.runs.map((r) => api.run(r.id)));
-      if (!this.closed) this.set({ session, world, runs: Object.fromEntries(details.map((d) => [d.run.id, d])), error: null });
+      // A lesson can have 40 runs and most are quiet. Read again only those with news since the last read.
+      const mark = (r: RunRow) => JSON.stringify(r) + (this.newest.get(r.id) ?? 0);
+      const stale = session.runs.filter((r) => this.marks.get(r.id) !== mark(r)).map((r) => ({ id: r.id, mark: mark(r) }));
+      const details = await Promise.all(stale.map((r) => api.run(r.id)));
+      for (const r of stale) this.marks.set(r.id, r.mark);
+      if (!this.closed) this.set({ session, world, runs: { ...this.snap.runs, ...Object.fromEntries(details.map((d) => [d.run.id, d])) }, error: null });
     } catch (err) {
       if (!this.closed) this.set({ error: { message: (err as Error).message, gone: err instanceof ApiError && err.status === 404 } });
     } finally {

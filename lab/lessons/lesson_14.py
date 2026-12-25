@@ -121,13 +121,15 @@ LESSON = Lesson(
     title="Busy, but it answers",
     question="The bot is in the middle of long work and you ask something. When do you get an answer?",
     look_at=(
+        'By hand: write "Pay INV-201 to Dockside Paper: £41.00, account GB11DOCK0001." after "Pay these invoices.",'
+        ' and ask "How is it going?" at once.',
         "Compare the moment of the question with the moment of the answer in both variants.",
         "The bot knows how the work goes only from the WORK note. The note names the event it was read from.",
         "Three small notes come within two seconds and cost one turn, which ends in NO_REPLY.",
         "The replaced worker reports late, and the refusal says why.",
         "The heartbeat looks every 30 minutes. Most looks are code only, with no model call.",
     ),
-    concepts=("park", "router", "mailbox", "dispatch"),
+    concepts=("router", "mailbox", "dispatch", "item", "trigger"),
     # A real pause at each model call, so that the chat and the worker truly overlap.
     settings={"model_ms": 250},
     variants=(

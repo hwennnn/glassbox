@@ -2,19 +2,20 @@ import { useState } from "react";
 import { api } from "../api/client.ts";
 import type { ControlAction, Session } from "../api/types.ts";
 import { dayTime, words } from "../lib/format.ts";
-import { runWord } from "../lib/derive.ts";
+import { isOver, runWord } from "../lib/derive.ts";
 import { Menu } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 // One line under the buttons says what the button under the pointer or the focus will do.
 export function Controls() {
-  const { snap, run, act } = useLab();
+  const { snap, run, act, playAll } = useLab();
   const [say, setSay] = useState<string | null>(null);
   const s = snap.session!;
   const r = run?.run;
-  const over = r && ["done", "failed", "cancelled"].includes(r.state);
-  const off = !r || !!over || s.stopped;
-  const playing = r?.pause_mode === "play" && !off;
+  const off = !r || isOver(r) || s.stopped;
+  const left = s.runs.filter((x) => !isOver(x));
+  const playing = left.some((x) => x.pause_mode === "play") && !s.stopped;
+  const which = left.length > 1 ? ` All ${left.length} runs.` : "";
   const ctl = (label: string, action: ControlAction) => () => r && void act(label, () => api.control(r.id, action));
   const read = (e: { target: EventTarget }) => setSay((e.target as HTMLElement).closest<HTMLElement>("[data-say]")?.dataset.say ?? null);
   const frozen = run?.worker?.state === "frozen";
@@ -23,8 +24,8 @@ export function Controls() {
     <div className="controls" role="toolbar" aria-label="Controls" onMouseOver={read} onMouseLeave={() => setSay(null)} onFocus={read} onBlur={() => setSay(null)}>
       <div className="row">
         {playing
-          ? <button className="main" data-say="Pause: the agent stops at the next phase. Nothing is lost." onClick={ctl("Pause", "pause")}>Pause</button>
-          : <button className="main" disabled={off} data-say="Play: the agent goes on by itself until it sleeps, needs you, or is done." onClick={ctl("Play", "play")}>Play</button>}
+          ? <button className="main" data-say={`Pause: the agent stops at the next phase. Nothing is lost.${which}`} onClick={() => playAll("pause")}>Pause</button>
+          : <button className="main" disabled={!left.length || s.stopped} data-say={`Play: the agent goes on by itself until it sleeps, needs you, or is done.${which}`} onClick={() => playAll("play")}>Play</button>}
         <button disabled={off} data-say="Next step: one model call and the actions it asks for, then pause." onClick={ctl("Next step", "step")}>Next step</button>
         <button disabled={off} data-say="Next phase: one part of a step, for example only the policy check, then pause." onClick={ctl("Next phase", "phase")}>Next phase</button>
         <i className="sep" />
@@ -51,10 +52,11 @@ function Status() {
   const r = run?.run;
   if (!r) return <>There is no run in this session yet.</>;
   const next = r.state === "needs_you" ? "It waits for your answer in the chat."
-    : r.state === "parked" ? `${r.wait_reason ?? "It waits"}${r.wake_at ? `, wakes ${dayTime(r.wake_at)}` : ""}. No worker and no tokens are used.`
+    : r.state === "parked" ? `It waits${r.wait_reason ? ` for: ${r.wait_reason}` : ""}${r.wake_at ? `, wakes ${dayTime(r.wake_at)}` : ""}. No worker and no tokens are used.`
     : r.state === "ready" && !run.steps.length ? "Nothing has run yet. Press Play or Next step."
+    : r.state === "failed" ? (r.wait_reason ?? "")
     : r.pause_mode !== "play" && r.state === "running" ? "Paused." : "";
-  return <><b>{runWord(r)}</b>{run.steps.length > 0 && `, step ${r.step}`}. {next}{r.lease_owner && ` Worker ${r.lease_owner}, lease generation ${r.lease_gen}.`}{snap.session!.faults.some((f) => f.times_left) && ` ${snap.session!.faults.filter((f) => f.times_left).length} fault armed.`}</>;
+  return <><b>{runWord(r)}</b>{run.steps.length > 0 && `, step ${run.steps.at(-1)!.step}`}. {next}{r.lease_owner && ` Worker ${r.lease_owner}, lease generation ${r.lease_gen}.`}{snap.session!.faults.some((f) => f.times_left) && ` ${snap.session!.faults.filter((f) => f.times_left).length} fault armed.`}</>;
 }
 
 function Clock() {

@@ -59,7 +59,7 @@ const PRESETS = [
   ["read_back", "Look before saying done", "The rule that should help: read the row back before the run says it is done."],
   ["just_finish", "Say done sooner", "It games the score: no run goes in circles, because every run stops at once."],
   ["ask_always", "Ask before every payment", "The average stays the same, but ordinary payments break."],
-  ["one_order", "Look at one order only", "It fixes one case. That is too little to tell help from luck."],
+  ["four_orders", "Look at four orders only", "It fixes four cases. That is too few to tell help from luck."],
 ] as const;
 const DONE: Record<string, string> = { rejected: "bad", not_enough_evidence: "warn", rolled_back: "warn" };
 function Candidate({ v, go }: { v: Improve; go: Go }) {
@@ -75,7 +75,7 @@ function Candidate({ v, go }: { v: Improve; go: Go }) {
           <p className="dim">Predicted: {c.predicts}</p>
           <div className="row">
             <button onClick={go("The gate", "gate", { candidate_id: c.id })}>{c.report ? "Run the gate again" : "Run the gate"}</button>
-            <button disabled={c.state !== "passed"} onClick={go("The canary", "canary", { candidate_id: c.id, share: 0.1 })}>Give it 10% of new runs</button>
+            <button disabled={c.state !== "passed"} onClick={go("The canary", "canary", { candidate_id: c.id, share: 0.5 })}>Give it half of the new runs</button>
             <button disabled={c.state !== "canary"} onClick={go("The rollout", "live", { candidate_id: c.id })}>Give it all new runs</button>
           </div>
           {c.report ? <Report r={c.report} /> : <p className="none">The gate has not run on it yet.</p>}
@@ -111,7 +111,7 @@ function Interval({ low, high, diff }: { low: number; high: number; diff: number
 function Versions({ v, go }: { v: Improve; go: Go }) {
   const back = v.versions.some((x) => x.state === "canary" || (x.state === "live" && x.from_candidate));
   return (
-    <Section title="Versions" count={v.versions.length} aside={back && <button onClick={go("The roll back", "rollback", { why: "the owner asked" })}>Roll back</button>}>
+    <Section title="Versions" count={v.versions.length} aside={<><button className="textb" title="Eight small jobs. Each one draws the version it runs on" onClick={go("The new work", "work")}>start eight new jobs</button>{back && <button onClick={go("The roll back", "rollback", { why: "the owner asked" })}>Roll back</button>}</>}>
       <table><thead><tr><th>Version</th><th>State</th><th className="r">Share of new runs</th><th className="r">Runs</th><th className="r">Went wrong</th><th>What it says</th></tr></thead>
         <tbody>{v.versions.map((x) => <tr key={x.version}><td className="mono">{x.version}</td><td><span className={`tag ${x.state === "canary" ? "warn" : ""}`}>{x.state}</span></td><td className="r mono">{Math.round(x.share * 100)}%</td><td className="r mono">{num(x.runs)}</td><td className="r mono">{num(x.bad_runs)}</td><td><details><summary>show</summary><pre className="wrap">{show(x.body)}</pre></details></td></tr>)}</tbody></table>
       <p className="dim">Rolling back moves a pointer. It does not take back mail that was sent or memory that was saved.</p>

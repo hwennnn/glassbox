@@ -30,7 +30,7 @@ function newSession(lesson: string, guards?: Record<string, boolean>): Sess {
   return s;
 }
 function newRun(s: Sess, id: string, story: Story, parent: string | null, forkedAt: number | null): Run {
-  const row: RunRow = { id, session_id: s.id, agent: "closer", goal: GOAL, state: "ready", step: 0, version: 1, lease_owner: null, lease_gen: 0, lease_expires_at: null, pause_mode: "paused", budget_limit: 1, budget_reserved: 0, budget_used: 0, wake_at: null, wait_reason: null, config_version: "v1", parent_run_id: parent, forked_at_step: forkedAt };
+  const row: RunRow = { id, session_id: s.id, agent: "closer", goal: GOAL, state: "ready", step: 0, version: 1, lease_owner: null, lease_gen: 0, lease_expires_at: null, pause_mode: "paused", created_at: T0, budget_limit: 1, budget_reserved: 0, budget_used: 0, wake_at: null, wait_reason: null, config_version: "v1", parent_run_id: parent, forked_at_step: forkedAt };
   const run: Run = { row, story, pos: 0, seqOf: [], rows: [], worker: 1, written: 1 };
   s.runs.set(id, run);
   return run;

@@ -38,6 +38,7 @@ export type RunRow = {
   config_version: string;
   parent_run_id: string | null;
   forked_at_step: number | null;
+  created_at: number;
 };
 
 export type Fault = { id: string; point: string; match: Record<string, unknown> | null; times_left: number };
