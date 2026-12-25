@@ -97,12 +97,14 @@ def create_session(
                 clock.now(conn) - (settings or {}).get("clock_behind", 0),
             ),
         )
+        # A way of a lesson can differ by a setting and have every guard on, so both are said.
+        extra = ", ".join(f"{name}={value}" for name, value in (settings or {}).items())
         off = [name for name, on in all_on(**(guards or {})).items() if not on]
         events.emit(
             conn,
             session_id,
             "session.created",
-            f"Session {session_id}. Guards off: {', '.join(off) or 'none'}",
+            f"Session {session_id}. Guards off: {', '.join(off) or 'none'}" + (f". Settings: {extra}" if extra else ""),
         )
     return get_session(conn, session_id)
 

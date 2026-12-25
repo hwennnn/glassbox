@@ -440,3 +440,5 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .parts-title .this-way { margin-bottom: 18px; }
 .jobs .hid-job { background: none; box-shadow: inset 0 0 0 1px var(--faint); cursor: default; }
 .verdict + .lead { margin-bottom: 10px; }
+.grid .who { white-space: nowrap; min-width: 84px; }
+.own .grid .link { overflow-wrap: anywhere; text-align: left; }

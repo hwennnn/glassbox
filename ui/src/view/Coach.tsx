@@ -28,12 +28,12 @@ export function Coach() {
   const over = tips.length > 0 && now >= tips.length, bot = runs[0]?.run.agent ?? "";
   const notes = useLoad(over && lesson?.n === 15 ? `notes/${s.id}` : null, snap.events.length, () => api.bot(s.id, bot)).data, improve = useLoad(over && lesson?.n === 16 ? "improve" : null, look.done.join(), api.improve).data;
   const end = endOf(lesson?.n ?? 0, seen, { notes: notes?.files.map((f) => f.text).join("\n") ?? null, improve: improve && { ...improve, candidates: improve.candidates.filter((c) => c.report && givenHere(c.report, s)) } });
-  useEffect(() => { if (over && end.say && end.ok !== null) sessionStorage.setItem(`end:${lesson!.n}.${variant}`, JSON.stringify(end)); }, [over, end.say, end.ok]);
+  useEffect(() => { if (over && end.say && !(lesson!.n === 16 && end.ok === null)) sessionStorage.setItem(`end:${lesson!.n}.${variant}`, JSON.stringify(end)); }, [over, end.say, end.ok]);
   if (!lesson || !tips.length) return null;
   const order = orderOf(lesson.n, lesson.variants.length), here = order.indexOf(variant), then = order[here + 1];
   const off = (v: number | undefined) => v !== undefined && lesson.variants[v]!.guards_off.length > 0;
   // Not every way that goes wrong has a protection off: a setting can do it too. So the ending decides.
-  const good = off(variant) || end.ok === false ? order.slice(0, here).findLast((v) => !off(v) && kept(lesson.n, v)?.ok) : undefined;
+  const good = off(variant) || end.ok === false ? order.slice(0, here).findLast((v) => !off(v) && (kept(lesson.n, v)?.ok ?? null) !== false) : undefined;
   if (now >= tips.length) {
     // The other way was played in a session of its own. What is said of it is what its end card said then.
     const before = good !== undefined ? kept(lesson.n, good) : null, two: [number, End][] = before && end.say ? [[good!, before], [variant, end]] : [];

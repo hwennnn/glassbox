@@ -3,7 +3,7 @@
 :root {
   --ui: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --panel: #fff; --side: #f7f8fa; --sunk: #f4f5f7; --hover: #f0f2f5; --up: #fff; --ink: #14171c; --soft: #565f6d; --faint: #69727f; --line: #e5e8ec; --edge: #c5cbd4;
+  --panel: #fff; --side: #f7f8fa; --sunk: #f4f5f7; --hover: #f0f2f5; --up: #fff; --ink: #14171c; --soft: #565f6d; --faint: #626b78; --line: #e5e8ec; --edge: #c5cbd4;
   --accent: #1f5eff; --accent-ink: #1a52e0; --accent-bg: #e9f0ff;
   --model: #3b6fe0; --tool: #d98a1f; --person: #14917a; --sys: #7a8596;
   --rules: #6b7890; --sum: #cf9417; --hist: #4f86d9; --facts: #1b9a72; --task: #d9573f;

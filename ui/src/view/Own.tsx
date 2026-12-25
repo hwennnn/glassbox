@@ -83,7 +83,7 @@ function Helpers({ runs, steps, names, calls }: All) {
             const r = others[i]!, shown = open === x.id;
             return (
               <Fragment key={x.id}>
-                <tr className="still"><td>{names[i + 1]}</td><td>{x.slice[0]} to {x.slice.at(-1)}{x.again && <small> second try, more money</small>}</td><td><Bar r={r} /></td>
+                <tr className="still"><td className="who">{names[i + 1]}</td><td>{x.slice[0]} to {x.slice.at(-1)}{x.again && <small> second try, more money</small>}</td><td><Bar r={r} /></td>
                   <td>{x.lines.length ? <button className="fold" aria-expanded={shown} onClick={() => setOpen(shown ? "" : x.id)}><span className="turn"><Chevron /></span><span>{plural(x.lines.length, "line")}{x.lines.some((l) => l.no) && <span className="bad">, {x.lines.filter((l) => l.no).length} refused</span>}</span></button> : <span className={x.lost ? "bad" : "soft"}>nothing</span>}</td>
                   <td><To run={x.id} step={lastOf(x.id)}>{r.run.state === "failed" ? "ran out of money" : (ENDED[r.run.state] ?? "at work")}</To>{killed(x.id) && <small> killed once, and went on</small>}</td></tr>
                 {shown && x.lines.map((l) => <tr key={l.text} className="still inside"><td colSpan={3} className="wide">{l.contract}: “{l.words}”<small> in {l.document}</small></td><td colSpan={2} className={l.no ? "bad" : "soft"}>{l.no ? `refused: ${l.no}` : told === null ? "sent" : x.checked ? "its words are in the document" : "believed, nobody looked"}</td></tr>)}

@@ -41,6 +41,7 @@ test("one step at a time, a step in four parts, and the keys", async () => {
   for (const n of [1, 2, 3]) { await page.keyboard.press("n"); await until(`step ${n}`, async () => (await steps()) === n); }
   await page.keyboard.press("k");
   await until("k opens the newest step", async () => hash("step") === "3");
+  await page.getByRole("tab", { name: /^Saved/ }).waitFor(); // the address changes at once, the step itself is still on its way
   assert.deepEqual((await page.getByRole("tablist", { name: "Parts of the step" }).getByRole("tab").allInnerTexts()).map((t) => t.split(" ")[0]), ["Saw", "Chose", "Did", "Saved"]);
   await page.locator('[data-tip="group-rules"]').click();
   await page.getByRole("button", { name: /^Its rules/ }).click();
