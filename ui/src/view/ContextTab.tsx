@@ -29,6 +29,9 @@ export function ContextTab({ d }: { d: StepDetail }) {
   const total = c.blocks.reduce((a, b) => a + b.tokens, 0) || 1;
   const free = Math.max(0, c.window - c.reserved_output - total);
   const fresh = c.blocks.filter((b) => b.changed === "new").length, edited = c.blocks.filter((b) => b.changed === "edited").length;
+  // Growing at the end is how a prompt should change. Any earlier difference costs money for everything after it.
+  const at = c.blocks[c.broke_at_block ?? -1];
+  const normal = !!at && (look(at.layer).key === "tail" || (look(at.layer).key === "recent" && at.changed === "new"));
   const fork = (title: string) => () => void act("The fork", async () => {
     const made = await api.fork(d.run_id, { step: d.step, drop_block: title });
     go({ run: made.run_id, cmp: d.run_id, step: undefined });
@@ -49,12 +52,12 @@ export function ContextTab({ d }: { d: StepDetail }) {
       {whole ? <Whole blocks={c.blocks} /> : (
         <div className="stack-and-list">
           <div className="stack" aria-hidden="true">
-            {c.blocks.map((b) => <button key={b.no} tabIndex={-1} title={`${b.title}, ${num(b.tokens)} tokens, ${CACHE[b.cache].word}`} className={`l-${look(b.layer).key} c-${b.cache} ${open === b.no ? "on" : ""} ${c.broke_at_block === b.no ? "broke" : ""}`} style={{ flexGrow: b.tokens }} onClick={() => setOpen(open === b.no ? null : b.no)}>{b.tokens / total > 0.045 && look(b.layer).code}</button>)}
+            {c.blocks.map((b) => <button key={b.no} tabIndex={-1} title={`${b.title}, ${num(b.tokens)} tokens, ${CACHE[b.cache].word}`} className={`l-${look(b.layer).key} c-${b.cache} ${open === b.no ? "on" : ""} ${c.broke_at_block === b.no && !normal ? "broke" : ""}`} style={{ flexGrow: b.tokens }} onClick={() => setOpen(open === b.no ? null : b.no)}>{b.tokens / total > 0.045 && look(b.layer).code}</button>)}
           </div>
           <ol className="blocks">
             {c.blocks.map((b) => (
               <li key={b.no} id={`block-${b.no}`}>
-                {c.broke_at_block === b.no && <p className="broke"><b>The cache stops here.</b> {c.broke_why}</p>}
+                {c.broke_at_block === b.no && <p className={normal ? "broke usual" : "broke"}><b>{normal ? "The cached part ends here, as it should." : "Something broke the cache here."}</b> {c.broke_why}</p>}
                 <button className="block" aria-expanded={open === b.no} onClick={() => setOpen(open === b.no ? null : b.no)}>
                   <Swatch layer={b.layer} /><span className="t">{b.title}</span><span className="why">{b.reason}</span>
                   <span className={`chg ${b.changed}`}>{b.changed === "same" ? "" : b.changed}</span><span className="cache"><i className={`key c-${b.cache}`} />{CACHE[b.cache].word}</span><span className="r mono">{num(b.tokens)}</span>
@@ -80,7 +83,7 @@ function Opened({ b, was, step, fork }: { b: Block; was: Block | null; step: num
   const origin = b.origin_event === null ? null : snap.events.find((e) => e.seq === b.origin_event);
   return (
     <div className="opened">
-      <p className="meta">Layer {look(b.layer).name}. {CACHE[b.cache].say}. {origin ? <>From event <button className="textb" onClick={() => setAt(origin.seq)}>{origin.seq}</button>, {origin.type}: {origin.summary}</> : "Not made by an event of this run."}</p>
+      <p className="meta">{look(b.layer).name}, here because: {b.reason}. It was {CACHE[b.cache].say}. {origin ? <>From event <button className="textb" onClick={() => setAt(origin.seq)}>{origin.seq}</button>, {origin.type}: {origin.summary}</> : "Not made by an event of this run."}</p>
       {canDiff && <div className="seg" role="group" aria-label="View"><button aria-pressed={diff} onClick={() => setDiff(true)}>Changes since step {step - 1}</button><button aria-pressed={!diff} onClick={() => setDiff(false)}>Text</button></div>}
       {diff && was ? <Diff a={was.text_ref} b={b.text_ref} /> : <BlobText sha={b.text_ref} />}
       <p className="forkline"><button onClick={fork}>Drop this block and fork from here</button> <span className="dim">A new run starts at step {step} without this block and calls the model again. Its effects go to its own copy of the world.</span></p>

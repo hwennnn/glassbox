@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "types": "tsc --noEmit",
     "test": "node --test --test-timeout=20000 'tests/*.test.ts'",
-    "e2e": "vite build && node --test --test-timeout=180000 tests/browser.e2e.ts",
+    "e2e": "vite build && node --test --test-timeout=60000 tests/browser.e2e.ts",
     "fixture": "node fixtures/server.ts"
   },
   "dependencies": {

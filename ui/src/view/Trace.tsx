@@ -63,7 +63,7 @@ function Overview({ steps }: { steps: Record<string, StepSummary[]> }) {
   const forks = snap.session!.runs.length > 1;
   const lanes = useMemo(() => { const m = new Map<string, { run: string; worker: string }>(); for (const b of bars) m.set(`${b.run_id}/${b.worker}`, { run: b.run_id, worker: b.worker }); return [...m.values()]; }, [bars]);
   const gaps = useMemo(() => events.flatMap((e, i) => { const p = events[i - 1]; return p && e.at_sim - p.at_sim >= GAP ? [{ from: p, to: e }] : []; }), [events]);
-  const signs = useMemo(() => events.flatMap((e) => { const k = kindOf(e.type); return ["crash", "frozen", "takeover", "compaction", "approval", "unknown", "refused", "stop"].includes(k) ? [{ e, k }] : []; }).slice(-200), [events]);
+  const signs = useMemo(() => events.flatMap((e) => { const k = kindOf(e.type); return ["crash", "frozen", "compaction", "approval", "unknown", "refused", "stop"].includes(k) ? [{ e, k }] : []; }).slice(-200), [events]);
   if (!events.length) return null;
   const first = events[0]!, last = events.at(-1)!;
   const pct = (seq: number) => `${(xOf(axis, seq) * 100).toFixed(3)}%`;

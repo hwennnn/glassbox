@@ -1,4 +1,4 @@
-import type { Approval, Bot, ControlAction, Improve, Lesson, RunDetail, RunStateAt, Session, StepDetail, Volume, World } from "./types.ts";
+import type { Approval, BotView, ControlAction, ImproveView, Lesson, RunDetail, RunStateAt, Session, StepDetail, Volume, World } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -23,8 +23,8 @@ async function call<T>(path: string, init?: { method: string; body?: unknown }):
     throw new ApiError(res.status, res.ok ? "The server sent something that is not JSON." : `The server said ${res.status}.`);
   }
   if (!res.ok) {
-    const b = body as { error?: unknown; detail?: unknown };
-    throw new ApiError(res.status, String(b.error ?? b.detail ?? `The server said ${res.status}.`));
+    const b = body as { error?: unknown; why?: unknown; detail?: unknown };
+    throw new ApiError(res.status, String(b.why ?? b.error ?? b.detail ?? `The server said ${res.status}.`));
   }
   return body as T;
 }
@@ -50,10 +50,11 @@ export const api = {
   world: (session: string) => get<World>(`/api/world?session=${e(session)}`),
   volume: (run: string, path?: string) => get<Volume>(`/api/volume/${e(run)}${path ? `?path=${e(path)}` : ""}`),
   volumeDo: (run: string, what: "checkpoint" | "clone" | "sleep") => post(`/api/volume/${e(run)}/${what}`),
-  bot: (agent: string) => get<Bot>(`/api/bot/${e(agent)}`),
-  botFile: (agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { path, text } }),
-  improve: () => get<Improve>("/api/improve"),
-  improveDo: (what: string, body?: unknown) => post(`/api/improve/${what}`, body),
+  bot: (session: string, agent: string) => get<BotView>(`/api/bot/${e(agent)}?session=${e(session)}`),
+  botFile: (session: string, agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { session, path, text } }),
+  botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),
+  improve: () => get<ImproveView>("/api/improve"),
+  improveDo: (what: "scan" | "cases" | "candidates" | "gate" | "canary" | "live" | "rollback", body?: unknown) => post(`/api/improve/${what}`, body),
 };
 
 // A blob is named by the hash of its bytes, so it can be kept for ever.

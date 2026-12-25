@@ -1,78 +1,113 @@
 import { useState } from "react";
 import { api } from "../api/client.ts";
-import type { GateReport, Improve } from "../api/types.ts";
-import { dayTime, plural } from "../lib/format.ts";
+import type { GateReport, ImproveView as Improve } from "../api/types.ts";
+import { dayTime, num, plural, show, words } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
-import { Empty, Failed, Id, Section } from "./bits.tsx";
+import { Empty, Failed, Section } from "./bits.tsx";
+import { PatchLines } from "./BotView.tsx";
 import { useLab } from "./context.ts";
 
+type Go = (say: string, what: Parameters<typeof api.improveDo>[0], body?: unknown) => () => void;
+
 export function ImproveView() {
-  const { snap, act, openStep } = useLab();
+  const { snap, act } = useLab();
   const q = useLoad("improve", snap.events.length, api.improve);
-  const [pick, setPick] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   if (!q.data) return q.error ? <Failed what="This view" error={q.error} retry={q.reload} /> : <Empty title="Reading the cases…" busy />;
-  const { clusters, cases, candidates, versions, not_undone } = q.data;
-  const go = (say: string, what: string, body?: unknown) => () => void act(say, () => api.improveDo(what, body)).then(q.reload);
-  const cand = candidates.find((c) => c.id === pick) ?? candidates.at(-1);
-  const live = versions.find((v) => v.state === "live");
+  // The gate runs every case several times, so the buttons wait until it answers.
+  const go: Go = (say, what, body) => () => { setBusy(true); void act(say, () => api.improveDo(what, body)).then(() => { setBusy(false); q.reload(); }); };
   return (
-    <div className="improve">
-      <p className="lead">Trace, failure cluster, frozen case, one change, gate, canary, then full or back. The change cannot see the held-out cases, the evaluator or the gate.</p>
-      <div className="cols2">
-        <Section title="Failures, grouped" count={clusters.length}>
-          {!clusters.length && <p className="none">No failure was found in the traces</p>}
-          <ul className="cards">{clusters.map((c) => <li key={c.id}><p><b className="mono">{c.count}×</b> <b>{c.title}</b></p><p>{c.steps.map((s) => <button key={s.run_id + s.step} className="textb" onClick={() => openStep(s.run_id, s.step)}>{s.run_id} step {s.step}</button>)}</p>
-            {c.case_ids.length ? <p className="dim">Frozen as {c.case_ids.join(", ")}</p> : <button onClick={go("Freezing the case", "cases", { cluster: c.id })}>Freeze a case from it</button>}</li>)}</ul>
-        </Section>
-        <Section title="Cases" count={cases.length}>
-          {!cases.length && <p className="none">No case yet</p>}
-          <ul className="cards tight">{cases.map((c) => <li key={c.id}><p><Id>{c.id}</Id> {c.title} <span className="tag">{c.split}</span>{c.must_not_fail && <span className="tag bad">must not fail</span>}</p></li>)}</ul>
-        </Section>
-      </div>
-      <Section title="Candidate change" count={candidates.length} aside={candidates.length > 1 && <select aria-label="Candidate" value={cand?.id} onChange={(e) => setPick(e.target.value)}>{candidates.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}>
-        {!cand ? <Empty title="No change is proposed." action={<button onClick={go("The proposal", "candidates")}>Propose one change</button>}>One change at a time, or nobody can tell which one helped.</Empty> : (
-          <div className="cand">
-            <p><b>{cand.title}</b> <span className="tag">{cand.state}</span> <span className="dim">{cand.kind}, on top of {cand.base_config}</span></p>
-            <pre className="wrap diff">{cand.diff.split("\n").map((l, i) => <span key={i} className={l[0] === "+" ? "add" : l[0] === "-" ? "del" : "same"}>{l}{"\n"}</span>)}</pre>
-            <div className="row">
-              <button onClick={go("The gate", "gate", { candidate: cand.id })}>{cand.report ? "Run the gate again" : "Run the gate"}</button>
-              <button disabled={cand.report?.verdict !== "pass"} onClick={go("The canary", "canary", { candidate: cand.id })}>Start a canary</button>
-              <button disabled={cand.state !== "canary"} onClick={go("The rollout", "promote", { candidate: cand.id })}>Use it everywhere</button>
-            </div>
-            {cand.report ? <Report r={cand.report} /> : <p className="none">The gate has not run on it yet.</p>}
-          </div>
-        )}
-      </Section>
-      <Versions versions={versions} not_undone={not_undone} back={(v) => go("The roll back", "rollback", { version: v })} live={live?.version} />
+    <div className="improve" aria-busy={busy}>
+      <p className="lead">Trace, failure cluster, frozen case, one change, gate, canary, then full or back. The part that proposes a change cannot see the held-out cases, the evaluator or the gate.{busy && <b role="status"> Working…</b>}</p>
+      <fieldset disabled={busy}>
+        <div className="cols2"><Clusters v={q.data} go={go} /><Cases v={q.data} /></div>
+        <Candidate v={q.data} go={go} />
+        <Versions v={q.data} go={go} />
+      </fieldset>
     </div>
   );
 }
 
-const VERDICT = { pass: ["✓ Pass", ""], blocked: ["✕ Blocked", "bad"], not_enough_evidence: ["? Not enough evidence", "warn"] } as const;
+function Clusters({ v, go }: { v: Improve; go: Go }) {
+  const { snap, openStep } = useLab();
+  return (
+    <Section title="Failures, grouped" count={v.clusters.length} aside={<button className="textb" title="Read the traces of all runs and group what went wrong" onClick={go("The scan", "scan")}>read the traces again</button>}>
+      {!v.clusters.length && <p className="none">No failure was found in the traces</p>}
+      <ul className="cards">{v.clusters.map((c) => (
+        <li key={c.id}>
+          <p><b className="mono">{c.count}×</b> <b>{c.title}</b> <span className={`tag ${c.severity === "money" ? "bad" : c.severity === "wrong" ? "warn" : ""}`}>{c.severity}</span></p>
+          <p className="dim">Counted when {c.rule}.</p>
+          {c.examples.slice(0, 4).map((x) => <p key={x.run_id + x.event_seq}>{snap.runs[x.run_id] ? <button className="textb" onClick={() => openStep(x.run_id, x.step)}>{x.run_id} step {x.step}</button> : <span className="mono dim">{x.run_id} step {x.step}</span>} {x.note}</p>)}
+          <button onClick={go("Freezing the cases", "cases", { cluster_id: c.id })}>Freeze cases from it</button>
+        </li>
+      ))}</ul>
+    </Section>
+  );
+}
+const SPLIT = { tune: "tuning", held_out: "held-out" };
+function Cases({ v }: { v: Improve }) {
+  return (
+    <Section title="Frozen cases" count={v.cases.length}>
+      {!v.cases.length && <p className="none">No case yet. Freeze one from a group of failures.</p>}
+      <ul className="cards tight">{v.cases.map((c) => <li key={c.id}><p>{c.title} <span className="tag">{SPLIT[c.split]}</span>{c.must_not_fail && <span className="tag bad">must not fail</span>}</p><p className="dim">{c.expect.words}</p></li>)}</ul>
+    </Section>
+  );
+}
+
+const DONE: Record<string, string> = { rejected: "bad", not_enough_evidence: "warn", rolled_back: "warn" };
+function Candidate({ v, go }: { v: Improve; go: Go }) {
+  const [pick, setPick] = useState<string | null>(null);
+  const c = v.candidates.find((x) => x.id === pick) ?? v.candidates.at(-1);
+  return (
+    <Section title="Candidate change" count={v.candidates.length} aside={v.candidates.length > 1 && <select aria-label="Candidate" value={c?.id} onChange={(e) => setPick(e.target.value)}>{v.candidates.map((x) => <option key={x.id} value={x.id}>{x.title}, {words(x.state)}</option>)}</select>}>
+      {!c ? <Empty title="No change is proposed yet.">One change at a time, or nobody can tell which one helped.</Empty> : (
+        <div className="cand">
+          <p><b>{c.title}</b> <span className={`tag ${DONE[c.state] ?? ""}`}>{words(c.state)}</span> <span className="dim">{words(c.level)}, {c.base} becomes {c.version}</span></p>
+          <PatchLines lines={c.diff} />
+          <p className="dim">Predicted: {c.predicts}</p>
+          <div className="row">
+            <button onClick={go("The gate", "gate", { candidate_id: c.id })}>{c.report ? "Run the gate again" : "Run the gate"}</button>
+            <button disabled={c.state !== "passed"} onClick={go("The canary", "canary", { candidate_id: c.id, share: 0.1 })}>Give it 10% of new runs</button>
+            <button disabled={c.state !== "canary"} onClick={go("The rollout", "live", { candidate_id: c.id })}>Give it all new runs</button>
+          </div>
+          {c.report ? <Report r={c.report} /> : <p className="none">The gate has not run on it yet.</p>}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+const VERDICT = { pass: ["✓ Pass", ""], reject: ["✕ Rejected", "bad"], not_enough_evidence: ["? Not enough evidence", "warn"] } as const;
+const RESULT = { same_pass: ["passes in both", ""], same_fail: ["fails in both", ""], fixed: ["fixed", ""], broken: ["✕ broken", "bad"], flaky: ["? flaky", "warn"] } as const;
 const pp = (x: number) => `${x > 0 ? "+" : ""}${Math.round(x * 100)}`;
+const Trials = ({ t }: { t: boolean[] }) => <span className="mono" title={`${t.filter(Boolean).length} of ${t.length} passed`}>{t.map((x) => (x ? "✓" : "✕")).join("")}</span>;
 function Report({ r }: { r: GateReport }) {
   const [word, tone] = VERDICT[r.verdict];
   return (
     <>
-      <p className="verdict"><span className={`tag ${tone}`}>{word}</span> {r.because}</p>
-      <table className="gate"><thead><tr><th>Split</th><th className="r">Runs</th><th className="r">Old</th><th className="r">New</th><th className="r">Difference, points</th><th>95% interval, from −60 to +60 points</th></tr></thead>
-        <tbody>{r.splits.map((s) => <tr key={s.split}><td>{s.split}</td><td className="r mono">{s.cases}</td><td className="r mono">{s.old_pass}</td><td className="r mono">{s.new_pass}</td><td className="r mono"><b>{pp(s.diff)}</b> ({pp(s.low)} to {pp(s.high)})</td><td><Interval {...s} /></td></tr>)}</tbody></table>
-      <details><summary>{plural(r.cases.length, "case")}, one by one</summary>
-        <table><thead><tr><th>Case</th><th>Split</th><th className="r">Old</th><th className="r">New</th><th /></tr></thead>
-          <tbody>{r.cases.map((c) => <tr key={c.id}><td>{c.title}{c.must_not_fail && <span className="tag bad">must not fail</span>}</td><td>{c.split}</td><td className="r mono">{c.old}</td><td className="r mono">{c.new}</td><td>{parseInt(c.new) > parseInt(c.old) ? "better" : parseInt(c.new) < parseInt(c.old) ? <span className="tag bad">worse</span> : ""}</td></tr>)}</tbody></table></details>
+      <p className="verdict"><span className={`tag ${tone}`}>{word}</span> {r.reasons.join(" ")}</p>
+      <table className="gate"><thead><tr><th>Split</th><th className="r">Cases</th><th className="r">Old</th><th className="r">New</th><th className="r">Fixed, broken</th><th className="r">Difference, points</th><th>95% interval, −80 to +80 points</th><th className="r">p</th></tr></thead>
+        <tbody>{r.splits.map((s) => <tr key={s.split}><td>{SPLIT[s.split]}{s.needed && <div className="dim">{s.needed}</div>}</td><td className="r mono">{s.n}</td><td className="r mono">{s.base_pass}</td><td className="r mono">{s.new_pass}</td><td className="r mono">{s.fixed}, {s.broken}</td><td className="r mono"><b>{pp(s.diff)}</b> ({pp(s.low)} to {pp(s.high)})</td><td><Interval {...s} /></td><td className="r mono">{s.p < 0.001 ? "<0.001" : s.p.toFixed(3)}</td></tr>)}</tbody></table>
+      <p className="dim">{r.plain}</p>
+      {r.counter.map((c) => <p key={c.name}><span className={`tag ${c.ok ? "" : "bad"}`}>{c.ok ? "✓ side effect" : "✕ side effect"}</span> {c.name}: {c.base} before, {c.new} now. <span className="dim">{c.why}</span></p>)}
+      <details><summary>{plural(r.rows.length, "case")}, {plural(r.trials, "trial")} each</summary>
+        <table><thead><tr><th>Case</th><th>Split</th><th>Old</th><th>New</th><th>Result</th></tr></thead>
+          <tbody>{r.rows.map((c) => <tr key={c.case_id}><td>{c.title} {c.must_not_fail && <span className="tag bad">must not fail</span>}{c.note && <div className="dim">{c.note}</div>}</td><td>{SPLIT[c.split]}</td><td><Trials t={c.base} /></td><td><Trials t={c.new} /></td><td><span className={`tag ${RESULT[c.result][1]}`}>{RESULT[c.result][0]}</span></td></tr>)}</tbody></table></details>
     </>
   );
 }
 function Interval({ low, high, diff }: { low: number; high: number; diff: number }) {
-  const x = (v: number) => 100 + Math.max(-0.6, Math.min(0.6, v)) * (100 / 0.6);
+  const x = (v: number) => 100 + Math.max(-0.8, Math.min(0.8, v)) * (96 / 0.8);
   return <svg className="interval" viewBox="0 0 200 16" width="200" height="16" role="img" aria-label={low <= 0 && high >= 0 ? "The interval includes zero" : "The interval does not include zero"}><line x1="100" x2="100" y1="0" y2="16" className="zero" /><line x1={x(low)} x2={x(high)} y1="8" y2="8" className="reach" /><circle cx={x(diff)} cy="8" r="3.5" /></svg>;
 }
-function Versions({ versions, not_undone, back, live }: { versions: Improve["versions"]; not_undone: Improve["not_undone"]; back: (v: string) => () => void; live?: string }) {
+function Versions({ v, go }: { v: Improve; go: Go }) {
+  const back = v.versions.some((x) => x.state === "canary" || (x.state === "live" && x.from_candidate));
   return (
-    <Section title="Versions" count={versions.length}>
-      <table><thead><tr><th>Version</th><th>State</th><th className="r">Share of runs</th><th>Since</th><th>Note</th><th /></tr></thead>
-        <tbody>{versions.map((v) => <tr key={v.version}><td className="mono">{v.version}</td><td><span className="tag">{v.state}</span></td><td className="r mono">{Math.round(v.share * 100)}%</td><td>{dayTime(v.at)}</td><td>{v.note}</td><td>{v.version !== live && v.state !== "canary" && <button className="textb" onClick={back(v.version)}>Roll back to it</button>}</td></tr>)}</tbody></table>
-      <p className="dim">Rolling back moves a pointer. It does not take back what was already done{not_undone.length ? ": " + not_undone.map((n) => `${n.what} under ${n.version}`).join("; ") : ""}.</p>
+    <Section title="Versions" count={v.versions.length} aside={back && <button onClick={go("The roll back", "rollback", { why: "the owner asked" })}>Roll back</button>}>
+      <table><thead><tr><th>Version</th><th>State</th><th className="r">Share of new runs</th><th className="r">Runs</th><th className="r">Went wrong</th><th>What it says</th></tr></thead>
+        <tbody>{v.versions.map((x) => <tr key={x.version}><td className="mono">{x.version}</td><td><span className={`tag ${x.state === "canary" ? "warn" : ""}`}>{x.state}</span></td><td className="r mono">{Math.round(x.share * 100)}%</td><td className="r mono">{num(x.runs)}</td><td className="r mono">{num(x.bad_runs)}</td><td><details><summary>show</summary><pre className="wrap">{show(x.body)}</pre></details></td></tr>)}</tbody></table>
+      <p className="dim">Rolling back moves a pointer. It does not take back mail that was sent or memory that was saved.</p>
+      {v.rollouts.length > 0 && <ul className="cards tight">{v.rollouts.map((r, i) => <li key={i}><p><time className="dim">{dayTime(r.at)}</time> <b>{r.action === "rollback" ? "Roll back" : r.action === "canary" ? "Canary" : "Live"}</b> {r.from} to {r.to}: {r.why}</p>{r.not_undone.map((n) => <p key={n} className="warnt">! Still in the world: {n}</p>)}</li>)}</ul>}
     </Section>
   );
 }

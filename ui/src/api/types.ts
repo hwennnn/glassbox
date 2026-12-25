@@ -189,27 +189,73 @@ export type Volume = {
 export type ControlAction =
   | "play" | "pause" | "step" | "phase" | "cancel" | "kill_worker" | "freeze_worker" | "stop_all";
 
-export type BotFile = { path: string; disk: string; held: string | null; disk_hash: string; held_hash: string | null; told_at: number | null };
-export type Bot = {
-  agent: string;
-  run_id: string | null;
-  files: BotFile[]; // what is on disk beside what the model was told (its receipts)
-  items: { id: string; title: string; done_means: string; status: string; version: number; warning: string | null }[];
-  mailbox: { id: string; from_addr: string; to_addr: string; type: string; text: string; state: string; delivery_id: string | null; lease_gen: number | null; at: number }[];
-  tasks: { id: string; title: string; state: string; dispatches: { id: string; worker: string; state: string; outcome: string | null; at: number }[] }[];
-  triggers: { id: string; kind: string; say: string; next_at: number | null; state: string }[];
+// The bot and improve views, copied from docs/ARCHITECTURE.md.
+export type BotView = {
+  agent: string; name: string; session_id: string; chat_id: string; run_id: string | null; at_sim: number;
+  launch: { prompt_ref: string; sha: string; at: number;                     // built once, never edited
+            parts: { title: string; tokens: number; text: string }[] } | null;
+  files: { path: string; text: string; sha: string; lines: number; loaded_lines: number;   // on disk now
+           changed_by: "owner"|"bot"|"outside"|"put_back"|"tidy_up"|"start"; changed_at: number }[];
+  holds: { key: string; title: string; disk_sha: string|null; held_sha: string|null;       // what the model holds
+           state: "same"|"stale"|"unknown"; told_by: "launch"|"update"|"own_write"|null; told_at: number|null;
+           held_text: string|null }[];
+  context_gen: number;                                                       // goes up at each compaction
+  next_update: { key: string; title: string; why: string; text: string }[];  // rides in front of the next message
+  mailbox: { reader_gen: number;
+             mail: { id: string; from: string; type: "message"|"fyi"|"question"|"report"|"answer"|"item"|"wake"; text: string;
+                     trust: Trust; state: "queued"|"handed"|"acked"; delivery_id: string|null; times_handed: number;
+                     at: number; wakes_at: number|null; because: string }[];
+             deliveries: { id: string; reader_gen: number; state: "open"|"acked"; mail_ids: string[]; handed_at: number; times: number }[] };
+  sends: { id: string; to: string; text: string; state: "pending"|"accepted"|"rejected"|"unknown"|"silent"; why: string; at: number;
+           run_id: string|null; step: number|null }[];
+  items: { id: string; title: string; done_means: string; version: number;
+           status: "planned"|"working"|"waiting"|"needs_you"|"done"|"cancelled";
+           nothing_running: string|null;                                     // the note, computed from facts
+           facts: { live_dispatches: string[]; live_triggers: string[] };
+           question: { id: string; text: string; options: string[]; asked_at: number } | null;
+           events: { id: number; kind: string; actor: string; data: unknown; mail: "owed"|"sent"|null; at: number }[] }[];
+  tasks: { id: string; title: string; state: "ready"|"running"|"done"|"failed"; item_id: string|null;
+           dispatches: { id: string; attempt: number; worker: string; run_id: string|null;
+                         state: "running"|"done"|"failed"|"replaced"; outcome: string|null; at: number; ended_at: number|null }[];
+           refused: { dispatch_id: string; why: string; at: number }[] }[];
+  triggers: { id: string; kind: "timer"|"event"|"once"|"heartbeat"; title: string; spec: unknown; next_at: number|null;
+              state: "on"|"spent"|"off";
+              firings: { at: number; outcome: "woke"|"quiet"|"duplicate"|"no_match"; note: string }[] }[];
+  memory: { facts: MemoryFact[];
+            recalls: { at: number; run_id: string|null; step: number|null; query: string;
+                       hits: RecallRow[]; rejected: RecallRow[] }[];
+            tidy_ups: { id: string; at: number; state: "draft"|"applied"|"refused"; why: string; diff: string[];
+                        checks: { rule: string; ok: boolean; note: string }[] }[] };
 };
+export type Trust = "owner" | "tool" | "model" | "untrusted";
+export type MemoryFact = { id: string; scope: string; key: string; value: string; trust: Trust; source_event: number|null; source: string;
+                    valid_from: number; expires_at: number|null; superseded_by: string|null;
+                    state: "active"|"superseded"|"disputed"|"quarantined"|"forgotten"; decided_by: string;   // the rule, in words
+                    derived_from: string[] };
+export type RecallRow = { memory_id: string; key: string; value: string; trust: Trust; score: number;
+                   matched: { word: string; weight: number }[]; because: string };
 
-export type GateReport = {
-  verdict: "pass" | "blocked" | "not_enough_evidence";
-  because: string;
-  splits: { split: string; cases: number; old_pass: number; new_pass: number; diff: number; low: number; high: number }[];
-  cases: { id: string; title: string; split: string; must_not_fail: boolean; old: string; new: string }[];
+export type ImproveView = {
+  clusters: { id: string; title: string; rule: string; count: number; severity: "money"|"wrong"|"waste";
+              examples: { run_id: string; step: number; event_seq: number; note: string }[] }[];
+  cases: { id: string; title: string; cluster_id: string|null; from_run: string|null; from_event: number|null;
+           split: "tune"|"held_out"; must_not_fail: boolean; input_ref: string;
+           expect: { check: string; words: string }; frozen_at: number }[];      // held-out cases are listed, not shown to the proposer
+  candidates: { id: string; title: string; cluster_id: string|null; base: string; version: string;
+                level: "remove_step"|"approval"|"check"|"rule_text"|"memory"; diff: string[]; predicts: string;
+                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back";
+                report: GateReport | null }[];
+  versions: { version: string; state: "live"|"canary"|"retired"|"draft"; share: number; from_candidate: string|null; body: unknown;
+              runs: number; bad_runs: number }[];
+  rollouts: { at: number; action: "canary"|"live"|"rollback"; from: string; to: string; why: string;
+              not_undone: string[] }[];                                          // what a rollback leaves in the world
 };
-export type Improve = {
-  clusters: { id: string; title: string; count: number; steps: { run_id: string; step: number }[]; case_ids: string[] }[];
-  cases: { id: string; title: string; split: string; must_not_fail: boolean; frozen_at: number | null; from_run: string | null; from_step: number | null; expect: string }[];
-  candidates: { id: string; title: string; base_config: string; kind: string; diff: string; state: string; report: GateReport | null }[];
-  versions: { version: string; state: string; note: string; at: number; share: number }[];
-  not_undone: { version: string; what: string }[]; // a roll back does not take these back
+export type GateReport = {
+  verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
+  splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
+            fixed: number; broken: number; diff: number; low: number; high: number; p: number;
+            needed: string }[];
+  rows: { case_id: string; title: string; split: "tune"|"held_out"; must_not_fail: boolean;
+          base: boolean[]; new: boolean[]; result: "same_pass"|"same_fail"|"fixed"|"broken"|"flaky"; note: string }[];
+  counter: { name: string; base: number; new: number; ok: boolean; why: string }[];   // the number that catches a gamed score
 };

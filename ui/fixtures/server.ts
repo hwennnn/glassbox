@@ -189,7 +189,7 @@ export function start(port = 0): Promise<{ url: string; close: () => Promise<voi
     if (what === "faults") { const s = sessions.get(body.session)!; s.faults.push({ id: `f-${s.faults.length + 1}`, point: body.point, match: null, times_left: body.times }); emit(s, { run_id: null, step: null, type: "fault.armed", actor: "owner", summary: `${body.point}, ${body.times} time(s)`, payload_ref: null, at_sim: s.now }); return json({ ok: true }); }
     if (what === "world") { const s = sessions.get(q("session") ?? ""); return s ? json(world(s)) : json({ error: "no such session" }, 404); }
     if (what === "volume") return json({ state: "awake", files: [{ path: "out/bank-search-6.txt", bytes: 9120, at_sim: T0 + 60 }, { path: "notes/recovery.md", bytes: 214, at_sim: T0 + 90 }], checkpoints: [{ id: "cp-1", at_sim: T0 + 80, bytes: 9334, note: "after step 10" }], ...(q("path") ? { text: "2026-02-27  Northwind Paper   £398.00  INV-1987\n" } : {}) });
-    if (what === "bot") { if (req.method === "PUT") { const f = BOT.files.find((x) => x.path === body.path); if (f) { f.disk = body.text; f.disk_hash = blob(body.text).slice(0, 8); } } return json(BOT); }
+    if (what === "bot") { if (req.method === "PUT") { const f = BOT.files.find((x) => x.path === body.path); if (f) { f.text = body.text; f.sha = blob(body.text); f.changed_by = "owner"; const h = BOT.holds.find((x) => x.key === f.path); if (h) { h.disk_sha = f.sha; h.state = "stale"; } } } return json(BOT); }
     if (what === "improve") return json(IMPROVE);
     json({ error: "no such address" }, 404);
   });

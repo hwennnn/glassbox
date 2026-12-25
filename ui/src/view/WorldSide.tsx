@@ -57,7 +57,7 @@ function PlanBar({ state }: { state: RunStateAt | null }) {
   const b = state?.budget;
   return (
     <details className="plan">
-      <summary><b>Plan</b> {plan.length ? <><span className="count">{done} of {plan.length}</span> <span className="dim">{done === plan.length ? "all done" : now?.text}</span></> : <span className="dim">not written yet</span>}</summary>
+      <summary><b>Plan</b> {plan.length ? <><span className="count">{done} of {plan.length} done.</span> <span className="dim">{now && `Now: ${now.text}`}</span></> : <span className="dim">not written yet</span>}</summary>
       <p className="goal"><span className="dim">Goal</span> {run.run.goal}</p>
       <ul>{plan.map((p, i) => <li key={i} className={p.state}><span aria-hidden="true" className="mono">{SIGN[p.state] ?? "·"}</span> {p.text} <span className="sr">({p.state})</span></li>)}</ul>
       {state && state.pinned.length > 0 && <><h4>Pinned facts</h4><dl className="kv">{state.pinned.map((p) => <div key={p.key}><dt>{p.key}</dt><dd>{p.value}</dd></div>)}</dl></>}
@@ -75,18 +75,26 @@ function Chat() {
   const asks = snap.approvals.filter((a) => at === null || snap.events.some((e) => e.seq <= at && e.at_sim >= a.at_sim));
   const rows: ({ at: number } & ({ e: LabEvent } | { a: Approval }))[] = [...talk.map((e) => ({ at: e.at_sim, e })), ...asks.map((a) => ({ at: a.at_sim, a }))].sort((x, y) => x.at - y.at);
   const waiting = asks.filter((a) => a.state === "waiting").length;
-  useEffect(() => { box.current?.scrollTo(0, box.current.scrollHeight); }, [rows.length, waiting]);
+  // Stay at the newest message. The full text of a message is read after its row is there, so watch the height.
+  useEffect(() => {
+    const el = box.current!, inner = el.firstElementChild!;
+    const down = () => el.scrollTo(0, el.scrollHeight);
+    down();
+    const ro = new ResizeObserver(down);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [rows.length, waiting]);
   const agent = run?.run.agent ?? "agent";
   const send = async () => {
     const t = text.trim();
     if (t && (await act("Sending the message", () => api.message(snap.session!.id, agent, t)))) setText("");
   };
   return (
-    <section className="chat" aria-label="Chat with the agent">
-      <div className="talk" ref={box} tabIndex={0} aria-live="polite">
+    <section className={waiting ? "chat asked" : "chat"} aria-label="Chat with the agent">
+      <div className="talk" ref={box} tabIndex={0} aria-live="polite"><div>
         {rows.length === 0 && <p className="dim">No messages yet. You are the shop's owner.</p>}
         {rows.map((r) => ("e" in r ? <Said key={r.e.seq} e={r.e} /> : <Ask key={r.a.id} a={r.a} />))}
-      </div>
+      </div></div>
       <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <textarea rows={1} value={text} aria-label={`Write to ${agent}`} placeholder={at === null ? `Write to ${agent} as the owner` : "Follow live to write"} disabled={at !== null || snap.session!.stopped}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
