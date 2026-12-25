@@ -12,10 +12,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from lab import blobs, clock, db, events, runs, settings
+from lab import blobs, clock, db, events, paths, runs, settings
 from lab.db import tx
 
 RECENT = 3600.0  # real seconds: a run that did nothing for longer is history, and rings no bell
+# Paused in the middle of a step, and its worker is dead. The supervisor leaves a paused run where it is.
+ABANDONED = (
+    "run.state = 'running' AND run.pause_mode = 'paused'"
+    " AND NOT EXISTS (SELECT 1 FROM worker w WHERE w.run_id = run.id AND w.state = 'alive')"
+)
 FEW = 5  # steps before a share of them says anything
 
 
@@ -37,6 +42,9 @@ RULES = {
     for rule in (
         Rule("cost", "A run costs more than $", "", 0.05, 0.001, 100, 0.01,
              "Sort its steps by cost. One big step is often a cache that broke; many small ones are a loop.", True),
+        Rule("twice", "The same bill is paid more than", "time", 1, 1, 10, 1,
+             "The money is gone, so stop the run first. See why it paid again: often a new key for each try. Then ask"
+             " for the money back.", True),
         Rule("stuck", "No progress for", "steps in a row", 3, 1, 50, 1,
              "Open the step and read what came back each time. Tell the agent what is different, or cancel the run."),
         Rule("approval", "A question waits longer than", "real minutes", 2, 0, 1440, 1,
@@ -112,9 +120,11 @@ def listed(conn: sqlite3.Connection, limit: int = 100) -> list[dict[str, Any]]:
 
 
 def need(conn: sqlite3.Connection) -> int:
-    """Runs that stand still without a person: a question is open, or nothing moves. For the count in the sidebar."""
+    """Runs that stand still without a person: a question is open, the worker of a paused run is dead, or nothing
+    moves. For the count in the sidebar."""
     sql = (
-        "SELECT count(*) AS n FROM run WHERE state = 'needs_you' OR (state NOT IN ('done', 'failed', 'cancelled')"
+        f"SELECT count(*) AS n FROM run WHERE state = 'needs_you' OR ({ABANDONED})"
+        " OR (state NOT IN ('done', 'failed', 'cancelled')"
         " AND id IN (SELECT run_id FROM alert WHERE rule = 'stuck' AND over_at IS NULL))"
     )
     return conn.execute(sql).fetchone()["n"]
@@ -186,6 +196,8 @@ def _of_run(conn: sqlite3.Connection, run_id: str, now: dict[str, float]) -> Ite
     ).fetchall()
     yield from _cost(conn, run, now)
     yield from _errors(conn, run, now)
+    if "twice" in now:
+        yield from _twice(conn, run, now["twice"])
     if "context" in now:
         yield from _context(conn, run, [r for r in rows if r["type"] == "phase.fit"], now["context"])
     if "stuck" in now:
@@ -211,7 +223,9 @@ def _errors(conn: sqlite3.Connection, run: runs.Run, now: dict[str, float]) -> I
     if "errors" not in now:
         return
     steps = conn.execute(
-        "SELECT step, bad, start FROM span WHERE run_id = ? AND name = 'step' ORDER BY event_seq", (run.id,)
+        "SELECT step, max(bad) AS bad, min(start) AS start FROM span WHERE run_id = ? AND name = 'step'"
+        " GROUP BY step ORDER BY step",  # two workers can have had one step
+        (run.id,),
     ).fetchall()
     wrong = [s for s in steps if s["bad"]]
     share = 100 * len(wrong) / len(steps) if steps else 0
@@ -220,6 +234,31 @@ def _errors(conn: sqlite3.Connection, run: runs.Run, now: dict[str, float]) -> I
         words = f"In run {run.id}, {len(wrong)} of {len(steps)} steps went wrong"
         when = _real(conn, run.id, last["step"])
         yield Finding("errors", run.id, run.id, run.session_id, last["step"], words, share, last["start"], when)
+
+
+def _twice(conn: sqlite3.Connection, run: runs.Run, limit: float) -> Iterator[Finding]:
+    """The bank is asked, not the agent. The last payment names the run, and an old one in a fork is not its own."""
+    if not paths.world_db().exists():
+        return
+    world = sqlite3.connect(f"{paths.world_db().resolve().as_uri()}?mode=ro", uri=True, timeout=5)
+    try:
+        rows = world.execute(
+            "SELECT reference, amount, op_id, at FROM payment WHERE session_id = ? ORDER BY rowid", (run.session_id,)
+        ).fetchall()
+    finally:
+        world.close()
+    bills: dict[tuple[str, int], list[tuple[str, float]]] = {}
+    for reference, amount, op_id, at in rows:
+        bills.setdefault((reference, amount), []).append((op_id or "", at))
+    for (reference, amount), paid in bills.items():
+        op_id, at = paid[-1]
+        if len(paid) > limit and op_id.startswith(f"{run.id}:"):
+            step = int(op_id.split(":")[1])
+            what = reference if amount > 0 else reference.removeprefix("refund of ")
+            did = "paid" if amount > 0 else "paid back"
+            words = f"Run {run.id}: {what} was {did} {len(paid)} times, £{abs(amount) / 100:,.2f} each"
+            yield Finding("twice", f"{run.id}:{reference}:{amount}", run.id, run.session_id, step, words, len(paid),
+                          at, _real(conn, run.id, step))  # fmt: skip
 
 
 def _context(conn: sqlite3.Connection, run: runs.Run, rows: list[sqlite3.Row], limit: float) -> Iterator[Finding]:

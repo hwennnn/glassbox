@@ -62,6 +62,8 @@ def test_the_job_of_a_killed_worker_goes_on_in_another_place(lab, monkeypatch):
     page = fleet.page(lab.conn)
     [killed] = [b for b in page["blocks"] if "killed" in b["note"]]
     assert killed["place"] == 1
+    line = page["earlier"][0]
+    assert (line["workers"], line["killed"], line["added"]) == (2, 1, 1), "three places, never more than two at once"
     after = [b["place"] for b in page["blocks"] if b["run_id"] == killed["run_id"]][1:]
     assert after and 1 not in after
     assert {job["state"] for job in page["jobs"]} == {"done"}

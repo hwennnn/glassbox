@@ -315,7 +315,7 @@ export type ExploreBars = { width: number; bars: { from: number; to: number; pie
 export type Explore = {
   rows: ExploreRow[];
   next: string | null;
-  total: { steps: number; runs: number; cost: number; tok_in: number; tok_cached: number; bad: number; cached_share: number | null };
+  total: { steps: number; whole_steps?: number; whole_bad?: number; runs: number; cost: number; tok_in: number; tok_cached: number; bad: number; cached_share: number | null };
   facets: Record<"happened" | "kind" | "lesson" | "status", Facet[]>;
   histogram: ExploreBars;
 };

@@ -34,7 +34,7 @@ export function Monitor() {
   );
 }
 
-const WORD: Record<string, string> = { needs_you: "Waits for you", stuck: "Going in circles", running: "Working", ready: "Ready to start", parked: "Asleep", failed: "Failed", done: "Done", cancelled: "Cancelled" };
+const WORD: Record<string, string> = { needs_you: "Waits for you", abandoned: "Stands still", stuck: "Going in circles", running: "Working", ready: "Ready to start", parked: "Asleep", failed: "Failed", done: "Done", cancelled: "Cancelled" };
 // All runs, whatever lesson they belong to. Those that stand still without you come first and are always open.
 function Runs({ tick }: { tick: number }) {
   const { catalog } = useLab();
@@ -45,7 +45,7 @@ function Runs({ tick }: { tick: number }) {
   const mine = d.runs.slice(0, d.need), rest = d.runs.slice(d.need), moving = rest.filter((r) => r.state === "running" || r.state === "ready").length;
   const nameOf = (r: RunRow) => r.fleet_agent ?? (r.lesson === null ? "Your own" : `Lesson ${r.lesson}${catalog ? `. ${catalog.lessons.find((l) => l.n === r.lesson)?.title ?? ""}` : ""}`);
   const row = (r: RunRow) => (
-    <button key={r.run_id} className="run-row" data-state={r.state} onClick={() => void trace(r.run_id, r.state === "needs_you" || r.state === "stuck" ? r.step : undefined)}>
+    <button key={r.run_id} className="run-row" data-state={r.state} onClick={() => void trace(r.run_id, ["needs_you", "abandoned", "stuck"].includes(r.state) ? r.step : undefined)}>
       <b>{WORD[r.state]}</b><span className="who">{nameOf(r)}<small>run {r.run_id}, step {r.step}</small></span><span className="clip">{r.why ?? r.goal}</span><small>{r.waits_real ? `for ${secs(r.waits_real)}` : cost(r.cost)}</small>
     </button>
   );
@@ -70,13 +70,13 @@ function Numbered({ d, explore }: { d: Numbers; explore: (f: Filters) => void })
         <div><dt>Steps</dt><dd>{num(t.steps)}</dd><small>{plural(d.calls, "model call")}</small></div>
         <div><dt>Cost</dt><dd>{cost(t.cost)}</dd><small>{cost(t.cost_per_step ?? 0)} a step</small></div>
         <div><dt>Read from the cache</dt><dd>{t.cached_share === null ? "nothing sent" : percent(t.cached_share)}</dd><small>of all tokens sent</small></div>
-        <div><dt>Went wrong</dt><dd className={t.wrong ? "bad" : ""}>{num(t.wrong)}</dd><small>{t.retried ? `${plural(t.retried, "step")} tried again` : "no step tried again"}</small></div>
+        <div><dt>Went wrong</dt><dd className={t.wrong ? "bad" : ""}>{num(t.wrong)}</dd><small>{again(t)}</small></div>
         <div><dt>Memory squeezed</dt><dd>{num(t.squeezed)}</dd><small>{t.squeezed === 1 ? "time" : "times"}, to make room</small></div>
       </dl>
       <div className="charts">
         <Chart title="Is it getting more expensive?" answer={trend(d.halves, (s) => s.cost_per_step, cost, "a step", ["It costs more now", "It costs less now"])} d={d} now={now} value={(s) => s.cost_per_step ?? 0} words={(s) => `${cost(s.cost_per_step ?? 0)} a step, ${cost(s.cost)} for ${plural(s.steps, "step")}`} pick={(b) => explore({ ...b.filter, sort: "cost" })} top={cost} />
         <Chart title="Does the cache still help?" answer={trend(d.halves, (s) => s.cached_share, percent, "from the cache", ["It helps more now", "It helps less now"])} d={d} now={now} value={(s) => s.cached_share ?? 0} max={1} words={(s) => (s.cached_share === null ? "nothing was sent" : `${percent(s.cached_share)} of the tokens came from the cache`)} pick={(b) => explore({ ...b.filter, sort: "cached", order: "asc" })} top={percent} />
-        <Chart title="When did things go wrong?" answer={t.wrong ? `${num(t.wrong)} of ${plural(t.steps, "step")}. The red part of a bar.` : "Not in this time."} d={d} now={now} value={(s) => s.steps} part={(s) => s.wrong} tone="wrong" words={(s) => `${plural(s.steps, "step")}, ${s.wrong} went wrong, ${s.retried} tried again`} pick={(b) => explore({ ...b.filter, ...(b.sums.wrong ? { wrong: "1" } : {}) })} top={(n) => plural(n, "step")} />
+        <Chart title="When did things go wrong?" answer={t.wrong ? `${num(t.wrong)} of ${plural(t.steps, "step")}. The red part of a bar.` : "Not in this time."} d={d} now={now} value={(s) => s.steps} part={(s) => s.wrong} tone="wrong" words={(s) => `${plural(s.steps, "step")}, ${s.wrong} went wrong, ${again(s)}`} pick={(b) => explore({ ...b.filter, ...(b.sums.wrong ? { wrong: "1" } : {}) })} top={(n) => plural(n, "step")} />
         <Chart title="Is it getting slower?" answer={trend(d.halves, (s) => s.median, secs, "for a normal step", ["Slower now", "Faster now"])} d={d} now={now} value={(s) => s.p95 ?? 0} part={(s) => s.median ?? 0} tone="slow" words={(s) => (s.median === null ? "still running" : `half of the steps took up to ${secs(s.median)}, 95 of 100 up to ${secs(s.p95 ?? 0)}`)} pick={(b) => explore({ ...b.filter, sort: "took" })} top={secs} note="Dark: the middle one of all steps. Light: 95 of 100 were as fast as this. Simulated seconds." />
       </div>
       <div className="lists">
@@ -98,6 +98,7 @@ function Numbered({ d, explore }: { d: Numbers; explore: (f: Filters) => void })
   );
 }
 
+const again = (s: Sums) => [s.retried && `${plural(s.retried, "step")} tried again`, s.taken_over && `${plural(s.taken_over, "step")} taken over by another worker`].filter(Boolean).join(", ") || "no step tried again";
 const clockWords = (clock: string) => (s: number) => (clock === "sim" ? `${day(s).slice(0, 3)} ${clockTime(s)}` : wallTime(s));
 // Words before numbers. Less than a tenth more or less is "about the same".
 function trend(halves: Numbers["halves"], of: (s: Sums) => number | null, show: (n: number) => string, unit: string, [more, less]: [string, string]): string {

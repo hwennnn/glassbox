@@ -10,7 +10,7 @@ from math import ceil
 from typing import Any
 
 from lab import clock, runs
-from lab.monitor import stepped
+from lab.monitor import alerts, stepped
 from lab.traces import explore, table
 
 Row = dict[str, Any]
@@ -65,20 +65,30 @@ _STEPS, _CALLS = "name = 'step'", "name IN ('model', 'summary')"
 
 
 def _sums(steps: list[Row]) -> Row:
-    marks = [mark for step in steps for mark in json.loads(step["marks"])]
+    """Each row is one try: the part that one worker had in a step. A step that two workers had is still one step."""
+    tries: dict[tuple[str, int], list[Row]] = {}
+    for row in steps:
+        tries.setdefault((row["run_id"], row["step"]), []).append(row)
+    marks = [mark for step in tries.values() for mark in {m for row in step for m in json.loads(row["marks"])}]
     took = sorted(step["duration"] for step in steps if step["duration"] is not None)
     tokens, cost = sum(s["tok_in"] for s in steps), sum(s["cost"] for s in steps)
     return {
-        "steps": len(steps),
+        "steps": len(tries),
         "cost": round(cost, 6),
-        "cost_per_step": round(cost / len(steps), 6) if steps else None,
+        "cost_per_step": round(cost / len(tries), 6) if steps else None,
         "cached_share": round(sum(s["tok_cached"] for s in steps) / tokens, 4) if tokens else None,
-        "wrong": sum(s["bad"] for s in steps),
+        "wrong": sum(any(row["bad"] for row in step) for step in tries.values()),
         "retried": marks.count("retried"),
+        "taken_over": sum(_taken_over(step) for step in tries.values()),
         "squeezed": marks.count("squeezed"),
         "median": part(took, 0.5),
         "p95": part(took, 0.95),
     }
+
+
+def _taken_over(step: list[Row]) -> bool:
+    """Its worker was lost, and another one went on with the same step."""
+    return any({"killed", "frozen"} & set(json.loads(row["marks"])) for row in step) and len(step) > 1
 
 
 def part(ordered: list[float], share: float) -> float | None:
@@ -153,13 +163,15 @@ def workers(conn: sqlite3.Connection) -> list[Row]:
     return out
 
 
-ORDER = ("needs_you", "stuck", "running", "ready", "parked", "failed", "done", "cancelled")
+ORDER = ("needs_you", "abandoned", "stuck", "running", "ready", "parked", "failed", "done", "cancelled")
 
 
 def run_list(conn: sqlite3.Connection) -> Row:
-    """Every run, those that need a person first. "Stuck" is a run that works on while nothing moves (an open alert)."""
+    """Every run, those that need a person first. "Stuck" is a run that works on while nothing moves (an open alert).
+    "Abandoned" is paused in the middle of a step and its worker is dead: a paused run gets no new one."""
     asked = {row["run_id"]: row for row in waiting(conn)}
     stuck = {row["run_id"]: row for row in conn.execute("SELECT * FROM alert WHERE rule = 'stuck' AND over_at IS NULL")}
+    left = {row["id"] for row in conn.execute(f"SELECT id FROM run WHERE {alerts.ABANDONED}")}
     rows = conn.execute(
         "SELECT run.id AS run_id, run.session_id, session.lesson, run.agent, run.goal, run.state, run.step,"
         " run.wait_reason, run.budget_used AS cost, json_extract(run.settings_json, '$.fleet_agent') AS fleet_agent"
@@ -172,10 +184,16 @@ def run_list(conn: sqlite3.Connection) -> Row:
             run["why"] = question["shown"] if question else run["wait_reason"]
             run["waits_real"] = question["waits_real"] if question else None
             run["step"] = question["step"] if question and question["step"] else run["step"]
+        elif run["run_id"] in left:
+            run["state"], run["why"] = "abandoned", "It is paused and its worker is gone. Press Play: another goes on"
         elif run["run_id"] in stuck and run["state"] not in runs.FINAL:
             run["state"], run["why"] = "stuck", stuck[run["run_id"]]["words"]
         else:
             run["why"] = run["wait_reason"]
         out.append(run)
     out.sort(key=lambda run: (ORDER.index(run["state"]), -(run.get("waits_real") or 0)))  # keeps newest first
-    return {"need": sum(run["state"] in ("needs_you", "stuck") for run in out), "runs": out[:200], "all": len(out)}
+    return {
+        "need": sum(run["state"] in ("needs_you", "abandoned", "stuck") for run in out),
+        "runs": out[:200],
+        "all": len(out),
+    }

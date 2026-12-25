@@ -38,6 +38,12 @@ A click on a bar opens Explore with the steps of that bar. The page and Explore 
 
 A guard that never did anything is either not needed or not connected. The list counts the steps where one really did something, told from the events it left (`lab/monitor/stepped.py`).
 
+## What counts as a step
+
+A step that two workers had is one step. Explore has a row for each worker, so it can have more rows than steps, and it says so. The tile *Went wrong* also says how many steps another worker took over.
+
+A run that needs somebody stands on top. That is an open question, a run that goes in circles, or a run that was paused in the middle of a step when its worker died: a paused run gets no new worker until you press Play.
+
 ## Alerts
 
 A rule is a sentence with a number that you can change.
@@ -45,6 +51,7 @@ A rule is a sentence with a number that you can change.
 | Rule | At first | Over when |
 |---|---|---|
 | A run costs more than | $0.05 | its run has ended, and you have seen it |
+| The same bill is paid more than | 1 time | its run has ended, and you have seen it |
 | No progress for some steps in a row | 3 | something new came, or the run ended |
 | A question waits longer than | 2 real minutes | it is answered |
 | Too many steps of a run went wrong | 30 percent | its run has ended, and you have seen it |

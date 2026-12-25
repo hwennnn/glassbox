@@ -40,11 +40,57 @@ def of(lab: Lab, rule: str) -> list[dict]:
 def test_a_bar_and_the_steps_it_opens_are_the_same(lab, played, which):
     page = numbers.monitor(lab.conn, {"clock": which})
     bars = page["chart"]["bars"]
-    assert sum(bar["sums"]["steps"] for bar in bars) == page["total"]["steps"] > 20
+    # A step that began in one bar and was taken over in a later one is in both.
+    assert sum(bar["sums"]["steps"] for bar in bars) >= page["total"]["steps"] > 20
     for bar in bars:
         behind = explore.explore(lab.conn, bar["filter"])["total"]
-        assert behind["steps"] == bar["sums"]["steps"] and behind["bad"] == bar["sums"]["wrong"]
+        assert behind["whole_steps"] == bar["sums"]["steps"] and behind["whole_bad"] == bar["sums"]["wrong"]
         assert behind["cost"] == pytest.approx(bar["sums"]["cost"], abs=1e-5)
+
+
+def test_a_step_that_two_workers_had_is_one_step(lab, played):
+    total = numbers.monitor(lab.conn, {})["total"]
+    real = lab.conn.execute("SELECT count(*) AS n FROM (SELECT DISTINCT run_id, step FROM model_call)").fetchone()["n"]
+    rows = explore.explore(lab.conn, {})["total"]["steps"]
+    assert real <= total["steps"] < rows, "somebody was killed in these runs"
+    assert 0 < total["taken_over"] <= rows - total["steps"]
+    alerts.change(lab.conn, "errors", 0)
+    for alert in of(lab, "errors"):
+        numbered = {r["step"] for r in explore.explore(lab.conn, {"run": alert["run_id"], "limit": "500"})["rows"]}
+        assert f"of {len(numbered)} steps" in alert["words"]
+
+
+def test_a_double_payment_fires_and_one_payment_does_not(lab, played):
+    twice = {
+        game.session_id
+        for game in played.values()
+        if len({(p["reference"], p["amount"]) for p in game.world()["payment"]}) < len(game.world()["payment"])
+    }
+    if not twice:
+        twice = {play_into(lab.supervisor, (3, 2))[3, 2].session_id}
+        table.catch_up(lab.conn)
+    found = of(lab, "twice")
+    assert {a["session_id"] for a in found} == twice
+    assert all(a["state"] == "fired" and "was paid 2 times" in a["words"] for a in found)
+
+
+def test_a_paused_run_with_a_dead_worker_needs_somebody(lab, played):
+    game = lab.begin(Task(shop.pay_goal(821, "Dockside Paper", "1.00")), pace_ms=80)
+    [run_id] = game.run_ids
+    game.until_rest(watch=lambda: runs.get(lab.conn, run_id).state == "running")
+    before = numbers.run_list(lab.conn)["need"]
+    lab.conn.execute("UPDATE run SET pause_mode = 'paused' WHERE id = ?", (run_id,))
+    assert numbers.run_list(lab.conn)["need"] == before, "paused with a living worker is only paused"
+    lab.supervisor.signal_worker(run_id, "kill")
+    deadline = time.monotonic() + 10
+    while numbers.workers(lab.conn) and time.monotonic() < deadline:
+        lab.supervisor.tick()
+    listed = numbers.run_list(lab.conn)
+    assert listed["need"] == alerts.need(lab.conn) == before + 1
+    assert run_id in {r["run_id"] for r in listed["runs"][: listed["need"]] if r["state"] == "abandoned"}
+    lab.conn.execute("UPDATE run SET pause_mode = 'play' WHERE id = ?", (run_id,))
+    game.until_rest()
+    assert numbers.run_list(lab.conn)["need"] == before
 
 
 def test_a_protection_is_counted_by_the_steps_that_explore_shows(lab, played):

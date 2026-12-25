@@ -39,7 +39,7 @@ def start(conn: sqlite3.Connection, agents: int, workers: int, greedy: bool, at_
     if busy(conn):
         raise ValueError("a fleet is at work. Stop it first, or wait until it is done")
     # One agent alone asks for many jobs, and it is the first in the line.
-    names = [GREEDY] * max(6, agents * 2 // 3) if greedy else []
+    names = [GREEDY] * greedy_jobs(agents) if greedy else []
     names += [f"Agent {n + 1}" for n in range(agents - bool(greedy))]
     session = runs.create_session(conn, settings={"pace_ms": pace})
     client.world(conn, session.id, "seed", {"suppliers": shop.SUPPLIERS})
@@ -54,6 +54,10 @@ def start(conn: sqlite3.Connection, agents: int, workers: int, greedy: bool, at_
             checks = [shop.paid(first + n, 500) for n in range(BILLS)]
             runs.create(conn, session.id, goal, acceptance=checks, budget_limit=0.5, settings={"fleet_agent": name})
     return {"session_id": session.id}
+
+
+def greedy_jobs(agents: int) -> int:
+    return max(6, agents * 2 // 3)  # the Fleet page says the same number before the start
 
 
 def newest(conn: sqlite3.Connection) -> str | None:
@@ -234,12 +238,19 @@ def _short(conn: sqlite3.Connection, fleet: Row) -> Row:
     """One line to compare with the others. The greedy one is left out: the question is what the rest waited."""
     jobs = _jobs(conn, fleet["session_id"])
     waits = [a["wait"] for a in agents(jobs) if a["agent"] != GREEDY and a["wait"] is not None]
-    places = "SELECT count(*) AS n, count(to_real) AS killed FROM fleet_place WHERE session_id = ?"
-    workers = conn.execute(places, (fleet["session_id"],)).fetchone()
+    places = "SELECT from_real, to_real FROM fleet_place WHERE session_id = ?"
+    workers = conn.execute(places, (fleet["session_id"],)).fetchall()
+    # Never more than this many at once. A place that was added after a kill is not one more worker.
+    at_once = max(
+        sum(w["from_real"] <= now["from_real"] < (w["to_real"] or float("inf")) for w in workers) for now in workers
+    )
     return {
         **fleet,
-        "workers": workers["n"],
-        "killed": workers["killed"],  # with fewer workers everybody waits longer, limit or not
+        "workers": at_once,
+        "added": sum(w["from_real"] > fleet["at_real"] for w in workers),
+        "killed": sum(
+            w["to_real"] is not None for w in workers
+        ),  # with fewer workers everybody waits longer, limit or not
         "whole": all(job["state"] == "done" for job in jobs),
         "mean": sum(waits) / len(waits) if waits else None,
         "longest": max(waits, default=None),

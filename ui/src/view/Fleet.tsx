@@ -7,6 +7,7 @@ import { useLab, useTrace } from "./context.ts";
 
 type Running = Extract<FleetPage, { places: unknown }>;
 const GREEDY = "Greedy";
+const greedyJobs = (agents: number) => Math.max(6, Math.floor((agents * 2) / 3)); // as in lab/monitor/fleet.py
 const short = (agent: string) => (agent === GREEDY ? "G" : agent.replace("Agent ", ""));
 
 // Many agents on a few workers. One lane for each worker, one block for each job it had in its hands.
@@ -21,7 +22,7 @@ export function Fleet() {
   return (
     <div className="page fleet">
       <Start d={d} busy={busy} does={does} />
-      {!d.fleet ? <Empty title="No fleet has run yet.">Each agent has a job: four small payments. There are fewer workers than jobs, so somebody has to wait. Press Start, and then kill a worker.</Empty> : <Now d={d} does={does} />}
+      {!d.fleet ? <Empty title="No fleet has run yet.">A job is four small payments. There are fewer workers than jobs, so somebody has to wait. Press Start, and then kill a worker.</Empty> : <Now d={d} does={does} />}
     </div>
   );
 }
@@ -35,6 +36,7 @@ function Start({ d, busy, does }: { d: FleetPage; busy: boolean; does: (say: str
       <label>Workers <input type="range" min={1} max={d.most} value={workers} disabled={busy} onChange={(e) => setWorkers(Number(e.target.value))} /><b>{workers}</b></label>
       {!busy && <Switch on={greedy} set={setGreedy}>One is greedy</Switch>}
       <Switch on={limit} set={flip}>One job of an agent at a time</Switch>
+      {!busy && <span className="soft">{greedy ? `${plural(agents - 1, "agent")} with one job each, and one greedy agent with ${greedyJobs(agents)}: ${agents - 1 + greedyJobs(agents)} jobs.` : `${plural(agents, "agent")} with one job each.`}</span>}
       <span className="grow" />
       {busy ? <button className="btn line" onClick={() => does("Stopping the fleet", watching.stopFleet)}>Stop</button> : <button className="btn pri" onClick={() => does("Starting the fleet", () => watching.startFleet(agents, workers, greedy, limit ? 1 : 0))}>Start {agents} agents</button>}
     </div>
@@ -59,8 +61,8 @@ function Now({ d, does }: { d: Running; does: (say: string, work: () => Promise<
         <section>
           <h2>Does the limit help?</h2>
           <p className="soft">Your last fleets. Start the same one with the limit and without it, and kill nobody: fewer workers make everybody wait.</p>
-          <table className="grid"><thead><tr><th scope="col">Started</th><th scope="col">Limit</th><th scope="col" className="num">Agents</th><th scope="col" className="num">Workers</th><th scope="col" className="num">Others waited</th><th scope="col" className="num">At most</th></tr></thead>
-            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}{e.killed ? `, ${e.killed} killed` : ""}</td><td className="num">{e.mean === null ? "" : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole ? "" : ", not all done"}</td></tr>)}</tbody>
+          <table className="grid"><thead><tr><th scope="col">Started</th><th scope="col">Limit</th><th scope="col" className="num">Agents</th><th scope="col" className="num">Workers at once</th><th scope="col" className="num">Others waited</th><th scope="col" className="num">At most</th></tr></thead>
+            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}{e.killed ? `, ${e.killed} killed` : ""}{e.added ? `, ${e.added} added` : ""}</td><td className="num">{e.mean === null ? "" : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole ? "" : ", not all done"}</td></tr>)}</tbody>
           </table>
         </section>
       </div>
@@ -80,7 +82,7 @@ function Lanes({ d, does }: { d: Running; does: (say: string, work: () => Promis
   const say = (b: Block) => `${agentOf.get(b.run_id)}, run ${b.run_id}, in the hands of worker ${b.place} for ${secs((b.end ?? d.until) - b.begin!)}${killed(b) ? ". Then the worker was killed" : b.end ? "" : ", still at work"}`;
   const step = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find((s) => long / s <= 8) ?? 1200;
   return (
-    <figure className="lanes">
+    <figure className="fleet-lanes">
       <figcaption><h2>Who works for whom?</h2><p aria-live="polite">{on ? say(on) : moves.length ? "A line shows a job that lost its worker, and who took it over once the lease had run out." : "Each block is one job. Kill a worker and watch its job move."}</p>{d.busy && d.places.filter((p) => !p.to_real).length < d.most && <button className="btn line" onClick={() => does("Adding a worker", watching.addWorker)}>Add a worker</button>}</figcaption>
       <div className="lane-names">{d.places.map((p) => <div key={p.n} data-dead={p.to_real ? "" : undefined}><span>Worker {p.n}</span>{p.to_real ? <small className="bad">killed</small> : d.busy && <button className="btn line" onClick={() => does("Killing the worker", () => watching.killWorker(p.n))} aria-label={`Kill worker ${p.n}`}>Kill</button>}</div>)}</div>
       <div className="lane-box" onMouseLeave={() => setOn(null)}>

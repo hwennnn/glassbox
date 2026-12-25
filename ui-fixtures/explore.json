@@ -44,6 +44,8 @@
  "next": "[1774861384.8019083, 420]",
  "total": {
   "steps": 69,
+  "whole_steps": 64,
+  "whole_bad": 4,
   "runs": 5,
   "cost": 0.242402,
   "tok_in": 164644,

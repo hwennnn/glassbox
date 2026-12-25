@@ -54,7 +54,9 @@ def explore(conn: sqlite3.Connection, query: dict[str, str]) -> Row:
     rows, after = _page(conn, where, query)
     sums = _one(
         conn,
-        "SELECT count(*) AS steps, count(DISTINCT run_id) AS runs, coalesce(sum(cost), 0) AS cost,"
+        "SELECT count(*) AS steps, count(DISTINCT run_id || '/' || step) AS whole_steps,"
+        " count(DISTINCT CASE WHEN bad THEN run_id || '/' || step END) AS whole_bad,"
+        " count(DISTINCT run_id) AS runs, coalesce(sum(cost), 0) AS cost,"
         " coalesce(sum(tok_in), 0) AS tok_in, coalesce(sum(tok_cached), 0) AS tok_cached,"
         " coalesce(sum(bad), 0) AS bad FROM span",
         where,
