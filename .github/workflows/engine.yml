@@ -1,0 +1,87 @@
+name: engine
+
+# The Python side: lint and types once, and the tests in eight parts, side by side.
+# The jobs run only when the repository is public, or when somebody starts them by hand:
+# in a private one every minute costs money. A draft runs nothing.
+# docs/ is here because tests/test_docs.py compares each quoted block with the code and with a run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lab/**"
+      - "tests/**"
+      - "docs/**"
+      - "README.md"
+      - "ui-fixtures/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/engine.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "lab/**"
+      - "tests/**"
+      - "docs/**"
+      - "README.md"
+      - "ui-fixtures/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the older run. Every commit on main keeps its own.
+# Drafts have a group of their own, so that a skipped draft run does not cancel the real one
+# that starts in the same second when the pull request is marked ready.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-${{ github.event.pull_request.draft || false }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || !github.event.repository.private)
+      && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check .
+      - name: Types
+        run: uv run mypy
+
+  test:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || !github.event.repository.private)
+      && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: test (${{ matrix.part }} of 8)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The slowest tests are printed, so that a part that grows shows why.
+      - name: Test
+        run: uv run pytest --shard ${{ matrix.part }}/8 --durations=10

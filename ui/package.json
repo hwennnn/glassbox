@@ -1,0 +1,28 @@
+{
+  "name": "glassbox-ui",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "types": "tsc --noEmit",
+    "test": "node --test --test-timeout=20000 'tests/*.test.ts'",
+    "e2e": "vite build && node --test --test-timeout=60000 tests/browser.e2e.ts",
+    "e2e:real": "vite build && node --test --test-concurrency=1 --test-timeout=110000 tests/real.e2e.ts tests/buttons.e2e.ts tests/cockpit.e2e.ts tests/monitor.e2e.ts tests/playground.e2e.ts",
+    "fixture": "node fixtures/server.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

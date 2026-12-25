@@ -1,0 +1,47 @@
+/* The stress page: one sentence, two buttons, one table. Words carry the result, a small mark repeats it. */
+.stress > * { max-width: 1080px; }
+.stress h1 { font-size: 21px; line-height: 1.35; max-width: 34em; }
+.stress-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 30px; margin-bottom: 18px; }
+.stress progress { width: 200px; height: 6px; accent-color: var(--accent); }
+.stress .holes { background: var(--sunk); border-radius: 8px; padding: 11px 14px; margin-bottom: 18px; }
+.stress .holes p { margin-top: 5px; color: var(--soft); line-height: 1.5; }
+.stress .holes.new { background: var(--bad-bg); }
+.stress .holes.new > b { color: var(--bad); }
+.stress table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 18px; }
+.stress th, .stress td { text-align: left; font-weight: 400; vertical-align: top; }
+.stress .cell small.narrow { display: none; }
+.stress thead th { position: sticky; top: -18px; z-index: 1; background: var(--panel); color: var(--soft); font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.stress thead th:first-child { width: 34%; }
+.stress .group th { font-weight: 600; padding: 20px 10px 6px; }
+.stress tbody tr:not(.group, .more) > * { border-top: 1px solid var(--line); padding: 3px 0; }
+.stress tr.group + tr > * { border-top: 0 !important; }
+.stress th > button { display: flex; gap: 9px; width: 100%; padding: 6px 10px; border-radius: 6px; line-height: 1.4; }
+.stress .group small { color: var(--faint); font-weight: 400; }
+.stress th > button small { display: block; color: var(--faint); font-size: 12px; }
+.stress th > button svg { flex: none; margin-top: 6px; color: var(--faint); }
+.stress th > button[aria-expanded="true"] svg { transform: rotate(90deg); }
+.stress th > button:hover, .stress button.cell:hover { background: var(--hover); }
+.stress .cell { display: block; position: relative; width: 100%; padding: 6px 10px 6px 26px; border-radius: 6px; line-height: 1.4; overflow-wrap: anywhere; }
+.stress .cell b { display: block; font-weight: 400; }
+.stress .cell small { display: block; color: var(--faint); font-size: 12px; }
+.stress .cell::before { position: absolute; left: 9px; font-weight: 600; }
+.stress .cell.fine::before { content: "✓"; color: var(--good); }
+.stress .cell.harm::before { content: "✕"; color: var(--warn); }
+.stress .cell.harm b { font-weight: 600; }
+.stress .cell.harm[data-side="on"]::before, .stress .cell.harm[data-side="on"] b { color: var(--bad); }
+.stress .cell.unsure::before { content: "?"; color: var(--warn); }
+.stress .cell.none { color: var(--faint); }
+.stress-more { background: var(--sunk); border-radius: 8px; padding: 13px 16px; margin: 3px 0 12px; }
+.stress-more dl { display: grid; grid-template-columns: 130px 1fr; gap: 7px 12px; margin: 10px 0 13px; line-height: 1.5; }
+.stress-more dt { color: var(--soft); }
+.stress-more li + li { margin-top: 3px; }
+.stress-more small { color: var(--soft); }
+.stress-note { background: var(--sunk); gap: 14px; }
+@media (max-width: 760px) {
+  .stress thead { display: none; }
+  .stress table, .stress tbody, .stress tr, .stress tbody th, .stress td { display: block; width: auto; }
+  .stress tbody tr:not(.group, .more) > td { border-top: 0; }
+  .stress .cell small.narrow { display: block; }
+  .stress-more dl { grid-template-columns: 1fr; gap: 2px; }
+  .stress-more dd { margin-bottom: 7px; }
+}

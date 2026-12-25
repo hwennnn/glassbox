@@ -1,0 +1,16 @@
+name: Question
+description: Ask how something works.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [docs](https://hwennnn.github.io/glassbox/docs) may answer it already.
+        This page is public. Do not paste an API key.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Name the lesson or the page you were reading.
+    validations:
+      required: true

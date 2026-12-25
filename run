@@ -1,0 +1,16 @@
+#!/bin/sh
+# Start everything: the server, the services and the workers. Ctrl-C stops all of it.
+set -e
+cd "$(dirname "$0")"
+command -v uv >/dev/null || { echo "Glassbox needs uv: https://docs.astral.sh/uv/"; exit 1; }
+uv sync --quiet --no-dev --inexact
+if [ -f ui/package.json ]; then
+  if ! command -v npm >/dev/null; then
+    echo "npm is missing, so the UI is not built. The API works."
+  elif [ ! -f ui/dist/index.html ] || [ -n "$(find ui/src ui/index.html ui/package.json -newer ui/dist/index.html 2>/dev/null | head -1)" ]; then
+    echo "Building the UI"
+    (cd ui && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; } && npm run build --silent)
+  fi
+fi
+# exec, so that Ctrl-C and kill reach the server itself, which stops its children.
+exec .venv/bin/python -m lab.server "$@"

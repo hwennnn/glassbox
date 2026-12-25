@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* One accent on a neutral base: the blue of the app (ui/src/styles/tokens.css). */
+:root {
+  --color-fd-primary: #1a52e0;
+  --color-fd-primary-foreground: hsl(0, 0%, 100%);
+  --color-fd-ring: #1f5eff;
+}
+
+.dark {
+  --color-fd-primary: #92b2ff;
+  --color-fd-primary-foreground: #0c0e11;
+  --color-fd-ring: #7ba2ff;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Mermaid diagrams sit on a quiet card. */
+.glassbox-mermaid {
+  display: block;
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  background: var(--color-fd-card);
+  overflow-x: auto;
+}
+
+.glassbox-mermaid svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Samples are short and tested: show each one whole, not in a 600px scroll box. */
+figure .fd-scroll-container {
+  max-height: none;
+}
+
+/* Landing page. */
+.glassbox-hero-code .fd-scroll-container {
+  font-size: 0.75rem;
+}
+
+.glassbox-hero-glow {
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklab, var(--color-fd-primary) 16%, transparent), transparent 70%);
+}
+
+.glassbox-grid-bg {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-fd-border) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-fd-border) 70%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+}

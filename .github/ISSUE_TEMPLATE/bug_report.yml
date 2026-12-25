@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not do what the app or the docs say.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. A security problem does not go here.
+        Report it privately, as SECURITY.md says.
+
+        Do not paste an API key.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw. A screenshot helps. So does the text of the trace.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Name the page or the lesson if one says so.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to see it again
+      description: The lesson, the variant, and what you pressed. Or a command, such as `uv run python -m lab.lessons run 3 1 --full`.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit
+      description: "`git rev-parse --short HEAD`"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer and browser
+      placeholder: macOS 26, Chrome
+    validations:
+      required: true
