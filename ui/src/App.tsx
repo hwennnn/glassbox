@@ -52,11 +52,13 @@ export function App() {
 
   const list = lessons.data?.lessons ?? [];
   const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
-  const startLesson: Lab["startLesson"] = (id, guards, settings) =>
+  const startLesson: Lab["startLesson"] = (id, variant, guards) =>
     act("Starting the lesson", async () => {
-      const made = await api.start(id, guards, settings);
-      const view = list.find((l) => l.id === id)?.view ?? "run";
-      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined });
+      const next = list.find((l) => l.id === id);
+      const v = variant ?? Math.max(0, next?.variants.findIndex((x) => !x.guards_off.length) ?? 0);
+      const made = await api.start(id, v, guards);
+      const view = next?.view ?? "run";
+      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined, v: String(v) });
     });
 
   const runs = snap.session?.runs ?? [];

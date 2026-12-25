@@ -14,7 +14,7 @@ class Owner:
     def __init__(self, play: Any):
         self.play, self.conn = play, play.conn
         self.ctx = Ctx(play.conn, runs.get_session(play.conn, play.session_id))
-        self.chat = self.ctx.row("SELECT * FROM chat WHERE session_id=? ORDER BY rowid LIMIT 1", play.session_id)
+        self.chat = chat.of_agent(self.ctx, runs.get(play.conn, play.run_ids[0]).agent)
 
     def say(self, text: str) -> None:
         api.say(self.ctx, self.chat, text)

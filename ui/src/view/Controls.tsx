@@ -52,9 +52,9 @@ function Status() {
   if (!r) return <>There is no run in this session yet.</>;
   const next = r.state === "needs_you" ? "It waits for your answer in the chat."
     : r.state === "parked" ? `${r.wait_reason ?? "It waits"}${r.wake_at ? `, wakes ${dayTime(r.wake_at)}` : ""}. No worker and no tokens are used.`
-    : r.state === "ready" && r.step === 0 ? "Nothing has run yet. Press Play or Next step."
+    : r.state === "ready" && !run.steps.length ? "Nothing has run yet. Press Play or Next step."
     : r.pause_mode !== "play" && r.state === "running" ? "Paused." : "";
-  return <><b>{runWord(r)}</b>{r.step > 0 && `, step ${r.step}`}. {next}{r.lease_owner && ` Worker ${r.lease_owner}, lease generation ${r.lease_gen}.`}{snap.session!.faults.some((f) => f.times_left) && ` ${snap.session!.faults.filter((f) => f.times_left).length} fault armed.`}</>;
+  return <><b>{runWord(r)}</b>{run.steps.length > 0 && `, step ${r.step}`}. {next}{r.lease_owner && ` Worker ${r.lease_owner}, lease generation ${r.lease_gen}.`}{snap.session!.faults.some((f) => f.times_left) && ` ${snap.session!.faults.filter((f) => f.times_left).length} fault armed.`}</>;
 }
 
 function Clock() {
@@ -69,6 +69,7 @@ function Clock() {
           <button onClick={go("Moving the clock", { seconds: 360 }, close)}><b>6 minutes</b><span>Longer than a lease and a 5-minute cache entry.</span></button>
           <button onClick={go("Moving the clock", { seconds: 3600 }, close)}><b>1 hour</b><span>Timers inside the hour go off.</span></button>
           <button onClick={go("Moving the clock", { seconds: 90000 }, close)}><b>25 hours</b><span>The bank forgets its idempotency keys after 24.</span></button>
+          <button onClick={go("Moving the clock", { seconds: 259200 }, close)}><b>3 days</b><span>Mail arrives, nightly timers go off.</span></button>
         </div>
       )}
     </Menu>
@@ -93,7 +94,7 @@ function Faults() {
 }
 
 function Guards({ session, off }: { session: Session; off: number }) {
-  const { startLesson, lesson, catalog } = useLab();
+  const { startLesson, lesson, catalog, route } = useLab();
   const [draft, setDraft] = useState(session.guards);
   const changed = Object.keys(draft).filter((g) => draft[g] !== session.guards[g]);
   const mine = new Set(lesson?.guards ?? []);
@@ -108,7 +109,7 @@ function Guards({ session, off }: { session: Session; off: number }) {
               <label key={g} className="check"><input type="checkbox" checked={draft[g]} onChange={(e) => setDraft({ ...draft, [g]: e.target.checked })} /><span><b>{words(g)}</b>{mine.has(g) && <em> this lesson</em>}{changed.includes(g) && <em className="warnt"> changed</em>}<small>{catalog?.guards[g]}</small></span></label>
             ))}
           </fieldset>
-          <button className="main" disabled={!changed.length} onClick={() => { close(); void startLesson(session.lesson, draft); }}>Start again with these guards</button>
+          <button className="main" disabled={!changed.length} onClick={() => { close(); void startLesson(session.lesson, Number(route.v ?? 0), draft); }}>Start again with these guards</button>
         </div>
       )}
     </Menu>

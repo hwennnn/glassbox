@@ -81,7 +81,8 @@ def _fault(call: Call, service: str, action: str) -> tuple[str | None, dict[str,
     if service == "world":
         return None, {}
     for point in faults.SERVICE_FAULTS:
-        match = faults.take(call.lab, call.session, point, {"service": service, "action": action})
+        facts = {"service": service, "action": action, "run": (call.op_id or "").split(":")[0]}
+        match = faults.take(call.lab, call.session, point, facts)
         if match is not None:
             words = f"{service} {action}: {faults.SERVICE_FAULTS[point]}"
             run, step = (call.op_id or "").split(":")[:2] if call.op_id else (None, None)

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client.ts";
-import type { Approval, LabEvent, RunStateAt, Variant, WorldRow } from "../api/types.ts";
+import type { Approval, LabEvent, RunRow, RunStateAt, Variant, WorldRow } from "../api/types.ts";
 import { bytes, clockTime, cost, dayTime, money, plural, show } from "../lib/format.ts";
 import { twiceIn, worldAt } from "../lib/derive.ts";
-import { TO_DO } from "../lib/guides.ts";
+import { SAY, TO_DO } from "../lib/guides.ts";
 import { useLoad, useStored } from "../lib/hooks.ts";
 import { Empty, Failed, Section } from "./bits.tsx";
 import { useLab } from "./context.ts";
@@ -24,22 +24,26 @@ export function WorldSide() {
 }
 
 function Guide() {
-  const { lesson, snap, startLesson } = useLab();
+  const { lesson, snap, startLesson, route, run, act, at } = useLab();
   const [open, setOpen] = useStored("guide", "open");
   if (!lesson) return null;
   const off = Object.entries(snap.session!.guards).flatMap(([g, on]) => (on ? [] : [g])).sort().join();
-  const guards = (v: Variant) => Object.fromEntries(v.guards_off.map((g) => [g, false]));
+  const same = (v: Variant) => [...v.guards_off].sort().join() === off;
+  // The address keeps which variant was started. Two of them can have the same guards and other faults.
+  const now = route.v !== undefined && lesson.variants[Number(route.v)] ? Number(route.v) : lesson.variants.findIndex(same);
+  const say = SAY[lesson.n] ?? [];
   return (
     <details className="guide" open={open === "open"} onToggle={(e) => setOpen(e.currentTarget.open ? "open" : "closed")}>
       <summary><b>{lesson.title}.</b> <span className="dim">{lesson.one_line}</span></summary>
       <dl>
         <dt>Do</dt><dd><ol>{(TO_DO[lesson.n] ?? ["Press Play."]).map((t) => <li key={t}>{t}</li>)}</ol></dd>
+        {say.length > 0 && <><dt>Say</dt><dd className="phrases">{say.map((t) => <button key={t} disabled={at !== null || !run} title={`Send it as the owner: ${t}`} onClick={() => void act("Sending the message", () => api.message(snap.session!.id, run!.run.id, t))}>{t}</button>)}</dd></>}
         <dt>Watch</dt><dd><ul>{lesson.look_at.map((t) => <li key={t}>{t}</li>)}</ul></dd>
         {(lesson.variants.length > 1 || off) && <>
           <dt>Then</dt>
-          <dd><ul>{lesson.variants.map((v) => {
-            const here = [...v.guards_off].sort().join() === off;
-            return <li key={v.name}>{here ? <b>{v.name}, now</b> : <button className="textb" onClick={() => void startLesson(lesson.id, guards(v), v.settings)}>{v.guards_off.length ? `Now switch the guard off: ${v.name}` : `Start again: ${v.name}`}</button>}{v.expect && ` ${v.expect}`}</li>;
+          <dd><ul>{lesson.variants.map((v, i) => {
+            const here = i === now && same(v);
+            return <li key={v.name}>{here ? <b>{v.name}, now</b> : <button className="textb" onClick={() => void startLesson(lesson.id, i)}>{v.guards_off.length ? `Now switch the guard off: ${v.name}` : `Start again: ${v.name}`}</button>}{v.expect && ` ${v.expect}`}</li>;
           })}</ul></dd></>}
       </dl>
     </details>
@@ -66,7 +70,7 @@ function Chat() {
   const box = useRef<HTMLDivElement>(null);
   const end = at ?? Infinity;
   const asks = useMemo(() => Object.values(snap.runs).flatMap((r) => r.approvals).filter((a) => atSim === null || a.at_sim <= atSim), [snap.runs, atSim]);
-  const rows = useMemo(() => talkOf(snap.events.filter((e) => e.seq <= end), snap.world?.mail.filter((m) => atSim === null || m.at_sim <= atSim) ?? [], asks), [snap.events, snap.world, asks, end, atSim]);
+  const rows = useMemo(() => talkOf(snap.events.filter((e) => e.seq <= end), snap.world?.mail.filter((m) => atSim === null || m.at_sim <= atSim) ?? [], asks, snap.session!.runs), [snap.events, snap.world, asks, end, atSim, snap.session]);
   const waiting = asks.filter((a) => a.state === "open").length;
   // Stay at the newest message. The full text of a message is read after its row is there, so watch the height.
   useEffect(() => {
@@ -100,8 +104,9 @@ type Line = { key: string; at: number; who: string; text: string; by?: string; r
 type Talk = Line | { key: string; at: number; ask: Approval };
 // The conversation is not a table of its own: it is what the owner said, what the bot sent, and what the
 // agent mailed to the owner.
-function talkOf(events: LabEvent[], mail: WorldRow[], asks: Approval[]): Talk[] {
-  const out: Talk[] = [];
+function talkOf(events: LabEvent[], mail: WorldRow[], asks: Approval[], runs: RunRow[]): Talk[] {
+  // A fork was given the same task, so it is shown for the first life of a run only.
+  const out: Talk[] = runs.filter((r) => r.goal && !r.parent_run_id).map((r) => ({ key: `goal ${r.id}`, at: 0, who: "You", by: `the task of ${r.agent}`, text: r.goal, run_id: null, step: null }));
   for (const e of events) {
     const base = { key: `e${e.seq}`, at: e.at_sim, run_id: e.run_id, step: e.step };
     const early = e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary);

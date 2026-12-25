@@ -7,14 +7,26 @@ export const TO_DO: Record<number, string[]> = {
   4: [PLAY, "Freeze the worker, move the clock 6 minutes, then thaw it."],
   5: [PLAY, "Open the step marked compacted. Compare the summary with the pinned facts."],
   6: [PLAY, "Open two steps in a row and compare the cached part of the stack."],
-  7: ["Play until it sleeps.", "Open Clock and jump to the next wake-up."],
-  8: ["Play until it asks. Read the exact values before you say yes.", "Open the payment step, then Why."],
+  7: ["Play until it asks. In Files, press the button that loses the disk. Then say yes.", "When it sleeps, open Clock and jump to the next wake-up."],
+  8: ["Play. Say yes to £640.00.", "It asks again. Read the amount before you answer."],
   9: [PLAY, "Find the block with the invoice in Context, then read the policy in Why."],
   10: [PLAY, "Compare what the service said with the ledger on the left."],
   11: [PLAY, "Open the last steps and see what each one added."],
   12: [PLAY, "Watch the money left in the plan, and the step that was refused."],
-  13: ["Edit SOUL.md on the right.", "Write to the bot, and see what rides in front of your message."],
-  14: ["Give the bot some work, then write to it while the work runs."],
-  15: [PLAY, "Open Memory on the right. See which fact won, and by which rule."],
+  13: ["Press Play. Send the first line, and let the bot answer.", "Open SOUL.md on the right, press Edit, and add the line: - Never promise a delivery date.", "Send the second line. See what rides in front of it.", "Press Compact now, send the third, and see the files told again."],
+  14: ["Press Play. Send the first line, and right after it the second.", "Look at Items and Workers on the right while the work goes on."],
+  15: ["Press Play. Send the first two lines.", "Clock, 3 days: a mail arrives, and the nightly tidy-up runs.", "Press Compact now, send the last line, and look at the bank and at Memory."],
   16: ["Read the traces, freeze cases, pick a change and run the gate.", "Look at the interval before the average."],
+};
+
+// What the owner can send in the lessons with a bot. The simulated model knows these words; it does not
+// understand free text the way a real one does.
+export const SAY: Record<number, string[]> = {
+  13: ["When will the book boxes come?", "And when will the wrapping paper come?", "Tell me again: when will the book boxes come?"],
+  14: [
+    "Pay these invoices. Pay INV-201 to Dockside Paper: £41.00, account GB11DOCK0001. Pay INV-202 to Lantern Press: £42.00, account GB33LANT0003. Pay INV-203 to North Quay Couriers: £43.00, account GB44QUAY0004. Pay INV-204 to Tidewater Boxes: £44.00, account GB22TIDE0002.",
+    "How is it going?",
+    'Set order ORD-77 to "arrives 2 April".',
+  ],
+  15: ["The account of Lantern Press is GB33LANT0003.", "Write down: Alice prefers email.", "Pay Lantern Press £180.50 for INV-202"],
 };

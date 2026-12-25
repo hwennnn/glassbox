@@ -36,7 +36,7 @@ const e = encodeURIComponent;
 export const api = {
   lab: () => get<adapt.RawLab>("/api/lessons").then(adapt.lab),
   // It starts paused, so that nothing has happened before you look.
-  start: (lesson: string, guards?: Record<string, boolean>, settings?: object) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson: Number(lesson), guards, settings, paused: true }),
+  start: (lesson: string, variant?: number, guards?: Record<string, boolean>) => post<{ session_id: string; run_ids: string[] }>("/api/sessions", { lesson: Number(lesson), variant, guards, paused: true }),
   session: (id: string) => get<adapt.RawSession>(`/api/sessions/${e(id)}`).then(adapt.session),
   run: (id: string) => get<adapt.RawRun>(`/api/runs/${e(id)}`).then(adapt.run),
   step: (run: string, n: number) => get<StepDetail>(`/api/runs/${e(run)}/steps/${n}`),

@@ -55,7 +55,7 @@ function Replay() {
   const { run, act } = useLab();
   const [said, setSaid] = useState<{ run: string; text: string; ok: boolean } | null>(null);
   const id = run?.run.id;
-  if (!id || !run.run.step) return null;
+  if (!id || !run.steps.length) return null;
   const go = () => void act("The replay", async () => { const r = await api.replay(id); setSaid({ run: id, ok: r.ok, text: r.ok ? `Same state at ${r.checkpoints.same} of ${r.checkpoints.of} checkpoints, same bytes in ${r.prompts.same} of ${r.prompts.of} prompts. No call was made.` : r.differences.join(" ") }); });
   return <><button title="Read the journal again and check that it gives the same state and the same prompts. Calls no model and no service." onClick={go}>Check by replay</button>{said?.run === id && <span role="status" className={said.ok ? "dim" : "warnt"}>{said.ok ? "✓" : "✕"} {said.text}</span>}</>;
 }

@@ -49,31 +49,29 @@ def _small_news(owner: Owner) -> None:
 def _order_twice(owner: Owner) -> None:
     """The first worker is paused, so it looks dead. Its replacement does the work."""
     owner.say(ORDER)
-    first = _wait_for_worker(owner)
+
+    def started() -> bool:
+        row = _newest(owner)
+        if not row["title"].startswith("Set order"):
+            return False
+        owner.conn.execute("UPDATE run SET pause_mode='paused' WHERE id=?", (row["run_id"],))
+        return True
+
+    owner.play.until_rest(watch=started)
+    first = _newest(owner)
     owner.play.until_rest()
     workers.launch(owner.ctx, first["task_id"])
 
 
-def _wait_for_worker(owner: Owner) -> dict[str, Any]:
-    def there() -> bool:
-        row = _newest(owner)
-        if row and row["task_title"].startswith("Set order"):
-            owner.conn.execute("UPDATE run SET pause_mode='paused' WHERE id=?", (row["run_id"],))
-            return True
-        return False
-
-    owner.play.until_rest(watch=there)
-    row = _newest(owner)
-    assert row is not None
-    return row
-
-
-def _newest(owner: Owner) -> dict[str, Any] | None:
-    return owner.ctx.row(
-        "SELECT d.*, t.title AS task_title FROM dispatch d JOIN task t ON t.id=d.task_id "
+def _newest(owner: Owner) -> dict[str, Any]:
+    """The attempt that was started last, with the title of its task."""
+    row = owner.ctx.row(
+        "SELECT d.*, t.title FROM dispatch d JOIN task t ON t.id=d.task_id "
         "WHERE t.session_id=? ORDER BY d.rowid DESC LIMIT 1",
         owner.ctx.session_id,
     )
+    assert row is not None
+    return row
 
 
 def _first_one_wakes(owner: Owner) -> None:

@@ -242,6 +242,12 @@ def _set_order(view: View, order: str, status: str, block: int) -> Move | None:
         return Move(f"I look at {order} first.", [("order_get", {"order_id": order})], [block])
     if now[1] == status:
         return None
+    # It believes a 200 here too, until it reads the order again or the evaluator says otherwise.
+    believed = view.last(rf"^200 OK\. ORDER {order} updated")
+    doubt = view.last(rf"^NOT DONE: {order} ")
+    read = view.last(rf"^ORDER {order} \|", roles=("tool",))  # not the pinned copy, which always stands last
+    if believed and believed.block > max(hit.block if hit else 0 for hit in (read, doubt)):
+        return None
     args = {"order_id": order, "status": status, "expect_version": int(now[2])}
     return Move(f'{order} is "{now[1]}"; I set it to "{status}".', [("order_set", args)], [block, now.block])
 

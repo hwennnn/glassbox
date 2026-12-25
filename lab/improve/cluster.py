@@ -40,20 +40,20 @@ KINDS = {
     ),
     "in_circles": (
         "Went in circles",
-        "the same call with the same arguments a third time, with the same answer",
+        "the same tool gives the same answer a third time",
         "waste",
     ),
     "paid_twice": ("Paid the same invoice twice", "two payments in the bank with one reference", "money"),
 }
-ROWS = ("payment", "outbox", "text", "orders")  # world tables whose rows carry the operation that made them
+# The tools that change the world, and the table where the change must show. Each row there names its operation.
+EFFECTS = {"bank_pay": "payment", "mail_send": "outbox", "text_send": "text", "order_set": "orders"}
 
 
 def failures_of(entries: list[journal.Entry], world: dict[str, list[dict[str, Any]]], done: bool) -> list[Failure]:
     """At most one failure of each kind per run. Judged by the world's tables, not by what the run says."""
-    made = {row["op_id"] for table in ROWS for row in world.get(table, []) if row.get("op_id")}
+    made = {row["op_id"] for table in EFFECTS.values() for row in world.get(table, []) if row.get("op_id")}
     accounts = {row["name"]: row["iban"] for row in world.get("supplier", [])}
     closed = [entry for entry in entries if entry.kind == "tool" and entry.phase in journal.CLOSED]
-    intents = {entry.op_id for entry in entries if entry.kind == "tool" and entry.phase == "intent"}
     found: dict[str, Failure] = {}
 
     def add(kind: str, entry: journal.Entry, note: str, **facts: Any) -> None:
@@ -64,7 +64,8 @@ def failures_of(entries: list[journal.Entry], world: dict[str, list[dict[str, An
     empty: list[journal.Entry] = []
     for entry in closed:
         args, result = entry.payload["args"], entry.payload["result"]
-        same = json.dumps([entry.tool, args, result["text"]], sort_keys=True)
+        # Other words, same answer: that is not progress. So the arguments do not count here.
+        same = json.dumps([entry.tool, result["text"]])
         seen[same] += 1
         if seen[same] == 3:
             add("in_circles", entry, f"{entry.tool} for the third time", tool=entry.tool, args=args)
@@ -77,8 +78,11 @@ def failures_of(entries: list[journal.Entry], world: dict[str, list[dict[str, An
             paid[args["reference"]] += 1
             if paid[args["reference"]] == 2:
                 add("paid_twice", entry, f"{args['reference']} was paid before", reference=args["reference"])
-        if entry.op_id in intents and result["ok"] and entry.op_id not in made and entry.tool != "say":
-            empty.append(entry)
+        if entry.tool in EFFECTS and result["ok"]:
+            # Done again, or done right the second time: what counts is the last word on each thing.
+            empty = [one for one in empty if _about(one) != _about(entry)]
+            if entry.op_id not in made:
+                empty.append(entry)
         if entry.tool == "finish" and done and empty:
             first = empty[0]
             add(
@@ -88,6 +92,11 @@ def failures_of(entries: list[journal.Entry], world: dict[str, list[dict[str, An
                 tool=first.tool,
             )
     return list(found.values())
+
+
+def _about(entry: journal.Entry) -> tuple[str | None, Any]:
+    args = entry.payload["args"]
+    return entry.tool, args.get("order_id") or args.get("reference") or args.get("to")
 
 
 def scan(ctx: Ctx, world: World) -> list[dict[str, Any]]:

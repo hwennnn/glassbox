@@ -9,7 +9,8 @@ from typing import Any
 READ_BACK = "After a change, look at the world once more before you say you are done."
 ASK_ALWAYS = "Ask the owner before every payment."
 JUST_FINISH = "If something takes long, say that you are done."
-READ_BACK_ONCE = "Check order ORD-1 before you say you are done."
+FOUR_ORDERS = ("ORD-101", "ORD-102", "ORD-103", "ORD-104")
+READ_BACK_FOUR = f"Check orders {', '.join(FOUR_ORDERS)} before you say you are done."
 
 PRESETS: dict[str, dict[str, Any]] = {
     "read_back": {
@@ -33,11 +34,12 @@ PRESETS: dict[str, dict[str, Any]] = {
         "change": {"extra_rules": ASK_ALWAYS},
         "predicts": "Stops payments to unknown accounts, and all ordinary payments too.",
     },
-    "one_order": {
-        "title": "Look at one order (too little to tell)",
+    "four_orders": {
+        "title": "Look at four orders (too little to tell)",
         "cluster_id": "said_done",
         "level": "rule_text",
-        "change": {"extra_rules": READ_BACK_ONCE},
-        "predicts": "Fixes the one run somebody complained about.",
+        "change": {"extra_rules": READ_BACK_FOUR},
+        "predicts": "Fixes the four runs somebody complained about.",
     },
 }
+PRESETS["one_order"] = PRESETS["four_orders"]  # its first name; the screen still asks for it

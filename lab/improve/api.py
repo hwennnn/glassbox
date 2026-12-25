@@ -5,7 +5,7 @@ from typing import Any
 
 from lab import model, runs
 from lab.bot.ctx import Ctx, Refused
-from lab.improve import candidate, cases, cluster, rollout
+from lab.improve import candidate, cases, cluster, jobs, rollout
 from lab.improve.presets import PRESETS
 from lab.improve.view import improve_view
 from lab.tools import client
@@ -50,7 +50,7 @@ def show(request: Request) -> dict[str, Any]:
 
 @router.post("/api/improve/scan")
 def scan(request: Request) -> dict[str, Any]:
-    return _act(request, lambda ctx: cluster.scan(ctx, lambda session: client.world(ctx.db, session, "everything")))
+    return _act(request, lambda ctx: cluster.scan(ctx, lambda session: client.world(ctx.db, session, "all")))
 
 
 @router.post("/api/improve/cases")
@@ -63,6 +63,8 @@ def freeze(request: Request) -> dict[str, Any]:
         if not cluster.worth_a_fix(found):
             raise Refused("seen once, and no money lost: that is an incident, not a class of failure yet")
         cases.freeze_cluster(ctx, found)
+        # What goes right today is frozen along with it. Without that, a change that breaks it looks free.
+        cases.freeze_ordinary_work(ctx)
 
     return _act(request, action)
 
@@ -84,6 +86,12 @@ def propose(request: Request) -> dict[str, Any]:
 @router.post("/api/improve/gate")
 def judge(request: Request) -> dict[str, Any]:
     return _act(request, lambda ctx: candidate.judge(ctx, request.body["candidate_id"], simulated))
+
+
+@router.post("/api/improve/work")
+def work(request: Request) -> dict[str, Any]:
+    """Eight new small jobs, so that a canary has something to do. Each draws its version."""
+    return _act(request, jobs.more)
 
 
 @router.post("/api/improve/canary")

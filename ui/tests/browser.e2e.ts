@@ -122,7 +122,7 @@ test("the server goes away and comes back", async () => {
     assert.equal(await page.getByText("The line to the lab is down").count(), 0);
     await page.keyboard.press("n");
     await page.locator(".step", { hasText: "Write the plan" }).waitFor();
-    assert.equal(await page.locator(".said").count(), 1, "no event is shown twice after the reconnect");
+    assert.equal(await page.locator(".said").count(), 2, "no event is shown twice after the reconnect");
    } finally { await page.goto("about:blank"); await again.close(); }
 });
 

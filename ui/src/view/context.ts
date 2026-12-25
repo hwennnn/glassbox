@@ -14,7 +14,7 @@ export type Lab = {
   atSim: number | null; // the simulated time of that event
   setAt: (seq: number | null) => void;
   act: (say: string, work: () => Promise<unknown>) => Promise<boolean>; // runs an action and shows its error
-  startLesson: (lesson: string, guards?: Record<string, boolean>, settings?: object) => Promise<boolean>;
+  startLesson: (lesson: string, variant?: number, guards?: Record<string, boolean>) => Promise<boolean>; // without a variant: the first with every guard on
   openStep: (run: string, step: number, tab?: string, session?: string) => void;
 };
 export const LabContext = createContext<Lab | null>(null);

@@ -127,12 +127,13 @@ def decide(rows: list[dict], splits: list[dict], counter: list[dict]) -> tuple[s
     broken = [row for row in rows if row["result"] == "broken"]
     if broken:
         reasons = [f"It breaks a case that worked: {row['title']}" for row in broken]
-        for split in splits:
-            if split["fixed"] == split["broken"] > 0:
-                reasons.append(
-                    f"The {split['split']} average did not move ({split['base_pass']} and {split['new_pass']} of "
-                    f"{split['n']}). It hides {split['fixed']} fixed and {split['broken']} broken."
-                )
+        fixed = sum(row["result"] == "fixed" for row in rows)
+        if fixed == len(broken):
+            before = sum(all(row["base"]) for row in rows)
+            reasons.append(
+                f"The average did not move: {before} of {len(rows)} before and after. "
+                f"It hides {fixed} fixed and {len(broken)} broken."
+            )
         return "reject", reasons
     # 4. Better on the cases it was made from, and nowhere else: it learned the cases, not the task.
     if tune["fixed"] > tune["broken"] and held_out["fixed"] <= held_out["broken"]:

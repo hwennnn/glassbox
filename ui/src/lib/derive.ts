@@ -32,7 +32,9 @@ const KINDS: [RegExp, MarkKind][] = [
   [/^run\.woke/, "wake"],
   [/^approval/, "approval"],
   [/^clock/, "clock"],
-  [/^owner\.said|^reply\./, "message"],
+  [/^owner\.said|^reply\.|^message$|^mail\.handed/, "message"],
+  [/^memory\.refused|^tidy\.refused/, "refused"],
+  [/^bot\.woken/, "wake"],
   [/^fault|^volume\.lost/, "fault"],
   [/^run\.(done|failed|cancelled|ended)/, "end"],
 ];

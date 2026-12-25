@@ -44,7 +44,16 @@ def complete(request: str) -> str:
     return _reply(data, Move("I have nothing left to do."), ("nothing", "no rule matched"), skipped)
 
 
+# Rules a better version of an agent was taught. Each of them looks for its own sentence in the role block.
+LEARNED = "lab.improve.sim_rules"
+
+
 def _rulebook(view: View) -> list[Rule]:
+    learned = importlib.import_module(LEARNED).RULES if importlib.util.find_spec("lab.improve") else []
+    return learned + _own_rules(view)
+
+
+def _own_rules(view: View) -> list[Rule]:
     for phrase, module in RULEBOOKS.items():
         if view.role_says(phrase) and importlib.util.find_spec(module.rpartition(".")[0]):
             return importlib.import_module(module).RULES

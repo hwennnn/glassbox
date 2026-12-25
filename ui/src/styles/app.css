@@ -186,3 +186,7 @@ dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--li
 @media (max-width: 1500px) { .phases { display: none; } .cols, .scroll .step { grid-template-columns: 38px 66px minmax(0, 1fr) 74px 66px; } .cols span:nth-child(4) { display: none; } .block { grid-template-columns: 24px minmax(110px, 1.3fr) minmax(0, 1fr) 42px 78px 42px; } }
 @media (max-width: 1279px) { .top .model, .top .clock .dim { display: none; } .controls .row { flex-wrap: wrap; } .lessons li button { grid-template-columns: 28px 1fr; } .lessons .d, .lessons .g { grid-column: 2; } .say { white-space: normal; line-height: 1.45; padding: 4px 0; } }
 @media (max-width: 800px) { .split:not(.closed) { grid-template-columns: minmax(0, 1fr); } .split .slim { display: none; } .cols2, .pair, .files { grid-template-columns: minmax(0, 1fr); } .top { flex-wrap: wrap; } .block .why { display: none; } .block { grid-template-columns: 24px minmax(0, 1fr) 42px 78px 42px; } }
+
+/* Ready-made words for the lessons with a bot. One line each; the title has the whole text. */
+.phrases { display: grid; gap: 4px; justify-items: start; }
+.phrases button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
