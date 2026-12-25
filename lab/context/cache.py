@@ -31,6 +31,13 @@ def price(cfg: dict[str, Any], *, plain: int, written: int, cached: int, output:
     return units * cfg["price_per_million"] / 1_000_000
 
 
+def prices(cfg: dict[str, Any]) -> dict[str, float]:
+    """Dollars for one million tokens, by how the cache takes them: read from it, written to it, or neither."""
+    base = cfg["price_per_million"]
+    read, written = base * cfg["price_cache_read"], base * cfg["price_cache_write"]
+    return {"none": base, "read": read, "write": written, "out": base * cfg["price_output"]}
+
+
 def plan(
     conn: sqlite3.Connection,
     space: str,

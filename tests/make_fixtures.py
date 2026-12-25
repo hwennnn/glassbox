@@ -21,7 +21,7 @@ from lab.lessons import play as player
 from lab.lessons.base import start
 from lab.runs import get_session
 from lab.supervisor import Supervisor
-from lab.traces import explore, trace
+from lab.traces import blocks, explore, trace
 from tests.many import play_into
 
 
@@ -75,16 +75,19 @@ def traces() -> None:
             player.Play(supervisor, l01.LESSON, session_id, run_ids).run()
             play_into(supervisor, (2, 2), (3, 2), (5, 2), (11, 4))
             by_line("trace.json", trace.of_run(supervisor.conn, run_ids[0]), "spans")
+            by_line("blocks.json", blocks.of_run(supervisor.conn, run_ids[0]), "blocks", "calls")
             by_line("explore.json", explore.explore(supervisor.conn, {"limit": "40"}), "rows")
         finally:
             supervisor.stop()
             del os.environ["GLASSBOX_DATA"]
 
 
-def by_line(name: str, value: dict[str, Any], long: str) -> None:
+def by_line(name: str, value: dict[str, Any], *long: str) -> None:
     """One span or row on each line, or the file would be four times as long."""
-    rows = ",\n  ".join(json.dumps(row, ensure_ascii=False) for row in value[long])
-    text = json.dumps({**value, long: "HERE"}, indent=1, ensure_ascii=False).replace('"HERE"', f"[\n  {rows}\n ]")
+    text = json.dumps({**value, **{key: f"<{key}>" for key in long}}, indent=1, ensure_ascii=False)
+    for key in long:
+        rows = ",\n  ".join(json.dumps(row, ensure_ascii=False) for row in value[key])
+        text = text.replace(f'"<{key}>"', f"[\n  {rows}\n ]")
     (paths.ROOT / "ui-fixtures" / name).write_text(text + "\n")
 
 

@@ -109,7 +109,8 @@ CREATE TABLE IF NOT EXISTS model_call(
     prefix_hash TEXT, broke_at_block INTEGER, broke_why TEXT,
     window INTEGER NOT NULL, reserved_output INTEGER NOT NULL, estimate INTEGER NOT NULL,
     tok_input INTEGER, tok_cached INTEGER, tok_written INTEGER, tok_output INTEGER,
-    cost REAL, at REAL NOT NULL
+    cost REAL, at REAL NOT NULL,
+    prices_json TEXT                            -- what a token cost when this was sent. Prices change; a bill does not
 );
 CREATE INDEX IF NOT EXISTS model_call_run ON model_call(run_id, step);
 

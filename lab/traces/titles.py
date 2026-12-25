@@ -79,7 +79,7 @@ FOUND_OUT = {
 def tool(op: Op) -> str:
     """One call. The status decides the form."""
     name, status = op["tool"], op["status"]
-    if name == "say" and op["args"].get("text", "").strip() == "NO_REPLY":
+    if name == "say" and _args(op["args"]).get("text") == "NO_REPLY":
         return "Looked, and stayed silent"
     done, doing, _ = WORDS.get(name, (f"Used {name}", f"using {name}", ""))
     given = _args(op["args"])
@@ -131,7 +131,7 @@ def _group(ops: list[Op]) -> str:
     many = WORDS.get(ops[0]["tool"], ("", "", ""))[2] or f"Used {ops[0]['tool']} {{n}} times"
     title = many.format(n=len(done))
     if ops[0]["tool"] == "bank_pay":
-        title += f", {money(sum(op['args'].get('amount') or 0 for op in done))}"
+        title += f", {money(sum(_pence(op) for op in done))}"
     return title
 
 
@@ -217,6 +217,11 @@ def span_of(seconds: float) -> str:
 def short(text: str, length: int = 60) -> str:
     line = " ".join(str(text).split())
     return line if len(line) <= length else line[: length - 1].rstrip() + "…"
+
+
+def _pence(op: Op) -> float:
+    amount = op["args"].get("amount") if isinstance(op["args"], dict) else None
+    return amount if isinstance(amount, int | float) else 0
 
 
 def _args(args: Any) -> dict[str, str]:

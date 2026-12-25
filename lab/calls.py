@@ -1,5 +1,6 @@
 """Asking the model: build the prompt, make it fit, set money aside, save the bytes, send, save the answer."""
 
+import json
 import sqlite3
 from collections import Counter
 from dataclasses import asdict
@@ -297,8 +298,8 @@ class ModelCall:
     ) -> None:
         self.conn.execute(
             "INSERT INTO model_call(call_id, run_id, step, purpose, model, mode, request_ref, prefix_hash,"
-            " broke_at_block, broke_why, window, reserved_output, estimate, at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " broke_at_block, broke_why, window, reserved_output, estimate, at,"
+            " prices_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 call_id,
                 self.run.id,
@@ -314,6 +315,7 @@ class ModelCall:
                 self.cfg["reserved_output"],
                 tokens,
                 clock.now(self.conn, self.session.id),
+                json.dumps(cache.prices(self.cfg)),
             ),
         )
 

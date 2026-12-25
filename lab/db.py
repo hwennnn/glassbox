@@ -22,6 +22,7 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
         load(conn, file.read_text())
     _add_column(conn, "worker", "beat_at", "REAL")
     _add_column(conn, "event", "worker", "TEXT")
+    _add_column(conn, "model_call", "prices_json", "TEXT")
     if old_journal:
         with tx(conn):
             conn.execute("INSERT OR IGNORE INTO journal SELECT * FROM journal_before")
@@ -99,11 +100,11 @@ def load(conn: sqlite3.Connection, script: str) -> None:
     # Several processes may open a new file at the same moment, so the tables are made
     # inside one write transaction, and every CREATE says IF NOT EXISTS.
     with tx(conn):
-        for statement in _statements(script):
+        for statement in statements(script):
             conn.execute(statement)
 
 
-def _statements(script: str) -> Iterator[str]:
+def statements(script: str) -> Iterator[str]:
     part = ""
     for line in script.splitlines(keepends=True):
         part += line

@@ -62,7 +62,7 @@ eval_case(id, from_event, input_ref, expect_json, split, frozen_at)
 candidate(id, base_config, change_json, state, report_ref), config(version, body_json, state)
 ```
 
-`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
+`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
 
 A run's state changes only by `UPDATE ... WHERE id=? AND version=? AND lease_gen=?`. Zero rows changed means someone else owns it: stop.
 
@@ -137,6 +137,9 @@ GET  /api/stream?session=&after=         the same as server-sent events; resumes
 GET  /api/runs/:id                       run row, worker, approvals[] (exact arguments, text shown), waits[], steps[] (step, title, phases, badges, cost)
 GET  /api/runs/:id/steps/:n              StepDetail (below)
 GET  /api/runs/:id/trace                 Trace (below): the run as a tree of spans
+GET  /api/runs/:id/blocks                Blocks (below): what each part of the context cost over the run
+GET  /api/sql/schema                     SqlSchema (below): the views, six ready questions, the limits
+POST /api/sql                            {sql} -> SqlAnswer (below), or 400 and {error}: which wall it met. Read only
 GET  /api/explore?q=&happened=&kind=...  Explore (below): steps over all sessions, with filters, counts and bars
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
@@ -234,6 +237,28 @@ type Explore = {
                cuts: { from: number; to: number; seconds: number; words: string }[] };        // quiet time taken out, between piece i and i+1
 };
 ```
+
+`GET /api/runs/:id/blocks` (example: `ui-fixtures/blocks.json`), dearest block first:
+
+```ts
+type Blocks = {
+  run_id: string; note: string;
+  blocks: { layer: string; title: string; origin_event: number | null; reason: string;
+            from_step: number; to_step: number; ranges: [number, number][];    // it can go and come back
+            still_there: boolean; left_because: string | null;                 // null: the prompt builder gave no reason
+            calls: number; versions: number;                                   // versions: how many different texts it had
+            tokens: number; text_ref: string;                                  // as it was last
+            total_tokens: number; read_tokens: number;                         // read_tokens: how many of them came from the cache
+            cost: number; cost_without_cache: number }[];
+  calls: { call_id: string; step: number; answered: boolean; tokens: number; cost: number; layers: Record<string, number> }[];   // tokens per layer
+  total: { tokens: number; cost: number; cost_without_cache: number };         // the prompts only; answers and summaries come on top
+};
+type SqlSchema = { views: { name: string; about: string; columns: string[] }[];
+                   questions: { title: string; teaches: string; sql: string }[]; limits: { seconds: number; rows: number } };
+type SqlAnswer = { columns: string[]; rows: (string | number | null)[][]; more: boolean; limit: number; ms: number };   // more: rows were cut off, so say so
+```
+
+SQL is read only by four walls, each with tests that try to get past it (`lab/traces/sql.py`, `tests/test_sql.py`). The views are in `lab/traces/views.sql`.
 
 ### The bot's view
 
@@ -367,7 +392,7 @@ lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
 lab/model/ (sim, openai_compatible)                                                               engine
 lab/services/                                                                                     engine
-lab/traces/ (titles, spans, trace, table, explore)                                                engine
+lab/traces/ (titles, spans, trace, table, explore, blocks, sql)                                         engine
 lab/bot/ (home, receipts, mailbox, items, workers, triggers, chat)                                bot
 lab/memory/ (store, recall, provenance, consolidate)                                              bot
 lab/improve/ (cluster, cases, candidate, gate, rollout)                                           bot

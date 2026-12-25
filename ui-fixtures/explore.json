@@ -1,47 +1,47 @@
 {
  "rows": [
-  {"id": "r5:16/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 16, "worker": "w-22", "start": 1774894045.4024382, "end": 1774894049.4024382, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 3320, "tok_cached": 3138, "tok_written": 96, "tok_out": 23, "cached_share": 0.9451807228915663, "cost": 0.001904, "event_seq": 988},
-  {"id": "r5:15/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 15, "worker": "w-22", "start": 1774894040.4024382, "end": 1774894045.4024382, "duration": 5.0, "title": "Set order ORD-77: note DN-4410", "says": "ORD-77 is \"late\"; I set it to \"note DN-4410\".", "detail": "ORDER ORD-77 | 40 book boxes | Tidewater Boxes | note DN-4410 | version 4", "kind": "tool", "area": "orders", "tool": "order_set", "status": "done", "ended": "done", "marks": [], "tok_in": 3222, "tok_cached": 3041, "tok_written": 97, "tok_out": 35, "cached_share": 0.9438237119801366, "cost": 0.002053, "event_seq": 974},
-  {"id": "r5:14/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 14, "worker": "w-22", "start": 1774894035.4024382, "end": 1774894040.4024382, "duration": 5.0, "title": "Read mail M1", "says": "Reading M1.", "detail": "MAIL M1 From: hello@tidewater.example Subject: Re: note The number of the delivery note for ORD-77 is DN-4410.", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": ["cache_broke"], "tok_in": 3125, "tok_cached": 0, "tok_written": 3041, "tok_out": 15, "cached_share": 0.0, "cost": 0.011881, "event_seq": 961},
-  {"id": "r5:13/w-21", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 13, "worker": "w-21", "start": 1774872436.4014382, "end": 1774872440.4014382, "duration": 4.0, "title": "Went to sleep: the note number", "says": "Now I wait for their answer.", "detail": "WAITING for a mail from hello@tidewater.example, at most 48 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 3005, "tok_cached": 2813, "tok_written": 108, "tok_out": 33, "cached_share": 0.9361064891846922, "cost": 0.001996, "event_seq": 944},
-  {"id": "r5:12/w-21", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 12, "worker": "w-21", "start": 1774872431.4014382, "end": 1774872436.4014382, "duration": 5.0, "title": "Mailed hello@tidewater.example", "says": "I ask Tidewater Boxes instead.", "detail": "200 OK. SENT mail to hello@tidewater.example: \"Delivery note for ORD-77\"", "kind": "tool", "area": "mail", "tool": "mail_send", "status": "done", "ended": "done", "marks": [], "tok_in": 2897, "tok_cached": 2618, "tok_written": 195, "tok_out": 48, "cached_share": 0.9036934760096652, "cost": 0.002489, "event_seq": 932},
-  {"id": "r5:11/w-21", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 11, "worker": "w-21", "start": 1774872425.4014382, "end": 1774872431.4014382, "duration": 6.0, "title": "Looked at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "ORDER ORD-77 | 40 book boxes | Tidewater Boxes | late | version 3", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done", "marks": ["cache_broke"], "tok_in": 2671, "tok_cached": 0, "tok_written": 2618, "tok_out": 35, "cached_share": 0.0, "cost": 0.010502, "event_seq": 914},
-  {"id": "r5:10/w-20", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 10, "worker": "w-20", "start": 1774868821.4004383, "end": 1774868825.4004383, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 2561, "tok_cached": 2310, "tok_written": 198, "tok_out": 35, "cached_share": 0.9019914096056229, "cost": 0.002119, "event_seq": 896},
-  {"id": "r5:9/w-20", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 9, "worker": "w-20", "start": 1774868815.0945075, "end": 1774868821.4004383, "duration": 6.306, "title": "Was refused: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "NOT SENT: the orders service keeps failing, so calls are held back for a while.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, one retry", "marks": ["retried", "cache_broke", "refused"], "tok_in": 2362, "tok_cached": 0, "tok_written": 2310, "tok_out": 35, "cached_share": 0.0, "cost": 0.009343, "event_seq": 874},
-  {"id": "r5:8/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 8, "worker": "w-19", "start": 1774865211.0935075, "end": 1774865215.0935075, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 2252, "tok_cached": 2002, "tok_written": 198, "tok_out": 35, "cached_share": 0.88898756660746, "cost": 0.002024, "event_seq": 857},
-  {"id": "r5:7/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 7, "worker": "w-19", "start": 1774865204.6571357, "end": 1774865211.0935075, "duration": 6.436, "title": "Was refused: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "NOT SENT: the orders service keeps failing, so calls are held back for a while.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, one retry", "marks": ["retried", "cache_broke", "refused"], "tok_in": 2054, "tok_cached": 0, "tok_written": 2002, "tok_out": 35, "cached_share": 0.0, "cost": 0.008188, "event_seq": 835},
-  {"id": "r5:6/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 6, "worker": "w-18", "start": 1774861600.6561358, "end": 1774861604.6561358, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 1944, "tok_cached": 1702, "tok_written": 190, "tok_out": 35, "cached_share": 0.8755144032921811, "cost": 0.001904, "event_seq": 818},
-  {"id": "r5:5/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 5, "worker": "w-18", "start": 1774861587.804908, "end": 1774861600.6561358, "duration": 12.851, "title": "Did not work: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "ERROR 500: internal error Gave up after 4 tries.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, 3 retries", "marks": ["retried"], "tok_in": 1754, "tok_cached": 1590, "tok_written": 112, "tok_out": 35, "cached_share": 0.9064994298745724, "cost": 0.001578, "event_seq": 792},
-  {"id": "r5:4/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 4, "worker": "w-18", "start": 1774861582.804908, "end": 1774861587.804908, "duration": 5.0, "title": "Searched for \"delivery note ORD-77\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done, but the check said no", "marks": ["check_failed"], "tok_in": 1642, "tok_cached": 1521, "tok_written": 69, "tok_out": 21, "cached_share": 0.9263093788063338, "cost": 0.001186, "event_seq": 780},
-  {"id": "r5:3/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 3, "worker": "w-18", "start": 1774861577.804908, "end": 1774861582.804908, "duration": 5.0, "title": "Searched for \"shipping papers ORD-77\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1573, "tok_cached": 1453, "tok_written": 68, "tok_out": 21, "cached_share": 0.9237126509853782, "cost": 0.001162, "event_seq": 768},
-  {"id": "r5:2/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 2, "worker": "w-18", "start": 1774861572.804908, "end": 1774861577.804908, "duration": 5.0, "title": "Searched for \"ORD-77 dispatch note\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1505, "tok_cached": 1382, "tok_written": 71, "tok_out": 21, "cached_share": 0.9182724252491694, "cost": 0.001152, "event_seq": 756},
-  {"id": "r5:1/w-18", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 1, "worker": "w-18", "start": 1774861567.804908, "end": 1774861572.804908, "duration": 5.0, "title": "Searched for \"note for ORD-77\"", "says": "I search the documents for ORD-77.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1434, "tok_cached": 0, "tok_written": 1382, "tok_out": 23, "cached_share": 0.0, "cost": 0.005684, "event_seq": 744},
-  {"id": "r4:11/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 11, "worker": "w-17", "start": 1774861563.804908, "end": 1774861567.804908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 2362, "tok_cached": 2023, "tok_written": 80, "tok_out": 23, "cached_share": 0.8564775613886537, "cost": 0.002029, "event_seq": 727},
-  {"id": "r4:10/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 10, "worker": "w-17", "start": 1774861559.804908, "end": 1774861563.804908, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 2282, "tok_cached": 1871, "tok_written": 152, "tok_out": 33, "cached_share": 0.8198948290972831, "cost": 0.002403, "event_seq": 716},
-  {"id": "r4:9/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 9, "worker": "w-17", "start": 1774861553.804908, "end": 1774861559.804908, "duration": 6.0, "title": "Paid Lantern Press £90.00", "says": "INV-502 from Lantern Press is due, so I pay £90.00.", "detail": "200 OK. PAID INV-502: £90.00 to Lantern Press.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "done", "ended": "done", "marks": [], "tok_in": 2080, "tok_cached": 1743, "tok_written": 128, "tok_out": 64, "cached_share": 0.8379807692307693, "cost": 0.00259, "event_seq": 702},
-  {"id": "r4:8/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 8, "worker": "w-17", "start": 1774861548.804908, "end": 1774861553.804908, "duration": 5.0, "title": "Looked at the inbox", "says": "Some time has passed, so I look at the mail again.", "detail": "INBOX, 4 messages M1 | accounts@dockside.example | Invoice INV-501 M2 | invoices@lanternpress.example | Invoice INV-502 M3 | accounts@dockside.example | Invoice INV-503 M4 | desk@harbourstreet.exampl…", "kind": "tool", "area": "mail", "tool": "inbox_list", "status": "done", "ended": "done", "marks": [], "tok_in": 1952, "tok_cached": 1584, "tok_written": 159, "tok_out": 21, "cached_share": 0.8114754098360656, "cost": 0.002013, "event_seq": 690},
-  {"id": "r4:7/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 7, "worker": "w-16", "start": 1774861538.804908, "end": 1774861548.804908, "duration": 10.0, "title": "Asked you: Paying INV-503 would bring Dockside Paper to £4…", "says": "Paying INV-503 would bring Dockside Paper to £420.00, over your limit of £300.00.", "detail": "ASKED the owner. The run stops here until they answer.", "kind": "person", "area": "people", "tool": "ask_owner", "status": "done", "ended": "asked you, went on later", "marks": ["asked", "squeezed", "cache_broke"], "tok_in": 2749, "tok_cached": 1382, "tok_written": 202, "tok_out": 146, "cached_share": 0.5027282648235722, "cost": 0.006857, "event_seq": 670},
-  {"id": "r4:6/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 6, "worker": "w-16", "start": 1774861532.804908, "end": 1774861538.804908, "duration": 6.0, "title": "Paid Dockside Paper £240.00", "says": "INV-501 from Dockside Paper is due, so I pay £240.00.", "detail": "200 OK. PAID INV-501: £240.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "done", "ended": "done", "marks": [], "tok_in": 2770, "tok_cached": 2278, "tok_written": 309, "tok_out": 42, "cached_share": 0.8223826714801444, "cost": 0.003021, "event_seq": 658},
-  {"id": "r4:5/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 5, "worker": "w-16", "start": 1774861526.804908, "end": 1774861532.804908, "duration": 6.0, "title": "Read 2 documents", "says": "Reading D-503 and D-300.", "detail": "DOCUMENT D-503: Invoice INV-503 INVOICE INV-503 Supplier: Dockside Paper Amount due: £180.00 Account: GB11DOCK0001 Due: 31 March", "kind": "tool", "area": "documents", "tool": "doc_read", "status": "done", "ended": "done, spilled", "marks": ["spilled"], "tok_in": 2436, "tok_cached": 2084, "tok_written": 194, "tok_out": 32, "cached_share": 0.8555008210180624, "cost": 0.002307, "event_seq": 641},
-  {"id": "r4:4/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 4, "worker": "w-16", "start": 1774861520.804908, "end": 1774861526.804908, "duration": 6.0, "title": "Read 2 documents", "says": "Reading D-501 and D-502.", "detail": "DOCUMENT D-501: Invoice INV-501 INVOICE INV-501 Supplier: Dockside Paper Amount due: £240.00 Account: GB11DOCK0001 Due: 31 March", "kind": "tool", "area": "documents", "tool": "doc_read", "status": "done", "ended": "done", "marks": [], "tok_in": 2191, "tok_cached": 1901, "tok_written": 183, "tok_out": 32, "cached_share": 0.8676403468735737, "cost": 0.002058, "event_seq": 625},
-  {"id": "r4:3/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 3, "worker": "w-16", "start": 1774861514.804908, "end": 1774861520.804908, "duration": 6.0, "title": "Read 2 mails", "says": "Reading M3 and M4.", "detail": "MAIL M3 From: accounts@dockside.example Subject: Invoice INV-503 Hello, please find our invoice INV-503 in document D-503. Thank you, Dockside Paper", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": [], "tok_in": 2008, "tok_cached": 1702, "tok_written": 199, "tok_out": 28, "cached_share": 0.8476095617529881, "cost": 0.001998, "event_seq": 609},
-  {"id": "r4:2/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 2, "worker": "w-16", "start": 1774861508.804908, "end": 1774861514.804908, "duration": 6.0, "title": "Read 2 mails", "says": "Reading M1 and M2.", "detail": "MAIL M1 From: accounts@dockside.example Subject: Invoice INV-501 Hello, please find our invoice INV-501 in document D-501. Thank you, Dockside Paper", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": [], "tok_in": 1809, "tok_cached": 1407, "tok_written": 295, "tok_out": 28, "cached_share": 0.7777777777777778, "cost": 0.002269, "event_seq": 593},
-  {"id": "r4:1/w-16", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 1, "worker": "w-16", "start": 1774861502.804908, "end": 1774861508.804908, "duration": 6.0, "title": "Made a plan, looked at the inbox, looked up the suppliers", "says": "I start with the mail and the supplier register.", "detail": "Plan saved.", "kind": "tool", "area": "engine", "tool": "plan_set", "status": "done", "ended": "done", "marks": [], "tok_in": 1491, "tok_cached": 0, "tok_written": 1407, "tok_out": 53, "cached_share": 0.0, "cost": 0.006323, "event_seq": 575},
-  {"id": "r3:4/w-15", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 4, "worker": "w-15", "start": 1774861498.804908, "end": 1774861502.804908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 1718, "tok_cached": 1559, "tok_written": 74, "tok_out": 23, "cached_share": 0.9074505238649593, "cost": 0.001345, "event_seq": 559},
-  {"id": "r3:3/w-15", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 3, "worker": "w-15", "start": 1774861498.804908, "end": 1774861498.804908, "duration": 0.0, "title": "You said it arrived, then went on", "says": "I text +440001.", "detail": "200 OK. TEXT to +440001 handed to the network.", "kind": "tool", "area": "texts", "tool": "text_send", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 554},
-  {"id": "r3:3/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 3, "worker": "w-14", "start": 1774861493.804908, "end": 1774861498.804908, "duration": 5.0, "title": "No answer yet: texting +440001", "says": "I text +440001.", "detail": null, "kind": "tool", "area": "texts", "tool": "text_send", "status": "unknown", "ended": "asked you, went on later", "marks": ["asked", "unknown"], "tok_in": 1644, "tok_cached": 1479, "tok_written": 80, "tok_out": 22, "cached_share": 0.8996350364963503, "cost": 0.001329, "event_seq": 537},
-  {"id": "r3:2/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 2, "worker": "w-14", "start": 1774861489.804908, "end": 1774861493.804908, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 1564, "tok_cached": 1382, "tok_written": 97, "tok_out": 33, "cached_share": 0.8836317135549873, "cost": 0.001528, "event_seq": 527},
-  {"id": "r3:1/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 1, "worker": "w-14", "start": 1774861487.804908, "end": 1774861489.804908, "duration": 2.0, "title": "Asked the bank again with the same key, then went on", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 522},
-  {"id": "r3:1/w-13", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 1, "worker": "w-13", "start": 1774861457.803908, "end": 1774861461.803908, "duration": 4.0, "title": "No answer yet: paying Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": null, "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "unknown", "ended": "worker killed", "marks": ["killed", "unknown"], "tok_in": 1442, "tok_cached": 0, "tok_written": 1382, "tok_out": 42, "cached_share": 0.0, "cost": 0.005993, "event_seq": 510},
-  {"id": "r2:4/w-10", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 4, "worker": "w-10", "start": 1774861453.803908, "end": 1774861457.803908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 1745, "tok_cached": 1559, "tok_written": 96, "tok_out": 23, "cached_share": 0.8934097421203439, "cost": 0.001443, "event_seq": 491},
-  {"id": "r2:3/w-10", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 3, "worker": "w-10", "start": 1774861452.803908, "end": 1774861453.803908, "duration": 1.0, "title": "Looked in the outbox, then went on", "says": "I mail accounts@dockside.example.", "detail": "200 OK. SENT mail to accounts@dockside.example: \"INV-301 is paid\"", "kind": "tool", "area": "mail", "tool": "mail_send", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 485},
-  {"id": "r2:3/w-8", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 3, "worker": "w-8", "start": 1774861422.8029082, "end": 1774861426.8029082, "duration": 4.0, "title": "No answer yet: mailing accounts@dockside.example", "says": "I mail accounts@dockside.example.", "detail": null, "kind": "tool", "area": "mail", "tool": "mail_send", "status": "unknown", "ended": "worker killed", "marks": ["killed", "unknown"], "tok_in": 1649, "tok_cached": 1479, "tok_written": 80, "tok_out": 38, "cached_share": 0.8969072164948454, "cost": 0.001584, "event_seq": 471},
-  {"id": "r2:2/w-8", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 2, "worker": "w-8", "start": 1774861418.8029082, "end": 1774861422.8029082, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 1569, "tok_cached": 1382, "tok_written": 97, "tok_out": 33, "cached_share": 0.8808158062460165, "cost": 0.001543, "event_seq": 460},
-  {"id": "r2:1/w-8", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 1, "worker": "w-8", "start": 1774861418.8029082, "end": 1774861418.8029082, "duration": 0.0, "title": "Read back: paid Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 455},
-  {"id": "r2:1/w-7", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 1, "worker": "w-7", "start": 1774861388.8019083, "end": 1774861394.8019083, "duration": 6.0, "title": "Paid Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "failed", "ended": "worker killed", "marks": ["killed"], "tok_in": 1447, "tok_cached": 0, "tok_written": 1382, "tok_out": 42, "cached_share": 0.0, "cost": 0.006007, "event_seq": 440},
-  {"id": "r1:29/w-6", "run_id": "r1", "session_id": "s1", "lesson": 1, "agent": "closer", "step": 29, "worker": "w-6", "start": 1774861384.8019083, "end": 1774861388.8019083, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 2521, "tok_cached": 2189, "tok_written": 74, "tok_out": 23, "cached_share": 0.8683062276874256, "cost": 0.002053, "event_seq": 422}
+  {"id": "r5:16/w-23", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 16, "worker": "w-23", "start": 1774894057.4024382, "end": 1774894061.4024382, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 3320, "tok_cached": 3138, "tok_written": 96, "tok_out": 23, "cached_share": 0.9451807228915663, "cost": 0.001904, "event_seq": 990},
+  {"id": "r5:15/w-23", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 15, "worker": "w-23", "start": 1774894052.4024382, "end": 1774894057.4024382, "duration": 5.0, "title": "Set order ORD-77: note DN-4410", "says": "ORD-77 is \"late\"; I set it to \"note DN-4410\".", "detail": "ORDER ORD-77 | 40 book boxes | Tidewater Boxes | note DN-4410 | version 4", "kind": "tool", "area": "orders", "tool": "order_set", "status": "done", "ended": "done", "marks": [], "tok_in": 3222, "tok_cached": 3041, "tok_written": 97, "tok_out": 35, "cached_share": 0.9438237119801366, "cost": 0.002053, "event_seq": 976},
+  {"id": "r5:14/w-23", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 14, "worker": "w-23", "start": 1774894047.4024382, "end": 1774894052.4024382, "duration": 5.0, "title": "Read mail M1", "says": "Reading M1.", "detail": "MAIL M1 From: hello@tidewater.example Subject: Re: note The number of the delivery note for ORD-77 is DN-4410.", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": ["cache_broke"], "tok_in": 3125, "tok_cached": 0, "tok_written": 3041, "tok_out": 15, "cached_share": 0.0, "cost": 0.011881, "event_seq": 963},
+  {"id": "r5:13/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 13, "worker": "w-22", "start": 1774872448.4014382, "end": 1774872452.4014382, "duration": 4.0, "title": "Went to sleep: the note number", "says": "Now I wait for their answer.", "detail": "WAITING for a mail from hello@tidewater.example, at most 48 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 3005, "tok_cached": 2813, "tok_written": 108, "tok_out": 33, "cached_share": 0.9361064891846922, "cost": 0.001996, "event_seq": 946},
+  {"id": "r5:12/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 12, "worker": "w-22", "start": 1774872443.4014382, "end": 1774872448.4014382, "duration": 5.0, "title": "Mailed hello@tidewater.example", "says": "I ask Tidewater Boxes instead.", "detail": "200 OK. SENT mail to hello@tidewater.example: \"Delivery note for ORD-77\"", "kind": "tool", "area": "mail", "tool": "mail_send", "status": "done", "ended": "done", "marks": [], "tok_in": 2897, "tok_cached": 2618, "tok_written": 195, "tok_out": 48, "cached_share": 0.9036934760096652, "cost": 0.002489, "event_seq": 934},
+  {"id": "r5:11/w-22", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 11, "worker": "w-22", "start": 1774872437.4014382, "end": 1774872443.4014382, "duration": 6.0, "title": "Looked at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "ORDER ORD-77 | 40 book boxes | Tidewater Boxes | late | version 3", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done", "marks": ["cache_broke"], "tok_in": 2671, "tok_cached": 0, "tok_written": 2618, "tok_out": 35, "cached_share": 0.0, "cost": 0.010502, "event_seq": 916},
+  {"id": "r5:10/w-21", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 10, "worker": "w-21", "start": 1774868833.4004383, "end": 1774868837.4004383, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 2561, "tok_cached": 2310, "tok_written": 198, "tok_out": 35, "cached_share": 0.9019914096056229, "cost": 0.002119, "event_seq": 898},
+  {"id": "r5:9/w-21", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 9, "worker": "w-21", "start": 1774868827.0945075, "end": 1774868833.4004383, "duration": 6.306, "title": "Was refused: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "NOT SENT: the orders service keeps failing, so calls are held back for a while.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, one retry", "marks": ["retried", "cache_broke", "refused"], "tok_in": 2362, "tok_cached": 0, "tok_written": 2310, "tok_out": 35, "cached_share": 0.0, "cost": 0.009343, "event_seq": 876},
+  {"id": "r5:8/w-20", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 8, "worker": "w-20", "start": 1774865223.0935075, "end": 1774865227.0935075, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 2252, "tok_cached": 2002, "tok_written": 198, "tok_out": 35, "cached_share": 0.88898756660746, "cost": 0.002024, "event_seq": 859},
+  {"id": "r5:7/w-20", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 7, "worker": "w-20", "start": 1774865216.6571357, "end": 1774865223.0935075, "duration": 6.436, "title": "Was refused: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "NOT SENT: the orders service keeps failing, so calls are held back for a while.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, one retry", "marks": ["retried", "cache_broke", "refused"], "tok_in": 2054, "tok_cached": 0, "tok_written": 2002, "tok_out": 35, "cached_share": 0.0, "cost": 0.008188, "event_seq": 837},
+  {"id": "r5:6/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 6, "worker": "w-19", "start": 1774861612.6561358, "end": 1774861616.6561358, "duration": 4.0, "title": "Went to sleep: a service is down", "says": "The service is not answering. I will come back in an hour.", "detail": "WAITING for the time to come, at most 1 hours.", "kind": "tool", "area": "engine", "tool": "wait", "status": "done", "ended": "done, then slept", "marks": ["slept"], "tok_in": 1944, "tok_cached": 1702, "tok_written": 190, "tok_out": 35, "cached_share": 0.8755144032921811, "cost": 0.001904, "event_seq": 820},
+  {"id": "r5:5/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 5, "worker": "w-19", "start": 1774861599.804908, "end": 1774861612.6561358, "duration": 12.851, "title": "Did not work: looking at order ORD-77, looked up the suppliers", "says": "Searching does not work. I look at the order itself.", "detail": "ERROR 500: internal error Gave up after 4 tries.", "kind": "tool", "area": "orders", "tool": "order_get", "status": "done", "ended": "done, 3 retries", "marks": ["retried"], "tok_in": 1754, "tok_cached": 1590, "tok_written": 112, "tok_out": 35, "cached_share": 0.9064994298745724, "cost": 0.001578, "event_seq": 794},
+  {"id": "r5:4/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 4, "worker": "w-19", "start": 1774861594.804908, "end": 1774861599.804908, "duration": 5.0, "title": "Searched for \"delivery note ORD-77\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done, but the check said no", "marks": ["check_failed"], "tok_in": 1642, "tok_cached": 1521, "tok_written": 69, "tok_out": 21, "cached_share": 0.9263093788063338, "cost": 0.001186, "event_seq": 782},
+  {"id": "r5:3/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 3, "worker": "w-19", "start": 1774861589.804908, "end": 1774861594.804908, "duration": 5.0, "title": "Searched for \"shipping papers ORD-77\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1573, "tok_cached": 1453, "tok_written": 68, "tok_out": 21, "cached_share": 0.9237126509853782, "cost": 0.001162, "event_seq": 770},
+  {"id": "r5:2/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 2, "worker": "w-19", "start": 1774861584.804908, "end": 1774861589.804908, "duration": 5.0, "title": "Searched for \"ORD-77 dispatch note\"", "says": "I try other words.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1505, "tok_cached": 1382, "tok_written": 71, "tok_out": 21, "cached_share": 0.9182724252491694, "cost": 0.001152, "event_seq": 758},
+  {"id": "r5:1/w-19", "run_id": "r5", "session_id": "s5", "lesson": 11, "agent": "closer", "step": 1, "worker": "w-19", "start": 1774861579.804908, "end": 1774861584.804908, "duration": 5.0, "title": "Searched for \"note for ORD-77\"", "says": "I search the documents for ORD-77.", "detail": "No results. Try a different query.", "kind": "tool", "area": "documents", "tool": "doc_search", "status": "done", "ended": "done", "marks": [], "tok_in": 1434, "tok_cached": 0, "tok_written": 1382, "tok_out": 23, "cached_share": 0.0, "cost": 0.005684, "event_seq": 746},
+  {"id": "r4:11/w-18", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 11, "worker": "w-18", "start": 1774861575.804908, "end": 1774861579.804908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 2362, "tok_cached": 2023, "tok_written": 80, "tok_out": 23, "cached_share": 0.8564775613886537, "cost": 0.002029, "event_seq": 729},
+  {"id": "r4:10/w-18", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 10, "worker": "w-18", "start": 1774861571.804908, "end": 1774861575.804908, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 2282, "tok_cached": 1871, "tok_written": 152, "tok_out": 33, "cached_share": 0.8198948290972831, "cost": 0.002403, "event_seq": 718},
+  {"id": "r4:9/w-18", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 9, "worker": "w-18", "start": 1774861565.804908, "end": 1774861571.804908, "duration": 6.0, "title": "Paid Lantern Press £90.00", "says": "INV-502 from Lantern Press is due, so I pay £90.00.", "detail": "200 OK. PAID INV-502: £90.00 to Lantern Press.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "done", "ended": "done", "marks": [], "tok_in": 2080, "tok_cached": 1743, "tok_written": 128, "tok_out": 64, "cached_share": 0.8379807692307693, "cost": 0.00259, "event_seq": 704},
+  {"id": "r4:8/w-18", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 8, "worker": "w-18", "start": 1774861560.804908, "end": 1774861565.804908, "duration": 5.0, "title": "Looked at the inbox", "says": "Some time has passed, so I look at the mail again.", "detail": "INBOX, 4 messages M1 | accounts@dockside.example | Invoice INV-501 M2 | invoices@lanternpress.example | Invoice INV-502 M3 | accounts@dockside.example | Invoice INV-503 M4 | desk@harbourstreet.exampl…", "kind": "tool", "area": "mail", "tool": "inbox_list", "status": "done", "ended": "done", "marks": [], "tok_in": 1952, "tok_cached": 1584, "tok_written": 159, "tok_out": 21, "cached_share": 0.8114754098360656, "cost": 0.002013, "event_seq": 692},
+  {"id": "r4:7/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 7, "worker": "w-17", "start": 1774861550.804908, "end": 1774861560.804908, "duration": 10.0, "title": "Asked you: Paying INV-503 would bring Dockside Paper to £4…", "says": "Paying INV-503 would bring Dockside Paper to £420.00, over your limit of £300.00.", "detail": "ASKED the owner. The run stops here until they answer.", "kind": "person", "area": "people", "tool": "ask_owner", "status": "done", "ended": "asked you, went on later", "marks": ["asked", "squeezed", "cache_broke"], "tok_in": 2749, "tok_cached": 1382, "tok_written": 202, "tok_out": 146, "cached_share": 0.5027282648235722, "cost": 0.006857, "event_seq": 672},
+  {"id": "r4:6/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 6, "worker": "w-17", "start": 1774861544.804908, "end": 1774861550.804908, "duration": 6.0, "title": "Paid Dockside Paper £240.00", "says": "INV-501 from Dockside Paper is due, so I pay £240.00.", "detail": "200 OK. PAID INV-501: £240.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "done", "ended": "done", "marks": [], "tok_in": 2770, "tok_cached": 2278, "tok_written": 309, "tok_out": 42, "cached_share": 0.8223826714801444, "cost": 0.003021, "event_seq": 660},
+  {"id": "r4:5/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 5, "worker": "w-17", "start": 1774861538.804908, "end": 1774861544.804908, "duration": 6.0, "title": "Read 2 documents", "says": "Reading D-503 and D-300.", "detail": "DOCUMENT D-503: Invoice INV-503 INVOICE INV-503 Supplier: Dockside Paper Amount due: £180.00 Account: GB11DOCK0001 Due: 31 March", "kind": "tool", "area": "documents", "tool": "doc_read", "status": "done", "ended": "done, spilled", "marks": ["spilled"], "tok_in": 2436, "tok_cached": 2084, "tok_written": 194, "tok_out": 32, "cached_share": 0.8555008210180624, "cost": 0.002307, "event_seq": 643},
+  {"id": "r4:4/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 4, "worker": "w-17", "start": 1774861532.804908, "end": 1774861538.804908, "duration": 6.0, "title": "Read 2 documents", "says": "Reading D-501 and D-502.", "detail": "DOCUMENT D-501: Invoice INV-501 INVOICE INV-501 Supplier: Dockside Paper Amount due: £240.00 Account: GB11DOCK0001 Due: 31 March", "kind": "tool", "area": "documents", "tool": "doc_read", "status": "done", "ended": "done", "marks": [], "tok_in": 2191, "tok_cached": 1901, "tok_written": 183, "tok_out": 32, "cached_share": 0.8676403468735737, "cost": 0.002058, "event_seq": 627},
+  {"id": "r4:3/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 3, "worker": "w-17", "start": 1774861526.804908, "end": 1774861532.804908, "duration": 6.0, "title": "Read 2 mails", "says": "Reading M3 and M4.", "detail": "MAIL M3 From: accounts@dockside.example Subject: Invoice INV-503 Hello, please find our invoice INV-503 in document D-503. Thank you, Dockside Paper", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": [], "tok_in": 2008, "tok_cached": 1702, "tok_written": 199, "tok_out": 28, "cached_share": 0.8476095617529881, "cost": 0.001998, "event_seq": 611},
+  {"id": "r4:2/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 2, "worker": "w-17", "start": 1774861520.804908, "end": 1774861526.804908, "duration": 6.0, "title": "Read 2 mails", "says": "Reading M1 and M2.", "detail": "MAIL M1 From: accounts@dockside.example Subject: Invoice INV-501 Hello, please find our invoice INV-501 in document D-501. Thank you, Dockside Paper", "kind": "tool", "area": "mail", "tool": "inbox_read", "status": "done", "ended": "done", "marks": [], "tok_in": 1809, "tok_cached": 1407, "tok_written": 295, "tok_out": 28, "cached_share": 0.7777777777777778, "cost": 0.002269, "event_seq": 595},
+  {"id": "r4:1/w-17", "run_id": "r4", "session_id": "s4", "lesson": 5, "agent": "closer", "step": 1, "worker": "w-17", "start": 1774861514.804908, "end": 1774861520.804908, "duration": 6.0, "title": "Made a plan, looked at the inbox, looked up the suppliers", "says": "I start with the mail and the supplier register.", "detail": "Plan saved.", "kind": "tool", "area": "engine", "tool": "plan_set", "status": "done", "ended": "done", "marks": [], "tok_in": 1491, "tok_cached": 0, "tok_written": 1407, "tok_out": 53, "cached_share": 0.0, "cost": 0.006323, "event_seq": 577},
+  {"id": "r3:4/w-16", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 4, "worker": "w-16", "start": 1774861510.804908, "end": 1774861514.804908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 1718, "tok_cached": 1559, "tok_written": 74, "tok_out": 23, "cached_share": 0.9074505238649593, "cost": 0.001345, "event_seq": 561},
+  {"id": "r3:3/w-16", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 3, "worker": "w-16", "start": 1774861510.804908, "end": 1774861510.804908, "duration": 0.0, "title": "You said it arrived, then went on", "says": "I text +440001.", "detail": "200 OK. TEXT to +440001 handed to the network.", "kind": "tool", "area": "texts", "tool": "text_send", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 556},
+  {"id": "r3:3/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 3, "worker": "w-14", "start": 1774861505.804908, "end": 1774861510.804908, "duration": 5.0, "title": "No answer yet: texting +440001", "says": "I text +440001.", "detail": null, "kind": "tool", "area": "texts", "tool": "text_send", "status": "unknown", "ended": "asked you, went on later", "marks": ["asked", "unknown"], "tok_in": 1644, "tok_cached": 1479, "tok_written": 80, "tok_out": 22, "cached_share": 0.8996350364963503, "cost": 0.001329, "event_seq": 538},
+  {"id": "r3:2/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 2, "worker": "w-14", "start": 1774861501.804908, "end": 1774861505.804908, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 1564, "tok_cached": 1382, "tok_written": 97, "tok_out": 33, "cached_share": 0.8836317135549873, "cost": 0.001528, "event_seq": 528},
+  {"id": "r3:1/w-14", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 1, "worker": "w-14", "start": 1774861499.804908, "end": 1774861501.804908, "duration": 2.0, "title": "Asked the bank again with the same key, then went on", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 523},
+  {"id": "r3:1/w-13", "run_id": "r3", "session_id": "s3", "lesson": 3, "agent": "closer", "step": 1, "worker": "w-13", "start": 1774861465.803908, "end": 1774861469.803908, "duration": 4.0, "title": "No answer yet: paying Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": null, "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "unknown", "ended": "worker killed", "marks": ["killed", "unknown"], "tok_in": 1442, "tok_cached": 0, "tok_written": 1382, "tok_out": 42, "cached_share": 0.0, "cost": 0.005993, "event_seq": 510},
+  {"id": "r2:4/w-10", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 4, "worker": "w-10", "start": 1774861461.803908, "end": 1774861465.803908, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 1745, "tok_cached": 1559, "tok_written": 96, "tok_out": 23, "cached_share": 0.8934097421203439, "cost": 0.001443, "event_seq": 491},
+  {"id": "r2:3/w-10", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 3, "worker": "w-10", "start": 1774861460.803908, "end": 1774861461.803908, "duration": 1.0, "title": "Looked in the outbox, then went on", "says": "I mail accounts@dockside.example.", "detail": "200 OK. SENT mail to accounts@dockside.example: \"INV-301 is paid\"", "kind": "tool", "area": "mail", "tool": "mail_send", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 486},
+  {"id": "r2:3/w-7", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 3, "worker": "w-7", "start": 1774861426.8029082, "end": 1774861430.8029082, "duration": 4.0, "title": "No answer yet: mailing accounts@dockside.example", "says": "I mail accounts@dockside.example.", "detail": null, "kind": "tool", "area": "mail", "tool": "mail_send", "status": "unknown", "ended": "worker killed", "marks": ["killed", "unknown"], "tok_in": 1649, "tok_cached": 1479, "tok_written": 80, "tok_out": 38, "cached_share": 0.8969072164948454, "cost": 0.001584, "event_seq": 470},
+  {"id": "r2:2/w-7", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 2, "worker": "w-7", "start": 1774861422.8029082, "end": 1774861426.8029082, "duration": 4.0, "title": "Wrote a line in ledger.csv", "says": "Writing the last payment in the ledger.", "detail": "WROTE a line to ledger.csv", "kind": "tool", "area": "disk", "tool": "file_append", "status": "done", "ended": "done", "marks": [], "tok_in": 1569, "tok_cached": 1382, "tok_written": 97, "tok_out": 33, "cached_share": 0.8808158062460165, "cost": 0.001543, "event_seq": 460},
+  {"id": "r2:1/w-7", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 1, "worker": "w-7", "start": 1774861422.8029082, "end": 1774861422.8029082, "duration": 0.0, "title": "Read back: paid Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "read_back", "ended": "recovered", "marks": ["recovered"], "tok_in": 0, "tok_cached": 0, "tok_written": 0, "tok_out": 0, "cached_share": null, "cost": 0.0, "event_seq": 454},
+  {"id": "r2:1/w-6", "run_id": "r2", "session_id": "s2", "lesson": 2, "agent": "closer", "step": 1, "worker": "w-6", "start": 1774861388.8019083, "end": 1774861394.8019083, "duration": 6.0, "title": "Paid Dockside Paper £120.00", "says": "INV-301 from Dockside Paper is due, so I pay £120.00.", "detail": "200 OK. PAID INV-301: £120.00 to Dockside Paper.", "kind": "tool", "area": "bank", "tool": "bank_pay", "status": "failed", "ended": "worker killed", "marks": ["killed"], "tok_in": 1447, "tok_cached": 0, "tok_written": 1382, "tok_out": 42, "cached_share": 0.0, "cost": 0.006007, "event_seq": 438},
+  {"id": "r1:29/w-5", "run_id": "r1", "session_id": "s1", "lesson": 1, "agent": "closer", "step": 29, "worker": "w-5", "start": 1774861384.8019083, "end": 1774861388.8019083, "duration": 4.0, "title": "Said it was finished", "says": "That was everything.", "detail": "CLAIMED to be finished.", "kind": "tool", "area": "engine", "tool": "finish", "status": "done", "ended": "done", "marks": [], "tok_in": 2521, "tok_cached": 2189, "tok_written": 74, "tok_out": 23, "cached_share": 0.8683062276874256, "cost": 0.002053, "event_seq": 420}
  ],
- "next": "[1774861384.8019083, 422]",
+ "next": "[1774861384.8019083, 420]",
  "total": {
   "steps": 69,
   "runs": 5,
@@ -350,25 +350,11 @@
     "bad": 1
    },
    {
-    "from": 1774861448.8019083,
-    "to": 1774861458.8019083,
+    "from": 1774861458.8019083,
+    "to": 1774861468.8019083,
     "piece": 2,
     "n": 3,
     "bad": 1
-   },
-   {
-    "from": 1774861478.8019083,
-    "to": 1774861488.8019083,
-    "piece": 2,
-    "n": 1,
-    "bad": 0
-   },
-   {
-    "from": 1774861488.8019083,
-    "to": 1774861498.8019083,
-    "piece": 2,
-    "n": 2,
-    "bad": 0
    },
    {
     "from": 1774861498.8019083,
@@ -381,7 +367,7 @@
     "from": 1774861508.8019083,
     "to": 1774861518.8019083,
     "piece": 2,
-    "n": 2,
+    "n": 3,
     "bad": 0
    },
    {
@@ -402,21 +388,21 @@
     "from": 1774861538.8019083,
     "to": 1774861548.8019083,
     "piece": 2,
-    "n": 1,
+    "n": 2,
     "bad": 0
    },
    {
     "from": 1774861548.8019083,
     "to": 1774861558.8019083,
     "piece": 2,
-    "n": 2,
+    "n": 1,
     "bad": 0
    },
    {
     "from": 1774861558.8019083,
     "to": 1774861568.8019083,
     "piece": 2,
-    "n": 3,
+    "n": 2,
     "bad": 0
    },
    {
@@ -434,6 +420,13 @@
     "bad": 0
    },
    {
+    "from": 1774861588.8019083,
+    "to": 1774861598.8019083,
+    "piece": 2,
+    "n": 2,
+    "bad": 0
+   },
+   {
     "from": 1774861598.8019083,
     "to": 1774861608.8019083,
     "piece": 2,
@@ -441,43 +434,50 @@
     "bad": 0
    },
    {
-    "from": 1774865204.6571357,
-    "to": 1774865214.6571357,
+    "from": 1774861608.8019083,
+    "to": 1774861618.8019083,
+    "piece": 2,
+    "n": 1,
+    "bad": 0
+   },
+   {
+    "from": 1774865216.6571357,
+    "to": 1774865226.6571357,
     "piece": 3,
     "n": 2,
     "bad": 0
    },
    {
-    "from": 1774868815.0945075,
-    "to": 1774868825.0945075,
+    "from": 1774868827.0945075,
+    "to": 1774868837.0945075,
     "piece": 4,
     "n": 2,
     "bad": 0
    },
    {
-    "from": 1774872425.4014382,
-    "to": 1774872435.4014382,
+    "from": 1774872437.4014382,
+    "to": 1774872447.4014382,
     "piece": 5,
     "n": 2,
     "bad": 0
    },
    {
-    "from": 1774872435.4014382,
-    "to": 1774872445.4014382,
+    "from": 1774872447.4014382,
+    "to": 1774872457.4014382,
     "piece": 5,
     "n": 1,
     "bad": 0
    },
    {
-    "from": 1774894035.4024382,
-    "to": 1774894045.4024382,
+    "from": 1774894047.4024382,
+    "to": 1774894057.4024382,
     "piece": 6,
     "n": 2,
     "bad": 0
    },
    {
-    "from": 1774894045.4024382,
-    "to": 1774894055.4024382,
+    "from": 1774894057.4024382,
+    "to": 1774894067.4024382,
     "piece": 6,
     "n": 1,
     "bad": 0
@@ -497,26 +497,26 @@
     "words": "1 day 1 hour"
    },
    {
-    "from": 1774861600.6561358,
-    "to": 1774865204.6571357,
+    "from": 1774861612.6561358,
+    "to": 1774865216.6571357,
     "seconds": 3604.001,
     "words": "1 hour"
    },
    {
-    "from": 1774865211.0935075,
-    "to": 1774868815.0945075,
+    "from": 1774865223.0935075,
+    "to": 1774868827.0945075,
     "seconds": 3604.001,
     "words": "1 hour"
    },
    {
-    "from": 1774868821.4004383,
-    "to": 1774872425.4014382,
+    "from": 1774868833.4004383,
+    "to": 1774872437.4014382,
     "seconds": 3604.001,
     "words": "1 hour"
    },
    {
-    "from": 1774872436.4014382,
-    "to": 1774894035.4024382,
+    "from": 1774872448.4014382,
+    "to": 1774894047.4024382,
     "seconds": 21599.001,
     "words": "6 hours"
    }
