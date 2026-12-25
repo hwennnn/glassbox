@@ -13,7 +13,7 @@ No guard is off here. The lost disk is the failure. The newest copy was made aft
 <!-- run 7 1 -->
 ```text
   ✗ volume.lost        The disk is gone
-r1 step 9  Fri 27 Mar 08:00:32
+r1 step 9  Fri 27 Mar 08:00:45
     volume.wake        Disk back from v1, which knows the journal up to 38; the journal is at 58. The journal wins: 2 change(s) written again
 ```
 

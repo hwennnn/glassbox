@@ -10,6 +10,15 @@ from typing import Any
 from lab import blobs, clock
 from lab.db import tx
 
+# Which worker this process is, or None for the server and the services. An event says who wrote it, because a step
+# that was cut by a crash has lines of two workers, and nobody can tell them apart afterwards.
+_worker: str | None = None
+
+
+def written_by(worker_id: str) -> None:
+    global _worker
+    _worker = worker_id
+
 
 def emit(
     conn: sqlite3.Connection,
@@ -28,9 +37,9 @@ def emit(
         now, wall = clock.now(conn, session_id), clock.real_now()
         ref = blobs.put_json(conn, payload) if payload is not None else None
         cursor = conn.execute(
-            "INSERT INTO event(session_id, run_id, step, type, actor, status, summary, payload_ref, at_sim, at_real)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (session_id, run_id, step, type, actor, status, summary, ref, now, wall),
+            "INSERT INTO event(session_id, run_id, step, type, actor, status, summary, payload_ref, at_sim, at_real,"
+            " worker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (session_id, run_id, step, type, actor, status, summary, ref, now, wall, _worker),
         )
     assert cursor.lastrowid is not None
     return cursor.lastrowid

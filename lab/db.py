@@ -20,13 +20,20 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     old_journal = _set_old_journal_aside(conn)
     for file in sorted(SCHEMA_DIR.glob("*.sql")):
         load(conn, file.read_text())
-    if "beat_at" not in [row["name"] for row in conn.execute("PRAGMA table_info(worker)")]:
-        conn.execute("ALTER TABLE worker ADD COLUMN beat_at REAL")
+    _add_column(conn, "worker", "beat_at", "REAL")
+    _add_column(conn, "event", "worker", "TEXT")
     if old_journal:
         with tx(conn):
             conn.execute("INSERT OR IGNORE INTO journal SELECT * FROM journal_before")
             conn.execute("DROP TABLE journal_before")
     return conn
+
+
+def _add_column(conn: sqlite3.Connection, table: str, column: str, kind: str) -> None:
+    """For a file from before the column. Two processes may open an old file at once, so look and change are one."""
+    with tx(conn):
+        if column not in [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
 def _set_old_journal_aside(conn: sqlite3.Connection) -> bool:

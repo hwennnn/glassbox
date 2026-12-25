@@ -12,10 +12,11 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from lab import faults, journal, settings
+from lab import clock, faults, journal, settings
 from lab.tools.base import Context, Result
 
 TIMEOUT = 10.0  # real seconds; the services are on this machine
+SECONDS = {"bank": 2.0}  # simulated seconds that one call takes; all others take one
 WORLD_PATIENCE = 3.0  # real seconds in which a dead services process is started again
 
 
@@ -79,7 +80,12 @@ def call(
         if effect:
             pass_by("service_committed_no_reply")
 
-    return post(_address(ctx.conn), service, action, body, headers, answer_is_waiting)
+    reply = post(_address(ctx.conn), service, action, body, headers, answer_is_waiting)
+    if reply.sent:
+        if ctx.session.on("lease_fencing"):
+            journal.check_lease(ctx.conn, ctx.run)  # a late worker may not move the clock that all share
+        clock.advance(ctx.conn, SECONDS.get(service, 1.0))
+    return reply
 
 
 def world(conn: sqlite3.Connection, session_id: str, action: str, body: dict[str, Any] | None = None) -> Any:

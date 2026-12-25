@@ -311,7 +311,7 @@ def _part(name: str) -> Any:
     return None
 
 
-for _name in ("lab.bot.api", "lab.improve.api"):
+for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api"):
     if _module := _part(_name):
         router.include(_module.router)
 

@@ -29,7 +29,7 @@ All on localhost. State in `data/`: `lab.db`, `world.db`, `volumes/<run>/`. SQLi
 
 ## Clock
 
-One simulated clock, stored in `lab.db`, used for leases, cache lifetimes, key expiry, wake-ups and approvals. It moves in three ways: a small fixed cost per action, "advance" from the UI, and the scheduler jumping to the next wake-up when nothing can run. Every event has simulated and real time. A session may run behind the lab clock (`settings.clock_behind`): a fork lives in the time of its own beginning. All times in the rows of a session are session time, so code asks `clock.now(conn, session_id)`. No code outside `lab/clock.py` reads the wall clock for a decision, with one exception: whether a process of ours still gives signs of life (`worker.beat_at`).
+One simulated clock, stored in `lab.db`, used for leases, cache lifetimes, key expiry, wake-ups and approvals. It moves in three ways: a small fixed cost per action (model call 4 s, summary 6 s, bank 2 s, other services 1 s, our own tools nothing), "advance" from the UI, and the scheduler jumping to the next wake-up when nothing can run. Every event has simulated and real time, and the worker that wrote it. A session may run behind the lab clock (`settings.clock_behind`): a fork lives in the time of its own beginning. All times in the rows of a session are session time, so code asks `clock.now(conn, session_id)`. No code outside `lab/clock.py` reads the wall clock for a decision, with one exception: whether a process of ours still gives signs of life (`worker.beat_at`).
 
 ## Tables in `lab.db`
 
@@ -136,6 +136,8 @@ GET  /api/events?session=&after=         page of events
 GET  /api/stream?session=&after=         the same as server-sent events; resumes by seq
 GET  /api/runs/:id                       run row, worker, approvals[] (exact arguments, text shown), waits[], steps[] (step, title, phases, badges, cost)
 GET  /api/runs/:id/steps/:n              StepDetail (below)
+GET  /api/runs/:id/trace                 Trace (below): the run as a tree of spans
+GET  /api/explore?q=&happened=&kind=...  Explore (below): steps over all sessions, with filters, counts and bars
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
 GET  /api/source?path=                   one lesson page (docs/**.md) or source file (lab/**.py, .sql), read only, as text
@@ -174,6 +176,62 @@ type StepDetail = {
          result_text: string|null; how: string|null; world_rows: string[] }[];   // how: the way out of unknown, if there was one
   saved: { table: string; key: string; before: unknown; after: unknown }[];
   concepts: { id: string; title: string; one_line: string; doc: string; code: string }[];
+};
+```
+
+### Traces
+
+`lab/traces/` tells the event log as spans. It reads and never steers. All times are simulated seconds since 1970, except `real_ms`. Every title is made in `lab/traces/titles.py`: the UI shows it and makes none of its own. Examples from real runs: `ui-fixtures/trace.json`, `ui-fixtures/explore.json`. How it works, and how real platforms do it: `docs/TRACES.md`.
+
+```ts
+type Trace = {
+  run_id: string; session_id: string; goal: string; state: string;
+  forked_from: { run_id: string; step: number } | null;                        // the steps before are in the trace of the parent
+  start: number; end: number; note: string;                                    // note: what is simulated. Show it
+  totals: { steps: number; working: number; elapsed: number; cost: number; workers: number;
+            tokens: Tokens; cached_share: number | null };                     // working: seconds in which a step ran
+  gaps: { from: number; to: number; seconds: number; words: string;            // no step ran: cut the axis here if it is long
+          why: "asleep"|"person"|"no_worker"|"stopped"|"paused" }[];
+  spans: Span[];                                                               // in the order they began; build the tree with parent
+};
+type Tokens = { in: number; cached: number; written: number; out: number };    // in is all of it: plain + cached + written
+type SpanStatus = "done"|"failed"|"unknown"|"read_back"|"waiting"|"refused"|"running";
+type Span = {
+  id: string; parent: string | null; event_seq: number; last_seq: number;      // the events it begins and ends with
+  name: "step"                                                                 // parent null. A step cut by a crash is there twice, once for each worker
+      | "deliver"|"prompt"|"summary"|"model"|"tool"|"save"|"check"             // parent: the step
+      | "try"|"wait"                                                           // parent: the tool; only when there was more than one try
+      | "began"|"claimed"|"killed"|"frozen"|"silent"|"thawed"|"late"|"took_over"|"slept"|"compaction"|"asked"|"said"
+      | "cancel"|"kill_switch"|"services"|"disk_lost"|"finished";              // parent null: a line across the page
+  kind: "model"|"tool"|"person"|"system"; area: Area; tool: string | null;
+  title: string; says: string | null; detail: string | null;                   // says: the model's own words. detail: what came back, or why
+  start: number; end: number | null; duration: number | null; real_ms: number; // null: not over yet
+  status: SpanStatus; ended: string; marks: Mark[];                            // ended: "done, one retry", "worker killed", "You said yes"
+  step: number | null; worker: string | null;
+  tokens: Tokens | null; cost: number;                                         // a step has the sum of its model calls
+  op_id: string | null;                                                        // a tool: its operation. asked: the id of the approval
+  call_id: string | null; args: unknown; world_rows: string[];
+  minor: boolean;                                                              // true and quiet: hide it until somebody asks
+};
+type Area = "model"|"bank"|"mail"|"texts"|"orders"|"documents"|"suppliers"|"disk"|"memory"|"people"|"engine";
+type Mark = "killed"|"frozen"|"retried"|"asked"|"squeezed"|"cache_broke"|"slept"|"unknown"|"recovered"|"refused"|"spilled"|"check_failed";
+```
+
+`GET /api/explore` takes, all optional: `q` (words, all must be there), `happened` (marks), `kind` (areas), `lesson`, `run`, `session`, `worker`, `status`, `tool` (each: one or more, with commas), `cost_over`, `cost_under`, `cached_over`, `cached_under` (0 to 1), `tokens_over`, `took_over` (seconds), `from`, `to`, `sort` (`when|took|tokens|cached|cost`), `order` (`desc|asc`), `limit` (50, at most 500), `after` (the `next` of the page before). An unknown name, or a word where a number belongs, is a 400.
+
+```ts
+type Explore = {
+  rows: { id: string; run_id: string; session_id: string; lesson: number | null; agent: string; step: number; worker: string;
+          start: number; end: number | null; duration: number | null; title: string; says: string | null; detail: string | null;
+          kind: Span["kind"]; area: Area; tool: string | null; status: SpanStatus; ended: string; marks: Mark[];
+          tok_in: number; tok_cached: number; tok_written: number; tok_out: number;
+          cached_share: number | null; cost: number; event_seq: number }[];    // id is the id of the step in the trace of run_id
+  next: string | null;                                                         // give it back as after=; null: this was the last page
+  total: { steps: number; runs: number; cost: number; tok_in: number; tok_cached: number; bad: number; cached_share: number | null };
+  facets: Record<"happened"|"kind"|"lesson"|"status", { value: string | number; title: string; n: number }[]>;   // n leaves out the facet's own filter
+  histogram: { width: number;                                                  // seconds in a bar
+               bars: { from: number; to: number; piece: number; n: number; bad: number }[];   // empty bars are left out; bad: killed, failed or refused
+               cuts: { from: number; to: number; seconds: number; words: string }[] };        // quiet time taken out, between piece i and i+1
 };
 ```
 
@@ -296,7 +354,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 - An agent without tools (`tidy`, the nightly tidy-up) is done when it has answered.
 - `lab.bot.triggers.next_moments` tells the scheduler when an FYI has waited long enough or a wait ends. Repeating timers are left out.
 - A fork of a chat gets the home, the receipts, the memory and the mail as they were before that step (`lab/bot/fork.py`). Items, tasks and wake-ups are not copied.
-- `tests/make_fixtures.py` writes the two examples in `ui-fixtures/` from real runs.
+- `tests/make_fixtures.py` writes the examples in `ui-fixtures/` from real runs.
 
 ## Layout and owners
 
@@ -309,6 +367,7 @@ lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
 lab/model/ (sim, openai_compatible)                                                               engine
 lab/services/                                                                                     engine
+lab/traces/ (titles, spans, trace, table, explore)                                                engine
 lab/bot/ (home, receipts, mailbox, items, workers, triggers, chat)                                bot
 lab/memory/ (store, recall, provenance, consolidate)                                              bot
 lab/improve/ (cluster, cases, candidate, gate, rollout)                                           bot

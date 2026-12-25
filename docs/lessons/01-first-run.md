@@ -12,7 +12,7 @@ The window is small on purpose, 6,000 tokens, so it fills up. At step 14 three t
 
 <!-- run 1 1 -->
 ```text
-r1 step 14  Fri 27 Mar 08:00:52
+r1 step 14  Fri 27 Mar 08:01:16
     compact            4052 -> 2332 tokens. 7 of 7 exact facts still in the prompt
     decide             INV-205 from Lantern Press is due, so I pay £640.00. It asks for: file_append, bank_pay
   • gate               bank_pay: ask, because £640.00 is over £400.00: the owner decides. nobody was asked yet

@@ -37,7 +37,7 @@ def run(ctx: Context, tool: Tool, once: Callable[[], Result], cfg: dict[str, Any
             return result
         wait = max(backoff(ctx.op_id, attempt), result.data.get("retry_after", 0))
         if attempt < cfg["retry_max"]:
-            _note(ctx, tool, attempt, f"{result.text} Try {attempt} failed; waiting {wait:.1f} s", "fail")
+            _note(ctx, tool, attempt, f"{result.text} Try {attempt} failed; waiting {wait:.1f} s", "fail", wait)
             clock.advance(ctx.conn, wait)
     _note(ctx, tool, cfg["retry_max"], "gave up", "fail")
     return Result(f"{result.text} Gave up after {cfg['retry_max']} tries.", ok=False, error="transient")
@@ -49,7 +49,7 @@ def _still_ours(ctx: Context) -> None:
         journal.check_lease(ctx.conn, ctx.run)
 
 
-def _note(ctx: Context, tool: Tool, attempt: int, words: str, status: str) -> None:
+def _note(ctx: Context, tool: Tool, attempt: int, words: str, status: str, wait: float = 0) -> None:
     events.emit(
         ctx.conn,
         ctx.session.id,
@@ -58,5 +58,5 @@ def _note(ctx: Context, tool: Tool, attempt: int, words: str, status: str) -> No
         run_id=ctx.run.id,
         step=ctx.step,
         status=status,
-        payload={"op_id": ctx.op_id, "attempt": attempt},
+        payload={"op_id": ctx.op_id, "attempt": attempt, "wait": wait},
     )

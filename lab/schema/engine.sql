@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS event(
     summary TEXT NOT NULL,
     payload_ref TEXT,
     at_sim REAL NOT NULL,
-    at_real REAL NOT NULL
+    at_real REAL NOT NULL,
+    worker TEXT                                 -- which worker process wrote it; NULL for the server and the services
 );
 CREATE INDEX IF NOT EXISTS event_session ON event(session_id, seq);
 CREATE INDEX IF NOT EXISTS event_run ON event(run_id, step);

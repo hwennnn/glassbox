@@ -15,6 +15,7 @@ from lab.orphan import exit_with_parent
 def main() -> None:
     run_id, worker_id = sys.argv[1:3]
     exit_with_parent()
+    events.written_by(worker_id)
     conn = db.reopen()
     try:
         drive(conn, run_id, worker_id)

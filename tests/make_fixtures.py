@@ -1,6 +1,9 @@
-"""Write ui-fixtures/*.json from real runs: `uv run python -m tests.make_fixtures`. A few seconds, no server."""
+"""Write ui-fixtures/*.json from real runs: `uv run python -m tests.make_fixtures [name]`. A few seconds, no server."""
 
 import json
+import os
+import sys
+import tempfile
 from dataclasses import replace
 from typing import Any
 
@@ -9,12 +12,17 @@ from lab.bot.ctx import Ctx
 from lab.bot.owner import script
 from lab.bot.view import bot_view
 from lab.improve.view import improve_view
+from lab.lessons import lesson_01 as l01
 from lab.lessons import lesson_13 as l13
 from lab.lessons import lesson_14 as l14
 from lab.lessons import lesson_15 as l15
 from lab.lessons import lesson_16 as l16
 from lab.lessons import play as player
+from lab.lessons.base import start
 from lab.runs import get_session
+from lab.supervisor import Supervisor
+from lab.traces import explore, trace
+from tests.many import play_into
 
 
 def everything() -> Any:
@@ -52,6 +60,39 @@ def write(name: str, lesson: Any, variant: int, view: Any) -> None:
     player.play(lesson, lesson.variants[variant], out=lambda _: None)
 
 
+def traces() -> None:
+    """The month close with a crash and a service that fails twice, then a few lessons beside it to explore."""
+    faults_ = (
+        ("service_committed_no_reply", {"service": "bank", "step": 11}, 1),
+        ("error_500", {"service": "orders", "action": "get"}, 2),
+    )
+    with tempfile.TemporaryDirectory(prefix="glassbox-") as folder:
+        os.environ["GLASSBOX_DATA"] = folder
+        supervisor = Supervisor()
+        try:
+            supervisor.start_services()
+            session_id, run_ids = start(supervisor.conn, replace(l01.LESSON, faults=faults_))
+            player.Play(supervisor, l01.LESSON, session_id, run_ids).run()
+            play_into(supervisor, (2, 2), (3, 2), (5, 2), (11, 4))
+            by_line("trace.json", trace.of_run(supervisor.conn, run_ids[0]), "spans")
+            by_line("explore.json", explore.explore(supervisor.conn, {"limit": "40"}), "rows")
+        finally:
+            supervisor.stop()
+            del os.environ["GLASSBOX_DATA"]
+
+
+def by_line(name: str, value: dict[str, Any], long: str) -> None:
+    """One span or row on each line, or the file would be four times as long."""
+    rows = ",\n  ".join(json.dumps(row, ensure_ascii=False) for row in value[long])
+    text = json.dumps({**value, long: "HERE"}, indent=1, ensure_ascii=False).replace('"HERE"', f"[\n  {rows}\n ]")
+    (paths.ROOT / "ui-fixtures" / name).write_text(text + "\n")
+
+
 if __name__ == "__main__":
-    write("bot.json", everything(), 2, lambda ctx: bot_view(ctx, "pip"))
-    write("improve.json", l16.LESSON, 1, improve_view)
+    wanted = sys.argv[1:] or ["bot", "improve", "traces"]
+    if "bot" in wanted:
+        write("bot.json", everything(), 2, lambda ctx: bot_view(ctx, "pip"))
+    if "improve" in wanted:
+        write("improve.json", l16.LESSON, 1, improve_view)
+    if "traces" in wanted:
+        traces()
