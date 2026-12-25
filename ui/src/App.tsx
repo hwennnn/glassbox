@@ -1,0 +1,111 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { api } from "./api/client.ts";
+import { EMPTY, LiveSession } from "./api/live.ts";
+import { useLoad, useMedia, useRoute, useStored } from "./lib/hooks.ts";
+import { BotView } from "./view/BotView.tsx";
+import { Compare } from "./view/Compare.tsx";
+import { Controls } from "./view/Controls.tsx";
+import { ImproveView } from "./view/ImproveView.tsx";
+import { Keys, useKeys } from "./view/Keys.tsx";
+import { LabContext, type Lab } from "./view/context.ts";
+import { LessonList } from "./view/LessonList.tsx";
+import { Trace } from "./view/Trace.tsx";
+import { TopBar } from "./view/TopBar.tsx";
+import { WorldSide } from "./view/WorldSide.tsx";
+import { Divider, Empty, Failed } from "./view/bits.tsx";
+
+const NO_SESSION = { subscribe: () => () => {}, get: () => EMPTY };
+
+export function App() {
+  const [route, go] = useRoute();
+  const lessons = useLoad("lessons", 0, api.lessons);
+  const [live, setLive] = useState<LiveSession | null>(null);
+  const [atRaw, setAt] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [side, setSide] = useStored("side", "world");
+  const [width, setWidth] = useStored("left", "420");
+  const narrow = useMedia("(max-width: 1279px)");
+  const keysOpen = useState(false);
+
+  useEffect(() => {
+    setAt(null);
+    if (!route.s) return setLive(null);
+    const next = new LiveSession(route.s);
+    setLive(next);
+    next.open();
+    return () => next.close();
+  }, [route.s]);
+  const source = live && live.id === route.s ? live : NO_SESSION;
+  const snap = useSyncExternalStore(source.subscribe, source.get);
+
+  const act = useCallback(async (say: string, work: () => Promise<unknown>) => {
+    setNotice(null);
+    try {
+      await work();
+      void live?.refresh();
+      return true;
+    } catch (err) {
+      setNotice(`${say} did not work. ${(err as Error).message}`);
+      return false;
+    }
+  }, [live]);
+
+  const list = lessons.data ?? [];
+  const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
+  const startLesson: Lab["startLesson"] = (id, guards) =>
+    act("Starting the lesson", async () => {
+      const made = await api.start(id, guards);
+      const view = list.find((l) => l.id === id)?.view ?? "run";
+      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined });
+    });
+
+  const runs = snap.session?.runs ?? [];
+  const runId = runs.some((r) => r.id === route.run) ? route.run! : runs[0]?.id;
+  const at = atRaw !== null && atRaw < (snap.events.at(-1)?.seq ?? 0) ? atRaw : null;
+  const atSim = useMemo(() => (at === null ? null : (snap.events.findLast((e) => e.seq <= at)?.at_sim ?? null)), [at, snap.events]);
+  const lab: Lab = {
+    snap, route, go, lesson, at, atSim, setAt, act, startLesson,
+    run: runId ? (snap.runs[runId] ?? null) : null,
+    openStep: (run, step, tab) => { go({ run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
+  };
+  useKeys(lab, () => keysOpen[1]((v) => !v));
+
+  const main = useRef<HTMLDivElement>(null);
+  const view = route.view ?? "run";
+  let body;
+  if (!route.s) body = <LessonList lessons={lessons} />;
+  else if (snap.error?.gone) body = <Empty title="This session is not in the lab any more." action={<button onClick={() => go({ s: undefined, run: undefined, step: undefined })}>Choose a lesson</button>}>The lab's data may have been cleared.</Empty>;
+  else if (!snap.session) body = snap.error ? <Failed what="The session" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the session…" busy />;
+  else {
+    const right = view === "bot" ? <BotView /> : view === "improve" ? <ImproveView /> : route.cmp ? <Compare /> : <Trace />;
+    body = (
+      <>
+        <Controls />
+        {narrow && (
+          <div className="sides" role="tablist" aria-label="Side">
+            {[["world", "Agent and world"], ["trace", view === "bot" ? "Bot" : view === "improve" ? "Improve" : "Trace"]].map(([id, name]) => (
+              <button key={id} role="tab" aria-selected={side === id} onClick={() => setSide(id!)}>{name}</button>
+            ))}
+          </div>
+        )}
+        <main ref={main} className={narrow ? "one" : "two"} style={{ "--left": `${width}px` } as React.CSSProperties}>
+          {(!narrow || side === "world") && <WorldSide />}
+          {!narrow && <Divider value={Number(width)} min={340} max={640} onChange={(v) => setWidth(String(v))} />}
+          {(!narrow || side === "trace") && <section className="right" aria-label={view === "run" ? "Trace" : view}>{right}</section>}
+        </main>
+      </>
+    );
+  }
+  return (
+    <LabContext value={lab}>
+      <div className="app">
+        <TopBar lessons={list} openKeys={() => keysOpen[1](true)} />
+        {snap.link === "lost" && !snap.error?.gone && <div className="strip warn" role="status">The line to the lab is down. Trying again every second. The agent does not need this page to go on.</div>}
+        {snap.session?.stopped && <div className="strip bad" role="status">Everything is stopped: runs, timers and workers. Start the lesson again to go on.</div>}
+        {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="quiet" onClick={() => setNotice(null)}>Close</button></div>}
+        {body}
+        {keysOpen[0] && <Keys close={() => keysOpen[1](false)} />}
+      </div>
+    </LabContext>
+  );
+}

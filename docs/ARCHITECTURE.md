@@ -143,8 +143,11 @@ GET  /api/world?session=                 bank, mail, texts, orders, inbox, docum
 GET  /api/volume/:run?path=              files, checkpoints; POST .../checkpoint, .../clone, .../sleep
 GET  /api/bot/:agent                     home on disk, what the model holds (receipts), items, mailbox, tasks, triggers
 PUT  /api/bot/:agent/files               {path, text}   edit SOUL.md or MEMORY.md as the owner
+GET  /api/approvals?session=             approvals with the exact arguments and the text shown
 GET  /api/improve  POST /api/improve/... cases, clusters, candidates, gate reports, versions
 ```
+
+Answers not spelled out here have their exact shape in `ui/src/api/types.ts`. Chat is the events of type `message`; the text is in `payload_ref`.
 
 ```ts
 type StepDetail = {
