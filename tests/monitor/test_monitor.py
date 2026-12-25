@@ -71,7 +71,23 @@ def test_a_double_payment_fires_and_one_payment_does_not(lab, played):
         table.catch_up(lab.conn)
     found = of(lab, "twice")
     assert {a["session_id"] for a in found} == twice
+    with pytest.raises(ValueError):
+        alerts.change(lab.conn, "twice", on=False)
     assert all(a["state"] == "fired" and "was paid 2 times" in a["words"] for a in found)
+
+
+def test_a_run_with_no_money_left_is_on_top_until_it_is_seen(lab, played):
+    game = lab.begin(Task(shop.pay_goal(831, "Dockside Paper", "1.00"), budget_limit=0.004))
+    game.until_rest()
+    [run_id] = game.run_ids
+    assert runs.get(lab.conn, run_id).state == "failed"
+    [alert] = [a for a in of(lab, "money") if a["run_id"] == run_id]
+    listed = numbers.run_list(lab.conn)
+    assert run_id in [r["run_id"] for r in listed["runs"][: listed["need"]] if r["state"] == "broke"]
+    assert alerts.need(lab.conn) == listed["need"]
+    alerts.seen(lab.conn, str(alert["id"]))
+    listed = numbers.run_list(lab.conn)
+    assert run_id not in [r["run_id"] for r in listed["runs"][: listed["need"]]]
 
 
 def test_a_paused_run_with_a_dead_worker_needs_somebody(lab, played):

@@ -17,6 +17,8 @@ from lab.db import tx
 from lab.stress import NOT_A_TEST
 
 RECENT = 3600.0  # real seconds: a run that did nothing for longer is history, and rings no bell
+# Out of money, and nobody has looked yet.
+BROKE = "run.id IN (SELECT run_id FROM alert WHERE rule = 'money' AND seen_at IS NULL AND over_at IS NULL)"
 # Paused in the middle of a step, and its worker is dead. The supervisor leaves a paused run where it is.
 ABANDONED = (
     "run.state = 'running' AND run.pause_mode = 'paused'"
@@ -43,9 +45,15 @@ RULES = {
     for rule in (
         Rule("cost", "A run costs more than $", "", 0.05, 0.001, 100, 0.01,
              "Sort its steps by cost. One big step is often a cache that broke; many small ones are a loop.", True),
-        Rule("twice", "The same bill is paid more than", "time", 1, 1, 10, 1,
+        # No number to choose: this must never happen, so it cannot be switched off either.
+        Rule("twice", "A bill is paid more than once", "", 1, 1, 1, 1,
              "The money is gone, so stop the run first. See why it paid again: often a new key for each try. Then ask"
              " for the money back.", True),
+        Rule("money", "A run stops because its money is used up", "", 1, 1, 1, 1,
+             "See what it was spent on. A loop wants a fix, and a long job wants a larger budget. Then start it again.",
+             True),
+        Rule("no_worker", "Jobs wait with no worker left for", "real seconds", 3, 0, 600, 1,
+             "Add a worker on the Fleet page, or stop the fleet. Nothing moves until then."),
         Rule("stuck", "No progress for", "steps in a row", 3, 1, 50, 1,
              "Open the step and read what came back each time. Tell the agent what is different, or cancel the run."),
         Rule("approval", "A question waits longer than", "real minutes", 2, 0, 1440, 1,
@@ -96,6 +104,8 @@ def change(conn: sqlite3.Connection, rule_id: str, threshold: Any = None, on: An
     rule = RULES[rule_id]
     now = next(r for r in rules(conn) if r["id"] == rule_id)
     new = float(now["threshold"] if threshold is None else threshold)
+    if rule_id == "twice" and on is not None and not on:
+        raise ValueError("this rule is always on")
     if not rule.low <= new <= rule.high:
         raise ValueError(f"choose a number from {rule.low:g} to {rule.high:g}")
     with tx(conn):
@@ -121,14 +131,28 @@ def listed(conn: sqlite3.Connection, limit: int = 100) -> list[dict[str, Any]]:
 
 
 def need(conn: sqlite3.Connection) -> int:
-    """Runs that stand still without a person: a question is open, the worker of a paused run is dead, or nothing
-    moves. For the count in the sidebar."""
+    """Runs that stand still without a person: a question is open, the worker of a paused run is dead, nothing
+    moves, or the money is gone. Jobs with no worker left count as one more. For the count in the sidebar."""
     sql = (
         f"SELECT count(*) AS n FROM run WHERE {NOT_A_TEST}"
-        f" AND (state = 'needs_you' OR ({ABANDONED}) OR (state NOT IN ('done', 'failed', 'cancelled')"
+        f" AND (state = 'needs_you' OR ({ABANDONED}) OR ({BROKE}) OR (state NOT IN ('done', 'failed', 'cancelled')"
         " AND id IN (SELECT run_id FROM alert WHERE rule = 'stuck' AND over_at IS NULL)))"
     )
-    return conn.execute(sql).fetchone()["n"]
+    return conn.execute(sql).fetchone()["n"] + (left_alone(conn) is not None)
+
+
+def left_alone(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    """The newest fleet, if it has jobs to go and no worker for them."""
+    row = conn.execute(
+        "SELECT f.session_id, (SELECT max(to_real) FROM fleet_place p WHERE p.session_id = f.session_id) AS since,"
+        " (SELECT count(*) FROM run WHERE run.session_id = f.session_id"
+        "   AND state NOT IN ('done', 'failed', 'cancelled')) AS jobs,"
+        " (SELECT min(run.rowid) FROM run WHERE run.session_id = f.session_id"
+        "   AND state NOT IN ('done', 'failed', 'cancelled')) AS first,"
+        " (SELECT count(*) FROM fleet_place p WHERE p.session_id = f.session_id AND to_real IS NULL) AS places"
+        " FROM fleet f ORDER BY f.rowid DESC LIMIT 1"
+    ).fetchone()
+    return dict(row) if row and row["jobs"] and not row["places"] else None
 
 
 def fired(conn: sqlite3.Connection) -> int:
@@ -151,7 +175,7 @@ def look(conn: sqlite3.Connection) -> None:
         )
     ]
     found = [f for run_id in moved for f in _of_run(conn, run_id, now)]
-    found += [*_questions(conn, now), *_silent(conn, now)]
+    found += [*_questions(conn, now), *_silent(conn, now), *_no_worker(conn, now)]
     with tx(conn):
         for f in found:
             _keep(conn, f, now[f.rule])
@@ -159,7 +183,7 @@ def look(conn: sqlite3.Connection) -> None:
         for row in conn.execute(
             "SELECT id, rule, subject, run_id, seen_at FROM alert WHERE over_at IS NULL"
         ).fetchall():
-            looked = row["rule"] in ("approval", "silent") or row["run_id"] in moved
+            looked = row["rule"] in ("approval", "silent", "no_worker") or row["run_id"] in moved
             passed = looked and (row["rule"], row["subject"]) not in holding
             ended = row["seen_at"] and RULES[row["rule"]].fact and runs.get(conn, row["run_id"]).state in runs.FINAL
             if passed or ended or row["rule"] not in now:
@@ -198,6 +222,8 @@ def _of_run(conn: sqlite3.Connection, run_id: str, now: dict[str, float]) -> Ite
     ).fetchall()
     yield from _cost(conn, run, now)
     yield from _errors(conn, run, now)
+    if "money" in now:
+        yield from _broke(conn, run)
     if "twice" in now:
         yield from _twice(conn, run, now["twice"])
     if "context" in now:
@@ -236,6 +262,27 @@ def _errors(conn: sqlite3.Connection, run: runs.Run, now: dict[str, float]) -> I
         words = f"In run {run.id}, {len(wrong)} of {len(steps)} steps went wrong"
         when = _real(conn, run.id, last["step"])
         yield Finding("errors", run.id, run.id, run.session_id, last["step"], words, share, last["start"], when)
+
+
+def _broke(conn: sqlite3.Connection, run: runs.Run) -> Iterator[Finding]:
+    row = conn.execute(
+        "SELECT step, at_sim, at_real FROM event WHERE run_id = ? AND type = 'budget.refused'"
+        " ORDER BY seq DESC LIMIT 1",
+        (run.id,),
+    ).fetchone()
+    if row and run.state == "failed":
+        words = f"Run {run.id} stopped at step {row['step']} with no money left for the next call"
+        yield Finding("money", run.id, run.id, run.session_id, row["step"], words, 1, row["at_sim"], row["at_real"])
+
+
+def _no_worker(conn: sqlite3.Connection, now: dict[str, float]) -> Iterator[Finding]:
+    alone = left_alone(conn) if "no_worker" in now else None
+    if alone and clock.real_now() - alone["since"] > now["no_worker"]:
+        first = conn.execute("SELECT id, step FROM run WHERE rowid = ?", (alone["first"],)).fetchone()
+        jobs, silent = alone["jobs"], clock.real_now() - alone["since"]
+        words = f"{jobs} {'job waits' if jobs == 1 else 'jobs wait'} in the fleet, and no worker is left"
+        yield Finding("no_worker", alone["session_id"], first["id"], alone["session_id"], None, words, silent,
+                      clock.now(conn, alone["session_id"]), alone["since"])  # fmt: skip
 
 
 def _twice(conn: sqlite3.Connection, run: runs.Run, limit: float) -> Iterator[Finding]:

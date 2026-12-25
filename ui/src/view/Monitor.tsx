@@ -34,24 +34,25 @@ export function Monitor() {
   );
 }
 
-const WORD: Record<string, string> = { needs_you: "Waits for you", abandoned: "Stands still", stuck: "Going in circles", running: "Working", ready: "Ready to start", parked: "Asleep", failed: "Failed", done: "Done", cancelled: "Cancelled" };
+const WORD: Record<string, string> = { needs_you: "Waits for you", abandoned: "Stands still", broke: "Out of money", stuck: "Going in circles", running: "Working", ready: "Ready to start", parked: "Asleep", failed: "Failed", done: "Done", cancelled: "Cancelled" };
 // All runs, whatever lesson they belong to. Those that stand still without you come first and are always open.
 function Runs({ tick }: { tick: number }) {
-  const { catalog } = useLab();
+  const { catalog, act } = useLab();
   const trace = useTrace();
   const [all, setAll] = useState(false);
-  const d = useLoad("runs", tick, watching.runs).data;
+  const q = useLoad("runs", tick, watching.runs), d = q.data;
   if (!d || !d.all) return null;
-  const mine = d.runs.slice(0, d.need), rest = d.runs.slice(d.need), moving = rest.filter((r) => r.state === "running" || r.state === "ready").length;
+  const mine = d.runs.slice(0, d.need), rest = d.runs.slice(d.need), moving = rest.filter((r) => r.state === "running" || r.state === "ready").length - d.no_worker, need = d.need + (d.no_worker ? 1 : 0);
   const nameOf = (r: RunRow) => r.fleet_agent ?? (r.lesson === null ? "Your own" : `Lesson ${r.lesson}${catalog ? `. ${catalog.lessons.find((l) => l.n === r.lesson)?.title ?? ""}` : ""}`);
   const row = (r: RunRow) => (
-    <button key={r.run_id} className="run-row" data-state={r.state} onClick={() => void trace(r.run_id, ["needs_you", "abandoned", "stuck"].includes(r.state) ? r.step : undefined)}>
+    <button key={r.run_id} className="run-row" data-state={r.state} onClick={() => void trace(r.run_id, ["needs_you", "abandoned", "broke", "stuck"].includes(r.state) ? r.step : undefined)}>
       <b>{WORD[r.state]}</b><span className="who">{nameOf(r)}<small>run {r.run_id}, step {r.step}</small></span><span className="clip">{r.why ?? r.goal}</span><small>{r.waits_real ? `for ${secs(r.waits_real)}` : cost(r.cost)}</small>
     </button>
   );
   return (
     <section className="alerts" aria-label="Runs">
-      <header><h2>{d.need ? `${plural(d.need, "run")} ${d.need === 1 ? "needs" : "need"} you` : "No run needs you"}</h2><span className="soft">{moving ? `${moving} at work or in line` : "Nothing else is at work"}</span></header>
+      <header><h2>{d.no_worker ? `${need} ${need === 1 ? "needs" : "need"} you` : d.need ? `${plural(d.need, "run")} ${d.need === 1 ? "needs" : "need"} you` : "No run needs you"}</h2><span className="soft">{moving > 0 ? `${moving} at work or in line` : "Nothing else is at work"}</span></header>
+      {d.no_worker > 0 && <div className="run-row" data-state="stuck"><b>Stands still</b><span className="who">Fleet</span><span className="clip">{plural(d.no_worker, "job")} {d.no_worker === 1 ? "waits" : "wait"}, and no worker is left</span><button className="btn line" onClick={() => void act("Adding a worker", watching.addWorker).then(() => q.reload())}>Add a worker</button></div>}
       {mine.map(row)}
       {rest.length > 0 && <button className="fold-old" aria-expanded={all} onClick={() => setAll(!all)}><span className="turn"><Chevron /></span>{plural(d.all - d.need, d.need ? "other run" : "run")}</button>}
       {all && <div className="all-runs">{rest.map(row)}{d.all > d.runs.length && <p className="soft">These are the newest {d.runs.length}.</p>}</div>}
@@ -77,7 +78,7 @@ function Numbered({ d, explore }: { d: Numbers; explore: (f: Filters) => void })
         <Chart title="Is it getting more expensive?" answer={trend(d.halves, (s) => s.cost_per_step, cost, "a step", ["It costs more now", "It costs less now"])} d={d} now={now} value={(s) => s.cost_per_step ?? 0} words={(s) => `${cost(s.cost_per_step ?? 0)} a step, ${cost(s.cost)} for ${plural(s.steps, "step")}`} pick={(b) => explore({ ...b.filter, sort: "cost" })} top={cost} />
         <Chart title="Does the cache still help?" answer={trend(d.halves, (s) => s.cached_share, percent, "from the cache", ["It helps more now", "It helps less now"])} d={d} now={now} value={(s) => s.cached_share ?? 0} max={1} words={(s) => (s.cached_share === null ? "nothing was sent" : `${percent(s.cached_share)} of the tokens came from the cache`)} pick={(b) => explore({ ...b.filter, sort: "cached", order: "asc" })} top={percent} />
         <Chart title="When did things go wrong?" answer={t.wrong ? `${num(t.wrong)} of ${plural(t.steps, "step")}. The red part of a bar.` : "Not in this time."} d={d} now={now} value={(s) => s.steps} part={(s) => s.wrong} tone="wrong" words={(s) => `${plural(s.steps, "step")}, ${s.wrong} went wrong, ${again(s)}`} pick={(b) => explore({ ...b.filter, ...(b.sums.wrong ? { wrong: "1" } : {}) })} top={(n) => plural(n, "step")} />
-        <Chart title="Is it getting slower?" answer={trend(d.halves, (s) => s.median, secs, "for a normal step", ["Slower now", "Faster now"])} d={d} now={now} value={(s) => s.p95 ?? 0} part={(s) => s.median ?? 0} tone="slow" words={(s) => (s.median === null ? "still running" : `half of the steps took up to ${secs(s.median)}, 95 of 100 up to ${secs(s.p95 ?? 0)}`)} pick={(b) => explore({ ...b.filter, sort: "took" })} top={secs} note="Dark: the middle one of all steps. Light: 95 of 100 were as fast as this. Simulated seconds." />
+        <Chart title="Is it getting slower?" answer={trend(d.halves, (s) => s.median, secs, "for a normal step", ["Slower now", "Faster now"])} d={d} now={now} value={(s) => s.p95 ?? 0} part={(s) => s.median ?? 0} tone="slow" words={(s) => (s.median === null ? "still running" : `half of the steps took up to ${secs(s.median)}, 95 of 100 up to ${secs(s.p95 ?? 0)}`)} pick={(b) => explore({ ...b.filter, sort: "took" })} top={secs} note={<span className="two-tones"><i data-some />the middle one of all steps <i />95 of 100 were as fast. Simulated seconds.</span>} />
       </div>
       <div className="lists">
         <section>
@@ -109,7 +110,7 @@ function trend(halves: Numbers["halves"], of: (s: Sums) => number | null, show: 
   return `${b > a ? more : less}: ${show(a)} ${unit} in the older half of the steps, ${show(b)} in the newer.`;
 }
 
-type Drawn = { title: string; answer: ReactNode; d: Numbers; now: (s: number) => string; value: (s: Sums) => number; part?: (s: Sums) => number; tone?: string; max?: number; words: (s: Sums) => string; pick: (b: MonitorBar) => void; top: (n: number) => string; note?: string };
+type Drawn = { title: string; answer: ReactNode; d: Numbers; now: (s: number) => string; value: (s: Sums) => number; part?: (s: Sums) => number; tone?: string; max?: number; words: (s: Sums) => string; pick: (b: MonitorBar) => void; top: (n: number) => string; note?: ReactNode };
 // Bars over time, on the same axis as in Explore. Hover or the arrow keys say the values, a click or Enter opens the steps.
 function Chart({ title, answer, d, now, value, part, tone, max, words, pick, top, note }: Drawn) {
   const chart = useMemo(() => layout(d.chart), [d.chart]), bars = d.chart.bars;

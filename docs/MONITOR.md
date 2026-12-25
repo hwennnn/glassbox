@@ -42,7 +42,7 @@ A guard that never did anything is either not needed or not connected. The list 
 
 A step that two workers had is one step. Explore has a row for each worker, so it can have more rows than steps, and it says so. The tile *Went wrong* also says how many steps another worker took over.
 
-A run that needs somebody stands on top. That is an open question, a run that goes in circles, or a run that was paused in the middle of a step when its worker died: a paused run gets no new worker until you press Play.
+A run that needs somebody stands on top. That is an open question, a run that goes in circles, one that ran out of money until you have seen it, a fleet with jobs and no worker, or a run that is paused with a dead worker: a paused run gets no new worker until you press Go on.
 
 ## Alerts
 
@@ -51,7 +51,9 @@ A rule is a sentence with a number that you can change.
 | Rule | At first | Over when |
 |---|---|---|
 | A run costs more than | $0.05 | its run has ended, and you have seen it |
-| The same bill is paid more than | 1 time | its run has ended, and you have seen it |
+| A bill is paid more than once | always on | its run has ended, and you have seen it |
+| A run stops because its money is used up | no number | you have seen it |
+| Jobs wait with no worker left for | 3 real seconds | you add a worker, or stop the fleet |
 | No progress for some steps in a row | 3 | something new came, or the run ended |
 | A question waits longer than | 2 real minutes | it is answered |
 | Too many steps of a run went wrong | 30 percent | its run has ended, and you have seen it |

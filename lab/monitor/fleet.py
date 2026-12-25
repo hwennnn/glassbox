@@ -237,7 +237,8 @@ def agents(jobs: list[Row]) -> list[Row]:
 def _short(conn: sqlite3.Connection, fleet: Row) -> Row:
     """One line to compare with the others. The greedy one is left out: the question is what the rest waited."""
     jobs = _jobs(conn, fleet["session_id"])
-    waits = [a["wait"] for a in agents(jobs) if a["agent"] != GREEDY and a["wait"] is not None]
+    stopped = any(job["state"] == "cancelled" for job in jobs)  # then most never began, and their wait has no end
+    waits = [a["wait"] for a in agents(jobs) if a["agent"] != GREEDY and a["wait"] is not None and not stopped]
     places = "SELECT from_real, to_real FROM fleet_place WHERE session_id = ?"
     workers = conn.execute(places, (fleet["session_id"],)).fetchall()
     # Never more than this many at once. A place that was added after a kill is not one more worker.
@@ -251,6 +252,7 @@ def _short(conn: sqlite3.Connection, fleet: Row) -> Row:
         "killed": sum(
             w["to_real"] is not None for w in workers
         ),  # with fewer workers everybody waits longer, limit or not
+        "stopped": stopped,
         "whole": all(job["state"] == "done" for job in jobs),
         "mean": sum(waits) / len(waits) if waits else None,
         "longest": max(waits, default=None),

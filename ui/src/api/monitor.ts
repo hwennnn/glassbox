@@ -21,13 +21,13 @@ export type Numbers = {
 export type Rule = { id: string; before: string; after: string; threshold: number; normal: number; low: number; high: number; grain: number; on: boolean; do: string };
 export type Alert = Place & { id: number; rule: string; words: string; state: "fired" | "seen" | "over"; at_real: number; at_sim: number; do: string };
 export type RunRow = { run_id: string; session_id: string; lesson: number | null; agent: string; fleet_agent: string | null; goal: string; state: string; step: number; why: string | null; waits_real?: number | null; cost: number };
-export type RunList = { need: number; runs: RunRow[]; all: number };
+export type RunList = { need: number; no_worker: number; runs: RunRow[]; all: number };
 // need: runs that stand still without a person. fired: alerts that nobody has seen.
 export type Alerts = { need: number; fired: number; rules: Rule[]; alerts: Alert[] };
 export type Job = { id: string; state: string; step: number; agent: string; came: number; began: number | null };
 export type Block = { place: number; worker: string; run_id: string; state: string; note: string | null; begin: number | null; end: number | null };
 export type FleetAgent = { agent: string; jobs: number; done: number; wait: number | null; waits: boolean };
-export type Earlier = { session_id: string; agents: number; greedy: number; at_most: number; at_real: number; workers: number; added: number; killed: number; whole: boolean; mean: number | null; longest: number | null };
+export type Earlier = { session_id: string; agents: number; greedy: number; at_most: number; at_real: number; workers: number; added: number; killed: number; stopped: boolean; whole: boolean; mean: number | null; longest: number | null };
 export type FleetPage = { fleet: null; earlier: Earlier[]; most: number } | {
   fleet: { session_id: string; agents: number; greedy: number; at_most: number; at_real: number };
   busy: boolean; most: number; until: number;

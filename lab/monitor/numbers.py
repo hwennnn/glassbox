@@ -164,7 +164,7 @@ def workers(conn: sqlite3.Connection) -> list[Row]:
     return out
 
 
-ORDER = ("needs_you", "abandoned", "stuck", "running", "ready", "parked", "failed", "done", "cancelled")
+ORDER = ("needs_you", "abandoned", "broke", "stuck", "running", "ready", "parked", "failed", "done", "cancelled")
 
 
 def run_list(conn: sqlite3.Connection) -> Row:
@@ -172,6 +172,8 @@ def run_list(conn: sqlite3.Connection) -> Row:
     "Abandoned" is paused in the middle of a step and its worker is dead: a paused run gets no new one."""
     asked = {row["run_id"]: row for row in waiting(conn)}
     stuck = {row["run_id"]: row for row in conn.execute("SELECT * FROM alert WHERE rule = 'stuck' AND over_at IS NULL")}
+    broke = {row["id"] for row in conn.execute(f"SELECT id FROM run WHERE {alerts.BROKE}")}
+    alone = alerts.left_alone(conn)
     left = {row["id"] for row in conn.execute(f"SELECT id FROM run WHERE {alerts.ABANDONED}")}
     rows = conn.execute(
         "SELECT run.id AS run_id, run.session_id, session.lesson, run.agent, run.goal, run.state, run.step,"
@@ -186,7 +188,12 @@ def run_list(conn: sqlite3.Connection) -> Row:
             run["waits_real"] = question["waits_real"] if question else None
             run["step"] = question["step"] if question and question["step"] else run["step"]
         elif run["run_id"] in left:
-            run["state"], run["why"] = "abandoned", "It is paused and its worker is gone. Press Play: another goes on"
+            run["state"], run["why"] = (
+                "abandoned",
+                "Paused, and its worker is dead. Open it and press Go on: another takes over",
+            )
+        elif run["run_id"] in broke:
+            run["state"], run["why"] = "broke", run["wait_reason"]
         elif run["run_id"] in stuck and run["state"] not in runs.FINAL:
             run["state"], run["why"] = "stuck", stuck[run["run_id"]]["words"]
         else:
@@ -194,7 +201,8 @@ def run_list(conn: sqlite3.Connection) -> Row:
         out.append(run)
     out.sort(key=lambda run: (ORDER.index(run["state"]), -(run.get("waits_real") or 0)))  # keeps newest first
     return {
-        "need": sum(run["state"] in ("needs_you", "abandoned", "stuck") for run in out),
+        "need": sum(run["state"] in ("needs_you", "abandoned", "broke", "stuck") for run in out),
+        "no_worker": alone["jobs"] if alone else 0,
         "runs": out[:200],
         "all": len(out),
     }

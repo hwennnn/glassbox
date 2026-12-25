@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from lab import runs
-from lab.monitor import fleet
+from lab.monitor import alerts, fleet, numbers
 from lab.tools import client
 from tests.conftest import Lab
 
@@ -76,9 +76,18 @@ def test_stop_ends_it_even_with_no_worker_left(lab, monkeypatch):
     with pytest.raises(ValueError):
         fleet.start(lab.conn, 5, 1, True, 1)
     drive(lab, until=lambda: any(r.state == "running" for r in runs.in_session(lab.conn, session)))
+    assert alerts.left_alone(lab.conn) is None
     fleet.kill(lab.conn, 1)
+    assert alerts.left_alone(lab.conn)["jobs"] == numbers.run_list(lab.conn)["no_worker"] == 10
+    alerts.change(lab.conn, "no_worker", 0)
+    alerts.look(lab.conn)
+    assert [a["state"] for a in alerts.listed(lab.conn) if a["rule"] == "no_worker"] == ["fired"]
     fleet.stop(lab.conn)
+    alerts.look(lab.conn)
+    assert [a["state"] for a in alerts.listed(lab.conn) if a["rule"] == "no_worker"] == ["over"]
     drive(lab)
+    line = fleet.page(lab.conn)["earlier"][0]
+    assert line["stopped"] and line["mean"] is None, "who never began has not waited 0 seconds"
     assert {r.state for r in runs.in_session(lab.conn, session)} == {"cancelled"}
     with pytest.raises(ValueError):
         fleet.add(lab.conn)

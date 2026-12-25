@@ -46,13 +46,13 @@ export function Alerts() {
   );
 }
 function Row({ a, see }: { a: Alert; see: (id: number) => void }) {
-  const trace = useTrace();
+  const trace = useTrace(), { visit } = useLab();
   return (
     <article className="alert" data-state={a.state}>
       <Icon name={a.state === "over" ? "done" : "warn"} />
       <div><p>{a.words}</p>{a.state !== "over" && <p className="soft">{a.do}</p>}</div>
       <small>{a.state === "fired" ? "New" : a.state === "seen" ? "Seen" : "Over"}, {wallTime(a.at_real)}</small>
-      <button className="btn line" onClick={() => { if (a.state === "fired") see(a.id); void trace(a.run_id, a.step ?? undefined); }}>{a.step === null ? "Open the run" : `Open step ${a.step}`}</button>
+      <button className="btn line" onClick={() => { if (a.state === "fired") see(a.id); if (a.rule === "no_worker") visit("fleet"); else void trace(a.run_id, a.step ?? undefined); }}>{a.rule === "no_worker" ? "Open the fleet" : a.step === null ? "Open the run" : `Open step ${a.step}`}</button>
       {a.state === "fired" && <button className="btn" onClick={() => see(a.id)}>Seen</button>}
     </article>
   );
@@ -73,8 +73,8 @@ function Limit({ r }: { r: Rule }) {
   const save = () => { const n = Number(text); if (text !== "" && n !== r.threshold) void act("Changing the rule", () => watching.rule(r.id, { threshold: n })).then((ok) => { if (!ok) setText(String(r.threshold)); return read(); }); };
   return (
     <div className="rule" data-off={r.on ? undefined : ""}>
-      <Switch on={r.on} set={(on) => void act("Changing the rule", () => watching.rule(r.id, { on })).then(read)}><span className="hidden-words">{r.before} {r.threshold} {r.after}</span></Switch>
-      <label>{r.before} <input type="number" value={text} min={r.low} max={r.high} step={r.grain} disabled={!r.on} aria-label={`${r.before} … ${r.after}`} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") save(); }} /> {r.after}</label>
+      {r.id !== "twice" && <Switch on={r.on} set={(on) => void act("Changing the rule", () => watching.rule(r.id, { on })).then(read)}><span className="hidden-words">{r.low === r.high ? r.before : `${r.before} ${r.threshold} ${r.after}`}</span></Switch>}
+      {r.low === r.high ? <span>{r.before}{r.id === "twice" && <span className="soft">, always on</span>}</span> : <label>{r.before} <input type="number" value={text} min={r.low} max={r.high} step={r.grain} disabled={!r.on} aria-label={`${r.before} … ${r.after}`} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") save(); }} /> {r.after}</label>}
       {r.threshold !== r.normal && <button className="link" onClick={() => void act("Changing the rule", () => watching.rule(r.id, { threshold: r.normal })).then(read)}>Back to {r.normal}</button>}
     </div>
   );

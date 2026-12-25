@@ -47,10 +47,11 @@ function Now({ d, does }: { d: Running; does: (say: string, work: () => Promise<
   const over = d.jobs.filter((j) => ["done", "failed", "cancelled"].includes(j.state)).length, done = d.jobs.filter((j) => j.state === "done").length;
   const others = d.agents.filter((a) => a.agent !== GREEDY && a.wait !== null), waits = others.map((a) => a.wait!);
   const mean = waits.reduce((n, w) => n + w, 0) / (waits.length || 1), most = Math.max(...waits, 0), longest = Math.max(...d.agents.map((a) => a.wait ?? 0), 1);
+  const stopped = !d.busy && d.jobs.some((j) => j.state === "cancelled");
   const up = d.places.filter((p) => !p.to_real).length;
   return (
     <>
-      <p className="fleet-says" role="status"><b>{d.busy ? (up ? `${plural(d.jobs.length - over, "job")} to go, ${plural(up, "worker")}` : "No worker is left, so nothing moves. Add one") : `Done: ${done} of ${plural(d.jobs.length, "job")}`}</b><span>{d.fleet.greedy ? "The others" : "The agents"} waited {secs(mean)} on average and {secs(most)} at most, in real time.</span></p>
+      <p className="fleet-says" role="status"><b>{d.busy ? (up ? `${plural(d.jobs.length - over, "job")} to go, ${plural(up, "worker")}` : "No worker is left, so nothing moves. Add one") : `${stopped ? "Stopped" : "Done"}: ${done} of ${plural(d.jobs.length, "job")}`}</b><span>{stopped ? `${plural(d.agents.filter((a) => a.wait === null).length, "agent")} never began, so this run says nothing about waiting.` : <>{d.fleet.greedy ? "The others" : "The agents"} waited {secs(mean)} on average and {secs(most)} at most, in real time.</>}</span></p>
       <Lanes d={d} does={does} />
       <div className="lists">
         <section>
@@ -62,7 +63,7 @@ function Now({ d, does }: { d: Running; does: (say: string, work: () => Promise<
           <h2>Does the limit help?</h2>
           <p className="soft">Your last fleets. Start the same one with the limit and without it, and kill nobody: fewer workers make everybody wait.</p>
           <table className="grid"><thead><tr><th scope="col">Started</th><th scope="col">Limit</th><th scope="col" className="num">Agents</th><th scope="col" className="num">Workers at once</th><th scope="col" className="num">Others waited</th><th scope="col" className="num">At most</th></tr></thead>
-            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}{e.killed ? `, ${e.killed} killed` : ""}{e.added ? `, ${e.added} added` : ""}</td><td className="num">{e.mean === null ? "" : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole ? "" : ", not all done"}</td></tr>)}</tbody>
+            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}{e.killed ? `, ${e.killed} killed` : ""}{e.added ? `, ${e.added} added` : ""}</td><td className="num">{e.mean === null ? (e.stopped ? "stopped early" : "") : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole || e.stopped ? "" : ", not all done"}</td></tr>)}</tbody>
           </table>
         </section>
       </div>
