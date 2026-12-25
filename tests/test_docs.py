@@ -20,7 +20,11 @@ from lab.paths import ROOT
 from tests.lesson_runs import run
 
 LESSONS = sorted((ROOT / "docs" / "lessons").glob("*.md"))
-PAGES = [ROOT / "README.md", *(ROOT / "docs" / name for name in ("README.md", "ONE-STEP.md", "ORCA-BOTS.md")), *LESSONS]
+PAGES = [
+    ROOT / "README.md",
+    *(ROOT / "docs" / name for name in ("README.md", "ONE-STEP.md", "BLOCKS.md", "ORCA-BOTS.md")),
+    *LESSONS,
+]
 LONGEST = {16: 1100}  # words. The statistics of lesson 16 need an example in full; the others stay under 600
 BLOCK = re.compile(r"^(?:<!-- (?P<marker>.+?) -->\n)?```(?P<language>\w*)\n(?P<body>.*?)^```$", re.M | re.S)
 
@@ -132,6 +136,34 @@ def test_links_and_paths_in_the_repo_exist(page):
             assert (page.parent / target).exists(), f"{page.name} links to {target}"
     for path in re.findall(r"`((?:lab|docs|tests|ui)/[\w./-]+\.\w+)", text):
         assert (ROOT / path).exists(), f"{page.name} names {path}"
+
+
+def rows_of_blocks() -> dict[int, tuple[str, str]]:
+    page = (ROOT / "docs" / "BLOCKS.md").read_text()
+    return {int(n): (yes, no) for n, yes, no in re.findall(r"^\| (\d+) \| (.+?) \| (.+?) \|$", page, re.M)}
+
+
+@pytest.mark.parametrize("number", range(1, 16))
+def test_the_table_says_which_blocks_matter(number):
+    seen: set[str] = set()
+    matter: set[str] = set()
+    for variant in range(1, len(base.find(number).variants) + 1):
+        for layers in run(number, variant)["matters"].values():
+            seen |= set(layers)
+            matter |= {layer for layer, changes in layers.items() if changes}
+    yes, no = (set(cell.split(", ")) for cell in rows_of_blocks()[number])
+    assert (yes, no) == (matter, seen - matter)
+
+
+@pytest.mark.parametrize("number", range(1, 13))
+def test_what_a_lesson_tells_you_to_take_out_changes_that_step(number):
+    layers = {"tool list": "tools", "turns": "turn", "pinned facts": "pinned"}
+    lesson = base.find(number)
+    for step, name in re.findall(r"Run step (\d+) again without the ([a-z ]+)", " ".join(lesson.look_at)):
+        name = next((layer for words, layer in layers.items() if name.startswith(words)), name)
+        found = [run(number, v)["matters"].values() for v in range(1, len(lesson.variants) + 1)]
+        steps = {change["step"] for runs in found for layer in runs for change in layer.get(name, [])}
+        assert int(step) in steps, f"without {name}, step {step} is the same"
 
 
 @each_lesson

@@ -16,8 +16,9 @@ def send_mail(ctx: Context, args: Args) -> Result:
 def find_in_outbox(ctx: Context, args: Args) -> Result | None:
     """No keys here, so a blind retry is a second mail. Ask the outbox first.
 
-    "Not there" is only proof because this service handles a request at once. With a slow one we would
-    have to wait out its longest delay before believing it.
+    "Not there" is proof only if nothing of ours can still be on its way. This service handles a request at once,
+    and a worker looks at its lease right before it sends. So what is left is small: a request that left a moment
+    before. With a slow service we would have to wait out its longest delay before believing the outbox.
     """
     reply = call(ctx, "mail", "search", {"reference": ctx.op_id})
     if not reply.ok:
@@ -31,12 +32,20 @@ def send_text(ctx: Context, args: Args) -> Result:
     reply = call(ctx, "texts", "send", args, effect=True)
     if not reply.ok:
         return failed(reply, effect=True)
+    return text_landed(ctx, args)
+
+
+def text_landed(ctx: Context, args: Args) -> Result:
     return Result(f"200 OK. TEXT to {args['to']} handed to the network.", {"world": [f"text by {ctx.op_id}"]})
 
 
 def nobody_knows(ctx: Context, args: Args) -> Result | None:
     """No key and no lookup. Trying again may send it twice, giving up may leave it unsent. Ask a person."""
     return None
+
+
+def mail_landed(ctx: Context, args: Args) -> Result:
+    return _sent(args, None)
 
 
 def _sent(args: Args, mail: str | None) -> Result:
@@ -53,6 +62,7 @@ TOOLS = [
         service="mail",
         perform=send_mail,
         reconcile=find_in_outbox,
+        landed=mail_landed,
     ),
     Tool(
         name="text_send",
@@ -62,5 +72,6 @@ TOOLS = [
         service="texts",
         perform=send_text,
         reconcile=nobody_knows,
+        landed=text_landed,
     ),
 ]

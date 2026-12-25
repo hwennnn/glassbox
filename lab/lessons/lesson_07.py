@@ -36,6 +36,7 @@ LESSON = Lesson(
         "Lose the disk while the run waits for you: the newest copy is older than the journal.",
         "On waking, the two are compared. The journal wins, and the missing ledger lines are written again.",
         "The copy is a copy of files. It holds no memory and no processes, as a machine snapshot would.",
+        "Run step 12 again without the plan: nobody mentions the late order any more, and it says that it is done.",
     ),
     concepts=("park", "volume"),
     variants=(

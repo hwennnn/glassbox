@@ -14,6 +14,7 @@ LESSON = Lesson(
         "The step is marked unknown. That is a third answer beside done and failed.",
         "The bank knows our key, but only for 24 hours. After two days we must look the payment up first.",
         "The text service has no key and no lookup. Nobody can know, so a person is asked.",
+        "Run step 1 again without the tool list: it says that it pays, and the bank has no payment.",
     ),
     concepts=("unknown", "idempotency", "reconcile"),
     variants=(

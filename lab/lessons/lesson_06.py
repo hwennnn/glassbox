@@ -12,6 +12,7 @@ LESSON = Lesson(
         "Look for the mark: the prefix broke here. In the first variant it is block 2, every time.",
         "In the third variant the bytes are equal, but one call took six minutes and the entry ran out.",
         "Prices are made up. The ratios (write 1.25, read 0.1) are usual ones.",
+        "Every block costs money at every step. Run one again without the pinned facts: here nothing changes.",
     ),
     concepts=("cache", "context"),
     variants=(

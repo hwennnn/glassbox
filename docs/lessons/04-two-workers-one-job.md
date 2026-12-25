@@ -4,7 +4,7 @@
 
 `uv run python -m lab.lessons run 4`
 
-Worker 1 is stopped with a real SIGSTOP, right before it pays. Its lease runs out. Worker 2 takes over, pays and finishes. Then we thaw worker 1, and it goes on from the very same line.
+Worker 1 looks one last time: the run is mine. Then a real SIGSTOP stops it, before the request leaves. Its lease runs out. Worker 2 takes over, pays and finishes. Then we thaw worker 1, and it goes on from the very same line.
 
 ## What goes wrong
 
@@ -12,7 +12,7 @@ Without keys, our database is safe and the bank is not:
 
 <!-- run 4 1 -->
 ```text
-  ✗ fault.freeze       Worker w-1 at after_intent. SIGSTOP: frozen
+  ✗ fault.freeze       Worker w-1 at after_last_look. SIGSTOP: frozen
     claim              w-2 took over from w-1, whose lease ran out. Lease 2
     run.done           Done: 4 of 4 checks hold in the world
   ✗ lease.refused      w-1 is late and stops. r1: write refused, lease 1 < 2
@@ -54,7 +54,15 @@ if row["lease_gen"] != run.lease_gen:
 
 The check runs inside the transaction of the write. Checked before it, the worker could freeze between the check and the write.
 
-The bank has never heard of our lease numbers. So two doors need two locks: fencing for our own store, a key for the bank.
+Before each try of an effect the worker looks at its lease again. That stops most late workers before they send:
+
+<!-- code lab/tools/client.py last_look -->
+```python
+if ctx.session.on("lease_fencing"):
+    journal.check_lease(ctx.conn, ctx.run)
+```
+
+But a process can freeze after the look and before the bytes leave. This lesson freezes it exactly there. Only the receiver can close that gap, and the bank has never heard of our lease numbers. So two doors need two locks: fencing for our own store, a key for the bank.
 
 ## Open in the trace
 
@@ -66,20 +74,21 @@ You can do it by hand: *Freeze it*, wait until another worker has the run, then 
 
 ## What this does not solve
 
-- A heartbeat proves that a process can beat. It does not prove that the work moves. See [lesson 11](11-going-in-circles.md).
-- We have one clock. On several machines, clocks differ. The lease number does not care, which is why it does the guarding and the time only decides when to try a takeover.
+- **The gap stays open for mail and texts.** They have no keys. A worker frozen between the last look and the send makes a second mail when it wakes. A test holds this result.
+- A heartbeat does not prove that the work moves. See [lesson 11](11-going-in-circles.md).
+- We have one clock. On several machines, clocks differ. The lease number does not care.
 
 ## How real systems do it
 
-- The classic text on this, with the pause drawn out: [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html). It is clear that the storage must check the number itself.
-- [Durable runs](https://garden.hwendev.com/ai-infra/durable-runs) says that fencing stops a stale worker. That holds only where the receiver checks the number, and most outside services do not. Its next line is the one to keep: outside actions still need their own key.
+- The classic text on this, with the pause drawn out: [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html).
+- [Durable runs](https://garden.hwendev.com/ai-infra/durable-runs) says that fencing stops a stale worker. That holds only where the receiver checks the number, and most outside services do not.
 - A process [cannot catch or block](https://man7.org/linux/man-pages/man7/signal.7.html) SIGSTOP, so it cannot tidy up before it stops.
 
 ## Questions
 
 <details><summary>Could worker 1 check its lease right before it calls the bank?</summary>
 
-It does, before each action. But it can freeze after the check. No check on our side closes that gap.
+It does, before each try. But it can freeze after the check, as here. No check on our side closes that gap.
 </details>
 
 <details><summary>Why not make the lease very long, so that nobody takes over by mistake?</summary>
@@ -89,5 +98,5 @@ Then a dead worker blocks its run for that long. And a pause can always be longe
 
 <details><summary>Worker 1 was refused. Should it try again?</summary>
 
-No. It has lost the run. It stops, and touches nothing on its way out.
+No. It has lost the run. It stops. One line in the trace says that it was late.
 </details>

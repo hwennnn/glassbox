@@ -7,6 +7,7 @@ Every step can be started again from the top. Each phase first looks in the jour
 is read back instead of done. So a new worker needs no message from the dead one.
 """
 
+import re
 import sqlite3
 from dataclasses import asdict
 from typing import Any
@@ -24,6 +25,10 @@ from lab.runs import LostRun, Run
 from lab.state import State, apply, fold
 from lab.tools import client
 from lab.tools.base import Context
+from lab.tools.client import NotNow
+
+ACCEPTS = re.compile(r"\s*accept\b", re.IGNORECASE)
+HOW_TO_ACCEPT = 'Begin your answer with "accept" to take it as it is. Any other answer goes to the agent.'
 
 
 class Stop(Exception):
@@ -91,11 +96,18 @@ class Worker:
             self.say("send", str(error), "fail")
             self.park_mid_step(f"the model does not answer: {error}")
         except NeedsPerson as error:
-            self.hand_over("needs_you", str(error))
+            self.hand_over(str(error))
+        except NotNow as error:
+            self.between_phases()  # it sees the same switch or the same cancel, and acts on it
+            self._let_go(str(error))
         except ComeBackLater as error:
             self.park_mid_step(str(error))
-        self.checkpoint(reply)
-        self.check(then, seen_before)
+        try:
+            self.checkpoint(reply)
+            self.check(then, seen_before)
+        except client.WorldAway as error:
+            # Everything of this step is in the journal, so it can end later. Without the world nobody can judge it.
+            self.park_mid_step(str(error))
 
     def deliver(self) -> None:
         """What is new: the owner's words, why we woke, what the evaluator found."""
@@ -177,7 +189,7 @@ class Worker:
                     entries[-1].seq,
                     blobs.put_json(self.conn, self.state.as_json()),
                     self.state.hash(),
-                    clock.now(self.conn),
+                    clock.now(self.conn, self.session.id),
                 ),
             )
             self.say("checkpoint", f"Saved after journal entry {entries[-1].seq}", more={"hash": self.state.hash()})
@@ -197,7 +209,7 @@ class Worker:
         broken = self._broken_promises()
         if broken:
             words = "; ".join(f"{f['says']}: {f['found']}" for f in broken)
-            self._ask(f"Something that must always hold is broken. {words}. How shall I go on?")
+            self._ask(f"Something that must always hold is broken. {words}. How shall I go on? {HOW_TO_ACCEPT}")
             self.next_step("needs_you", counts, f"A rule is broken: {words}", "fail", findings=broken)
         elif do == "finish":
             self._finish(counts)
@@ -254,13 +266,16 @@ class Worker:
             self.next_step("running", counts, words, "fail", tell=notes, findings=findings)
         else:
             why = f"I tried {counts['repairs']} repair(s) and" if counts["repairs"] else "I cannot undo this:"
-            self._ask(f"{why} it is not right. {' '.join(notes)} What now?")
+            self._ask(f"{why} it is not right. {' '.join(notes)} What now? {HOW_TO_ACCEPT}")
             self.next_step("needs_you", {**counts, "repairs": 0}, words, "fail", findings=findings)
 
     def _person_knows(self, finding: dict[str, Any]) -> bool:
-        """Damage a person was asked about and answered. Asking again would only teach them to stop reading."""
+        """Damage a person was shown and took as it is. Asking again would only teach them to stop reading.
+
+        Only a plain yes counts, and code reads it, not the model. "Not acceptable" is an answer too.
+        """
         return any(
-            finding["found"] in row["shown"] and row["state"] == "answered"
+            finding["found"] in row["shown"] and row["state"] == "answered" and ACCEPTS.match(row["answer"] or "")
             for row in approvals.for_run(self.conn, self.run.id)
         )
 
@@ -281,7 +296,7 @@ class Worker:
         if wait["hours"] is None:  # a chat: only mail wakes it, and no clock runs for it
             wake_at, until = None, "Wakes when mail comes"
         else:
-            wake_at = clock.now(self.conn) + wait["hours"] * clock.HOUR
+            wake_at = clock.now(self.conn, self.session.id) + wait["hours"] * clock.HOUR
             until = f"Wakes at {clock.show(wake_at)} at the latest"
         kind = "event" if wait["mail_from"] else "timer"
         words = f"Asleep: {wait['reason']}. No worker, no tokens. {until}"
@@ -310,6 +325,9 @@ class Worker:
     ) -> None:
         """End the step: the verdict, the note to the model and the new state of the run are one transaction."""
         with tx(self.conn):
+            state, words = self._still(state, words)
+            if state == "ready":
+                more = {}  # it does not go to sleep, so there is no time to wake at
             self.write(
                 self.op("check"), "note", "result", {**counts, "findings": findings or []}, "phase.check", words, status
             )
@@ -334,43 +352,65 @@ class Worker:
             if say != "run.ended":
                 self._emit(say, words, "fail")
             budget.release(self.conn, self.session, self.run)
-            self._run_event(state, words)
-            self.run = runs.change(
-                self.conn,
-                self.run,
-                fenced=self.fenced,
-                state=state,
-                wait_reason=words,
-                lease_owner=None,
-                lease_expires_at=None,
+            self.conn.execute(
+                "UPDATE approval SET state = 'expired' WHERE run_id = ? AND state = 'open'", (self.run.id,)
             )
+            self._give_back(state, words, wait_reason=words, cancel_requested=0)
         raise Stop(words)
 
-    def hand_over(self, state: str, words: str) -> None:
-        """Stop inside a step. The step number stays, so the next worker takes it up where it is."""
-        with tx(self.conn):
-            self._run_event(state, words)
-            self.run = runs.change(
-                self.conn,
-                self.run,
-                fenced=self.fenced,
-                state=state,
-                wait_reason=words,
-                lease_owner=None,
-                lease_expires_at=None,
-            )
+    def hand_over(self, words: str) -> None:
+        """Stop inside a step for a person. The step number stays, so the next worker takes it up where it is."""
+        self._give_back("needs_you", words, wait_reason=words)
         raise Stop(words)
 
     def park_mid_step(self, why: str) -> None:
-        wake_at = clock.now(self.conn) + clock.HOUR
+        wake_at = clock.now(self.conn, self.session.id) + clock.HOUR
         with tx(self.conn):
             self._add_wait("timer", {"quiet": True}, wake_at, why)
-            self._run_event("parked", why)
-            self.run = runs.change(
-                self.conn, self.run, fenced=self.fenced,
-                state="parked", wake_at=wake_at, wait_reason=why, lease_owner=None, lease_expires_at=None,
-            )  # fmt: skip
+            self._give_back("parked", why, wake_at=wake_at, wait_reason=why)
         raise Stop(why)
+
+    def _let_go(self, words: str) -> None:
+        """Nothing is wrong with the run. It only may not go on now, and needs no worker for that."""
+        self._give_back("ready", words)
+        raise Stop(words)
+
+    def _give_back(self, state: str, words: str, **more: Any) -> None:
+        """Let go of the run without ending its step. `Stop` is raised by the caller, after the commit."""
+        with tx(self.conn):
+            rests, words = self._still(state, words, inside_a_step=True)
+            self._run_event(rests, words)
+            new = more if rests == state else {}
+            self.run = runs.change(
+                self.conn, self.run, fenced=self.fenced, state=rests, lease_owner=None, lease_expires_at=None, **new
+            )
+
+    def _still(self, state: str, words: str, inside_a_step: bool = False) -> tuple[str, str]:
+        """Is there still a reason to rest? Asked inside the transaction that writes the new state.
+
+        The owner sees the question on the screen before this worker is out of the door, and may answer at
+        once. They find the run "running", so they do not wake it. If nobody looked here, the answer would lie
+        there and the run would wait for ever for something that has already come.
+        """
+        news = None
+        if state in ("needs_you", "parked"):
+            if self.conn.execute("SELECT cancel_requested FROM run WHERE id = ?", (self.run.id,)).fetchone()[0]:
+                news = "Cancel was asked while the run was on its way to rest"
+            elif state == "needs_you" and not approvals.waiting(self.conn, self.run.id):
+                news = "The answer came before the run had stopped"
+            elif state == "parked" and not inside_a_step and self._unheard():
+                news = "Something new came while the run was going to sleep"
+        elif state == "done" and self._unheard():
+            return "running", f"{words}. But the owner wrote meanwhile, so the run goes on"
+        if news is None:
+            return state, words
+        self.conn.execute("UPDATE wait SET state = 'done' WHERE run_id = ? AND state = 'open'", (self.run.id,))
+        return "ready", news
+
+    def _unheard(self) -> bool:
+        """Words that were left for the run and not delivered yet."""
+        row = self.conn.execute("SELECT 1 FROM inbound WHERE run_id = ? AND delivered_step IS NULL", (self.run.id,))
+        return row.fetchone() is not None
 
     # --- between phases: pause, cancel, kill switch ---
 
@@ -393,26 +433,23 @@ class Worker:
                 return
             clock.pause(50)
 
-    def _let_go(self, words: str) -> None:
-        with tx(self.conn):
-            self._run_event("ready", words)
-            self.run = runs.change(
-                self.conn, self.run, fenced=self.fenced, state="ready", lease_owner=None, lease_expires_at=None
-            )
-        raise Stop(words)
-
     def _cancel(self) -> None:
-        """Nothing new is started. What was under way is settled first, so that the end is honest."""
-        self.conn.execute("UPDATE run SET cancel_requested = 0 WHERE id = ?", (self.run.id,))
+        """Nothing new is started. What was under way is settled first, so that the end is honest.
+
+        The wish to cancel is cleared together with the end of the run and not here: if this worker dies on the
+        way, the next one must still know that it was asked.
+        """
         notes = []
         tools = {tool.name: tool for tool in self.agent.tools}
         for op_id, op in fold(journal.read(self.conn, self.run.id)).ops.items():
-            if op["phase"] in journal.CLOSED:
+            if op["phase"] in journal.CLOSED or op["phase"] == "held":
                 continue
-            context = Context(self.conn, self.session, self.run, self.run.step, op_id)
+            context = Context(self.conn, self.session, self.run, self.run.step, op_id, cancelling=True)
             try:
                 entry = Operation(context, tools[op["tool"]], op["tool"], op["args"], self.cfg).run()
                 notes.append(f"{op['tool']} was under way: {entry.payload['result']['text']}")
+            except NotNow as error:
+                self._let_go(str(error))  # the kill switch. The wish to cancel stays, for the next worker
             except (NeedsPerson, ComeBackLater):
                 notes.append(f"{op['tool']} was under way and nobody knows if it happened")
         effects = [

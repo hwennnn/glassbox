@@ -12,14 +12,14 @@ Variant 1 has the current time in the first lines, where many people put it:
 
 <!-- run 6 1 -->
 ```text
-RUN r1 is done after 11 steps, $0.0651 (made-up prices)
+RUN r1 is done after 11 steps, $0.0647 (made-up prices)
 ```
 
 Variant 2 has the same line at the end:
 
 <!-- run 6 2 -->
 ```text
-RUN r1 is done after 11 steps, $0.0298 (made-up prices)
+RUN r1 is done after 11 steps, $0.0295 (made-up prices)
 ```
 
 Same steps, same payments, less than half the price.
@@ -61,7 +61,7 @@ Writing costs 1.25 times the normal price, reading 0.1. Variant 1 reads back onl
 <!-- run 6 3 -->
 ```text
   ✗ fault.slow         documents read: It works, but takes six simulated minutes.
-RUN r1 is done after 11 steps, $0.0370 (made-up prices)
+RUN r1 is done after 11 steps, $0.0367 (made-up prices)
 ```
 
 ## What this does not solve

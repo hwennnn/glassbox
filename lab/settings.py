@@ -13,5 +13,6 @@ def put(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 
 def stopped(conn: sqlite3.Connection) -> bool:
-    """Asked before a claim, before a wake-up and before every effect. A stopped run must not come back by itself."""
+    """Asked before a claim, before a wake-up and right before each try of an effect. A stopped run must not come
+    back by itself. What has already left is not called back: a switch on our side cannot reach the bank."""
     return get(conn, "stopped") == "1"

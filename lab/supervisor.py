@@ -1,7 +1,11 @@
 """Starts and watches the other processes: the services, and a worker for each run that can move.
 
-A parked run has no process at all. A worker that died is not reported by anyone; its lease runs out, and
-then another worker may take the run. The server and the lessons use this same class.
+A parked run has no process at all. A dead worker is not reported to its run by anyone: the lease runs out, and then
+another worker may take the run. Leases end by the simulated clock, and that clock stands still while somebody works.
+So the supervisor does two things a lease cannot do alone. When nobody works any more it moves the clock to the end of
+the lease. And a worker that has not beaten for a while in real time no longer counts as somebody who works.
+
+The server and the lessons use this same class.
 """
 
 import os
@@ -13,26 +17,35 @@ import threading
 import time
 from collections.abc import Callable
 
-from lab import clock, db, events, runs, scheduler, settings
+from lab import clock, db, events, paths, runs, scheduler, settings
 from lab.db import new_id, tx
+from lab.paths import DataInUse as DataInUse
+from lab.policy import budget
 from lab.runs import Run
 
 # A run that kills every worker that touches it must not be handed out for ever.
 CRASH_LIMIT = 3
+# Real seconds without a heartbeat. Workers beat twenty times a second, also while they wait for a model.
+SILENT_AFTER = 10.0
 
 
 class Supervisor:
     def __init__(self, jump_after: float = 0.0):
         """`jump_after`: real seconds of rest before the clock may jump, so that a person sees the rest."""
+        self.lock = paths.lock_data()
         self.conn = db.connect()
         self.jump_after = jump_after
+        self.silent_after = SILENT_AFTER
         self.workers: dict[str, tuple[str, subprocess.Popen[bytes]]] = {}  # worker id -> run, process
         self.services: subprocess.Popen[bytes] | None = None
         self._expired_looks: dict[str, int] = {}
+        self._started: dict[str, float] = {}  # worker id -> real time, until it has beaten for the first time
         self._crashes: dict[str, int] = {}  # run -> workers in a row that died of an error of their own
         self._rest_since: float | None = None
         self._bot_tick: Callable[[sqlite3.Connection], None] | None = scheduler.bot_tick()
         self._lock = threading.RLock()
+        self._silent: set[str] = set()  # workers we took for frozen, because they stopped beating
+        self._bury_the_old()
 
     # --- processes ---
 
@@ -44,6 +57,17 @@ class Supervisor:
             if self.services.poll() is not None or time.monotonic() > deadline:
                 raise RuntimeError("the services did not start")
             time.sleep(0.02)
+
+    def _bury_the_old(self) -> None:
+        """Workers of a server that was killed. They leave by themselves, but a frozen one cannot, and nobody could
+        thaw it any more. A process id may have been given to a stranger since, so look at its command line first."""
+        for row in self.conn.execute("SELECT id, run_id, pid FROM worker WHERE state != 'gone'").fetchall():
+            look = ["ps", "-o", "command=", "-p", str(row["pid"])]
+            command = subprocess.run(look, capture_output=True, text=True).stdout
+            if f"lab.worker {row['run_id']} {row['id']}" in command:
+                os.kill(row["pid"], signal.SIGKILL)
+            note = "left behind by an earlier server"
+            self.conn.execute("UPDATE worker SET state = 'gone', note = ? WHERE id = ?", (note, row["id"]))
 
     def stop(self) -> None:
         """Stop only what we started, one by one, by process id."""
@@ -57,6 +81,7 @@ class Supervisor:
                 self.services.wait()
                 self.services = None
             self.conn.close()
+            self.lock.close()
 
     def spawn(self, run: Run) -> str:
         worker_id = new_id(self.conn, "w-")
@@ -65,13 +90,14 @@ class Supervisor:
         with tx(self.conn):
             self.conn.execute(
                 "INSERT INTO worker(id, session_id, run_id, pid, state, started_at) VALUES (?, ?, ?, ?, 'alive', ?)",
-                (worker_id, run.session_id, run.id, process.pid, clock.now(self.conn)),
+                (worker_id, run.session_id, run.id, process.pid, clock.now(self.conn, run.session_id)),
             )
             events.emit(
                 self.conn, run.session_id, "worker.started", f"Worker {worker_id} started, process {process.pid}",
                 run_id=run.id, step=run.step, actor="supervisor",
             )  # fmt: skip
         self.workers[worker_id] = (run.id, process)
+        self._started[worker_id] = clock.real_now()
         return worker_id
 
     def signal_worker(self, run_id: str, what: str) -> str:
@@ -103,6 +129,8 @@ class Supervisor:
         """Returns True if anything can still move by itself."""
         with self._lock:
             self._reap()
+            self._watch_services()
+            self._notice_silence()
             if settings.stopped(self.conn):
                 return self._busy()
             scheduler.wake_due(self.conn)
@@ -117,6 +145,35 @@ class Supervisor:
                 self._rest_since = None
                 return True
             return self._jump()
+
+    def _watch_services(self) -> None:
+        """They are a process like any other, and may die. The world is in a file, so a new one knows what the old
+        one did. Runs that need it meanwhile get no answer, and that is a case they know."""
+        if self.services is None or self.services.poll() is None:
+            return
+        code = self.services.returncode
+        self.start_services()
+        moving = "SELECT DISTINCT session_id FROM run WHERE state IN ('ready', 'running', 'parked')"
+        for row in self.conn.execute(moving).fetchall():
+            words = f"The services process was gone (code {code}). A new one is up"
+            events.emit(self.conn, row["session_id"], "services.restarted", words, actor="supervisor", status="fail")
+
+    def _notice_silence(self) -> None:
+        """A process that hangs is not dead, so no exit code will ever tell us."""
+        for worker_id, (run_id, process) in self.workers.items():
+            row = self.conn.execute("SELECT * FROM worker WHERE id = ?", (worker_id,)).fetchone()
+            quiet = clock.real_now() - (row["beat_at"] or self._started[worker_id])
+            if row["state"] == "alive" and quiet > self.silent_after and process.poll() is None:
+                self._silent.add(worker_id)
+                self.conn.execute("UPDATE worker SET state = 'frozen' WHERE id = ?", (worker_id,))
+                words = f"Worker {worker_id} has not beaten for {quiet:.0f} real seconds. Its lease may run out now"
+                events.emit(
+                    self.conn, row["session_id"], "worker.silent", words, run_id=run_id, actor="supervisor",
+                    status="fail",
+                )  # fmt: skip
+            elif worker_id in self._silent and quiet < self.silent_after:
+                self._silent.discard(worker_id)  # it was only slow, or it was thawed
+                self.conn.execute("UPDATE worker SET state = 'alive' WHERE id = ?", (worker_id,))
 
     def _busy(self) -> bool:
         # A worker that died since the last look still counts. The next look buries it, and only then is it
@@ -159,6 +216,7 @@ class Supervisor:
                 self.conn, run.session_id, "run.failed", words, run_id=run.id, step=run.step, actor="supervisor",
                 status="fail",
             )  # fmt: skip
+            budget.release(self.conn, runs.get_session(self.conn, run.session_id), run)
             runs.change(self.conn, run, state="failed", wait_reason=words, lease_owner=None, lease_expires_at=None)
         del self._crashes[run.id]
 
@@ -167,7 +225,8 @@ class Supervisor:
             code = process.poll()
             if code is None:
                 continue
-            del self.workers[worker_id]
+            del self.workers[worker_id], self._started[worker_id]
+            self._silent.discard(worker_id)
             if code >= 0:  # a signal is a planned fault or a person; it says nothing about the run
                 self._crashes[run_id] = self._crashes.get(run_id, 0) + 1 if code else 0
             how = f"killed by signal {-code}" if code < 0 else "finished" if code == 0 else f"crashed, code {code}"

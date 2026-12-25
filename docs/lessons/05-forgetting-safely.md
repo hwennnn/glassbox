@@ -12,7 +12,7 @@ With only a summary, the sentence becomes "be careful with spending". The number
 
 <!-- run 5 1 -->
 ```text
-  ✗ compact            2766 -> 1661 tokens. 0 of 4 exact facts still in the prompt
+  ✗ compact            2756 -> 1656 tokens. 0 of 4 exact facts still in the prompt
     decide             INV-503 from Dockside Paper is due, so I pay £180.00. It asks for: file_append, bank_pay
   ✗ check              A rule is broken: Dockside Paper gets at most £300.00: got £420.00
 ```
@@ -21,7 +21,7 @@ With pinned facts, the same step after the same summary:
 
 <!-- run 5 2 -->
 ```text
-    compact            2863 -> 1758 tokens. 4 of 4 exact facts still in the prompt
+    compact            2853 -> 1753 tokens. 4 of 4 exact facts still in the prompt
     decide             Paying INV-503 would bring Dockside Paper to £420.00, over your limit of £300.00. It asks for: ask_owner
 ```
 
@@ -37,11 +37,13 @@ Three tools make room. Each has one job.
 
 <!-- code lab/context/pins.py from_note -->
 ```python
-if note["trust"] == "owner":
+elif note["trust"] == "owner":
     for sentence in re.split(r"(?<=[.!?])\s+", note["text"].removeprefix("OWNER: ")):
         if RULE.search(sentence):
             _pin(pinned, f"rule {rule_name(sentence)}", f'OWNER RULE: "{sentence.strip()}"', event, "owner")
 ```
+
+A pin has a name: what it is about, and who said it. A claim from outside stands beside a fact from our side. It cannot replace it.
 
 After each compaction, code checks that every pin is in the prompt, letter for letter:
 
@@ -59,7 +61,7 @@ Nothing is deleted. The full history stays in the journal, and a search tool can
 
 ## What this does not solve
 
-- The rule finder is a list of words: never, must, at most, limit. "Keep Dockside under three hundred" would slip past it. A real one needs a wider net, or a person who confirms the rule.
+- The rule finder is a list of words: never, must, at most, under, limit, or a sum in pounds. "Go easy on Dockside, three hundred is plenty" would slip past it.
 - Pins do not make the model obey. They put the sentence in front of it. A gate that stops the payment is [lesson 9](09-the-invoice-that-gives-orders.md).
 - Pins grow. In a run of months, old ones must be retired too.
 
@@ -67,7 +69,7 @@ Nothing is deleted. The full history stays in the journal, and a search tool can
 
 - [Compaction and retrieval](https://garden.hwendev.com/ai-infra/context-compaction-and-retrieval): fixed fields, evidence ids, and exact numbers word for word.
 - [Context management](https://garden.hwendev.com/ai-infra/context-management) covers spilling. Do not copy its compaction code: it keeps the first 300 characters of the *last* message, so the goal is lost.
-- When to compact is a trade-off, not a law. Published limits run from 85% of the window to a fixed 200,000 tokens. We use 75% of the room, because our window is tiny.
+- When to compact is a trade-off, not a law. We use 75% of the room, because our window is tiny.
 - Keeping the *end* of a long output is good for logs. For a JSON document the end is just brackets.
 
 ## Questions

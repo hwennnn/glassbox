@@ -28,6 +28,7 @@ class Context:
     run: Run
     step: int
     op_id: str  # "<run>:<step>:<index>", the same on every retry
+    cancelling: bool = False  # only settling what was under way; the wish to cancel must not stop that
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,9 @@ class Tool:
     # Only for effects: find out, or safely force, what happened to an intent without a result.
     # Returns None when nobody can know. Then a person is asked.
     reconcile: Callable[[Context, Args], Result | None] | None = None
+    # Only for effects: the result as if the answer had come back, for when a person says that it landed. It must
+    # be the same words and the same pins. A half answer would leave "not paid yet" standing in the facts.
+    landed: Callable[[Context, Args], Result] | None = None
     # True if the text it returns came from outside and is worth keeping as evidence.
     evidence: bool = False
 

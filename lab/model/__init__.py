@@ -30,7 +30,12 @@ def complete(model: str, request: str) -> Reply:
         return parse(sim.complete(request))
     from lab.model import openai_compatible
 
-    return parse(openai_compatible.complete(request))
+    raw = openai_compatible.complete(request)
+    try:
+        return parse(raw)
+    except (ValueError, LookupError, TypeError, AttributeError):
+        # 200 and a login page, for example. Not an answer, so the same as no answer.
+        raise openai_compatible.ModelDown(f"the model answered something that is not a reply: {raw[:80]}") from None
 
 
 def live_model() -> str | None:
@@ -41,8 +46,27 @@ def live_model() -> str | None:
 
 
 def spend_cap() -> float:
-    """What a session with a live model may cost at most, whatever a lesson says."""
+    """What a session with a live model may cost, whatever a lesson says. Money is set aside before each call by our own
+    count of tokens; if the provider counts more, one call can end above the cap, and it is the last one."""
     return float(os.environ.get("GLASSBOX_SPEND_CAP", "1.00"))
+
+
+def live_prices() -> dict[str, float]:
+    """Dollars per million tokens, as the provider says. Without them the cap would be a number of nothing."""
+    try:
+        given = float(os.environ["GLASSBOX_PRICE_INPUT"]), float(os.environ["GLASSBOX_PRICE_OUTPUT"])
+    except (KeyError, ValueError):
+        raise ValueError(
+            "a live model needs its real prices, or the spend cap means nothing: set GLASSBOX_PRICE_INPUT and"
+            " GLASSBOX_PRICE_OUTPUT, in dollars per million tokens"
+        ) from None
+    if min(given) <= 0:
+        raise ValueError("GLASSBOX_PRICE_INPUT and GLASSBOX_PRICE_OUTPUT must be above zero")
+    # Cached tokens count in full: what a provider takes for them differs, and a cap should err on the safe side.
+    return {
+        "price_per_million": given[0], "price_output": given[1] / given[0],
+        "price_cache_write": 1.0, "price_cache_read": 1.0,
+    }  # fmt: skip
 
 
 def parse(raw: str) -> Reply:

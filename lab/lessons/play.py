@@ -7,8 +7,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from lab import clock, events, runs, volume
+from lab import clock, events, matters, runs, volume
 from lab.lessons.base import Lesson, Variant, start
+from lab.loop import HOW_TO_ACCEPT
 from lab.policy import approvals
 from lab.supervisor import Supervisor
 from lab.tools import client
@@ -59,7 +60,8 @@ class Play:
                 asked = sum(a["kind"] == "question" for a in approvals.for_run(self.conn, q["run_id"]))
                 if asked > 2:
                     return False  # it keeps asking and we have no better answer: leave it to rest
-                approvals.decide(self.conn, q["id"], "answer", q["args_hash"], answer=answer)
+                said = "Accept it as it is." if HOW_TO_ACCEPT in q["shown"] else answer
+                approvals.decide(self.conn, q["id"], "answer", q["args_hash"], answer=said)
         return bool(questions)
 
     def advance(self, seconds: float) -> None:
@@ -117,6 +119,7 @@ def play(lesson: Lesson, variant: Variant, out: Callable[[str], None] = print, f
                 _trace(game, out, full)
             return {
                 "world": game.world(),
+                "matters": {r: matters.of_run(game.conn, r) for r in run_ids},
                 "runs": [runs.get(game.conn, r) for r in run_ids],
                 "files": {f["path"]: volume.read(r, f["path"]) for r in run_ids for f in volume.listing(r)},
             }
@@ -185,7 +188,17 @@ def main(argv: list[str]) -> int:
                 continue
             show(lesson, number, full=full)
         return 0
-    print("uv run python -m lab.lessons run <number> [variant] [--full]\n")
+    if len(argv) == 2 and argv[0] == "blocks":
+        lesson = find(int(argv[1]))
+        for variant in lesson.variants:
+            print(f"\n{variant.name}")
+            for run, layers in play(lesson, variant, lambda line: None)["matters"].items():
+                print(f"  {run}: without this block, the model asks for something else at step")
+                for layer, changes in layers.items():
+                    print(f"    {layer:<9} {', '.join(str(c['step']) for c in changes) or '-'}")
+        return 0
+    print("uv run python -m lab.lessons run <number> [variant] [--full]")
+    print("uv run python -m lab.lessons blocks <number>     which blocks of the prompt matter, and at which step\n")
     for lesson in every():
         print(f"{lesson.number:>2}  {lesson.title:<28} {lesson.question}")
     return 0 if argv in ([], ["list"]) else 2

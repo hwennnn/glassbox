@@ -51,7 +51,7 @@ Reading ten different documents is not stuck: each one is new. Writing notes to 
 
 <!-- code lab/heal/breaker.py may_call -->
 ```python
-if row["state"] == "open" and clock.now(ctx.conn) >= row["opened_at"] + cfg["breaker_seconds"]:
+if row["state"] == "open" and clock.now(ctx.conn, ctx.session.id) >= row["opened_at"] + cfg["breaker_seconds"]:
     _set(ctx, service, "half_open", "one probe may go through", probe_wins=0)
     return True
 return row["state"] == "half_open"

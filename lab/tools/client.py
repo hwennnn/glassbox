@@ -8,13 +8,19 @@ import http.client
 import json
 import socket
 import sqlite3
+import time
 from dataclasses import dataclass
 from typing import Any
 
-from lab import faults, settings
+from lab import faults, journal, settings
 from lab.tools.base import Context, Result
 
 TIMEOUT = 10.0  # real seconds; the services are on this machine
+WORLD_PATIENCE = 3.0  # real seconds in which a dead services process is started again
+
+
+class WorldAway(Exception):
+    """The services do not answer, so nobody can look at the world now."""
 
 
 @dataclass(frozen=True)
@@ -28,6 +34,29 @@ class Reply:
         return self.status == 200
 
 
+class NotNow(Exception):
+    """The request was not sent, because the run may not touch the world any more."""
+
+
+def last_look(ctx: Context) -> None:
+    """Asked right before each try of an effect, because everything we knew may be old by now.
+
+    This worker may have been frozen between its intent and this line. Then the lease has moved on, somebody else
+    has settled the matter, and sending now would do it a second time.
+
+    A gap remains, and no check here can close it: a process can freeze after this look and before the bytes
+    leave. Only the receiver can close it, by remembering our key or by refusing an old lease number. The fault
+    point `after_last_look` stands in that gap, and lesson 4 freezes a worker there.
+    """
+    if ctx.session.on("lease_fencing"):
+        journal.check_lease(ctx.conn, ctx.run)
+    if settings.stopped(ctx.conn):
+        raise NotNow("The kill switch is on")
+    row = ctx.conn.execute("SELECT cancel_requested FROM run WHERE id = ?", (ctx.run.id,)).fetchone()
+    if row["cancel_requested"] and not ctx.cancelling:
+        raise NotNow("Cancel was asked")
+
+
 def call(
     ctx: Context, service: str, action: str, body: dict[str, Any], *, key: str | None = None, effect: bool = False
 ) -> Reply:
@@ -35,26 +64,37 @@ def call(
     if key:
         headers["Idempotency-Key"] = key
 
+    def pass_by(point: str) -> None:
+        faults.pass_point(
+            ctx.conn, ctx.session.id, ctx.run.id, ctx.step, ctx.run.lease_owner or "", point,
+            service=service, action=action,
+        )  # fmt: skip
+
+    if effect:
+        last_look(ctx)
+        pass_by("after_last_look")
+
     def answer_is_waiting() -> None:
         # The bytes of the answer are here, but we have not read them. For the service it is done.
         if effect:
-            faults.pass_point(
-                ctx.conn,
-                ctx.session.id,
-                ctx.run.id,
-                ctx.step,
-                ctx.run.lease_owner or "",
-                "service_committed_no_reply",
-                service=service,
-                action=action,
-            )
+            pass_by("service_committed_no_reply")
 
     return post(_address(ctx.conn), service, action, body, headers, answer_is_waiting)
 
 
 def world(conn: sqlite3.Connection, session_id: str, action: str, body: dict[str, Any] | None = None) -> Any:
-    """For the lab itself (seeding, the evaluator, the trace), not for the agent."""
-    reply = post(_address(conn), "world", action, body or {}, {"X-Session": session_id})
+    """For the lab itself (seeding, the evaluator, the trace), not for the agent.
+
+    These calls can be made twice without harm, so a short absence is waited out here.
+    """
+    deadline = time.monotonic() + WORLD_PATIENCE
+    while True:
+        reply = post(_address(conn), "world", action, body or {}, {"X-Session": session_id})
+        if reply.status:
+            break
+        if time.monotonic() > deadline:
+            raise WorldAway(f"the services do not answer: {reply.body['error']}")
+        time.sleep(0.05)
     if not reply.ok:
         raise RuntimeError(f"world/{action}: {reply.status} {reply.body}")
     return reply.body
@@ -67,13 +107,15 @@ def ask(conn: sqlite3.Connection, session_id: str, service: str, action: str, bo
 
 
 def post(
-    address: tuple[str, int],
+    address: tuple[str, int] | None,
     service: str,
     action: str,
     body: dict[str, Any],
     headers: dict[str, str],
     before_reading: Any = lambda: None,
 ) -> Reply:
+    if address is None:
+        return Reply(0, {"error": "the services are not running"}, sent=False)
     connection = http.client.HTTPConnection(*address, timeout=TIMEOUT)
     try:
         try:
@@ -107,9 +149,9 @@ def failed(reply: Reply, *, effect: bool) -> Result:
     return Result(f"ERROR {reply.status}: {words}", ok=False, error="permanent")
 
 
-def _address(conn: sqlite3.Connection) -> tuple[str, int]:
+def _address(conn: sqlite3.Connection) -> tuple[str, int] | None:
     url = settings.get(conn, "services_url")
     if url is None:
-        raise RuntimeError("the services are not running")
+        return None  # not started yet, or just being started again
     host, port = url.removeprefix("http://").split(":")
     return host, int(port)

@@ -20,7 +20,7 @@ class NoMoney(Exception):
 def reserve(conn: sqlite3.Connection, session: Session, run: Run, worst: float) -> None:
     with tx(conn):
         if not session.on("budget_reserve"):
-            _look_only(conn, session, run)
+            _look_only(conn, session, run, worst)
             return
         _hold(conn, session, run)
         taken = conn.execute(
@@ -68,12 +68,16 @@ def release(conn: sqlite3.Connection, session: Session, run: Run) -> None:
     conn.execute("UPDATE run SET budget_held = 0 WHERE id = ?", (run.id,))
 
 
-def _look_only(conn: sqlite3.Connection, session: Session, run: Run) -> None:
-    """The mistake: look now, count later. Anyone else can look in between."""
-    for table, key in (("run", run.id), ("session", session.id)):
-        b = _balance(conn, table, key)
-        if b["budget_limit"] is not None and b["budget_used"] >= b["budget_limit"]:
-            raise NoMoney(_words(conn, table, key))
+def _look_only(conn: sqlite3.Connection, session: Session, run: Run, worst: float) -> None:
+    """The mistake: look now, count later. The sums are the same as in the careful way, and both looks are right when
+    they are made. But nothing is taken, so whoever looks in between sees the same money again."""
+    purse, mine = _balance(conn, "session", session.id), _balance(conn, "run", run.id)
+    # As with _hold: once per run, at its first call, and only where money is shared.
+    looks = mine["budget_used"] == 0 and purse["budget_limit"] is not None
+    if looks and purse["budget_used"] + mine["budget_limit"] > purse["budget_limit"]:
+        raise NoMoney(f"{_words(conn, 'session', session.id)}; this run may cost ${mine['budget_limit']:.4f}")
+    if mine["budget_used"] + worst > mine["budget_limit"]:
+        raise NoMoney(f"{_words(conn, 'run', run.id)}; this call may cost ${worst:.4f}")
 
 
 def _words(conn: sqlite3.Connection, table: str, key: str) -> str:

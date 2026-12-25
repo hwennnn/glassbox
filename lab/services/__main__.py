@@ -23,7 +23,7 @@ class Call:
         self.session: str = headers.get("X-Session", "")
         self.key: str | None = headers.get("Idempotency-Key")
         self.op_id: str | None = headers.get("X-Op-Id")  # only for our trace; no service acts on it
-        self.now = clock.now(lab)
+        self.now = clock.now(lab, self.session)
 
 
 # (service, action) -> what it does. The path is /<service>/<action>.
@@ -107,6 +107,11 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})  # is the process up?
 
     def do_POST(self) -> None:
+        # Our workers call this address by number and never from a page. A browser always gives itself away here.
+        port = self.connection.getsockname()[1]
+        if self.headers.get("Host") != f"127.0.0.1:{port}" or self.headers.get("Origin"):
+            self._send(403, {"error": "the services answer the lab only"})
+            return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         _, service, action = self.path.split("/")
         world, lab = store.reopen(), db.reopen()

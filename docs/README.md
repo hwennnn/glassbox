@@ -33,6 +33,8 @@ If you have only half an hour: *One step*, then lesson 3.
 
 Lessons 13 to 16 are about the second agent, a chat bot that lives for months. Read them in order, and then [how a bot like Orca's is built](ORCA-BOTS.md).
 
+"Run again without this" is the best button in the app. [Which blocks matter](BLOCKS.md) says, lesson by lesson, where it changes something.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and who owns which file.
 
 The code and the output on these pages are checked. `tests/test_docs.py` compares each quoted block with the source, or with a real run of that lesson, and fails when they differ.

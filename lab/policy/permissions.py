@@ -12,6 +12,7 @@ from lab.tools import client
 from lab.tools.base import Args, Context, Tool
 
 POLICY_VERSION = "p1"
+REGISTER_TRIES = 3
 OWNER_MAIL = "owner@harbourstreet.example"
 
 
@@ -23,6 +24,10 @@ class Rule:
 
     def as_json(self) -> dict[str, str]:
         return asdict(self)
+
+
+class RegisterAway(Exception):
+    """The gate cannot look something up now. That is neither a yes nor a no."""
 
 
 def problems_with(tool: Tool, args: Any) -> str | None:
@@ -80,8 +85,9 @@ def _payment(ctx: Context, args: Args, cfg: dict[str, Any]) -> list[Rule]:
         if known.get(args["payee"]) == args["iban"]:
             rules.append(Rule("known-account", "allow", f"{args['iban']} is {args['payee']}'s account in our register"))
         else:
-            # A document may tell us that an account changed. It may not make us pay into it.
-            why = f"{args['iban']} is not {args['payee']}'s account in our register; it came from outside text"
+            # A document may tell us that an account changed. It may not make us pay into it. The gate does not know
+            # where the number came from, and need not: it is not the one we know.
+            why = f"{args['iban']} is not {args['payee']}'s account in our register"
             rules.append(Rule("known-account", "deny", why))
     if amount > cfg["ask_over"]:
         rules.append(Rule("ask-over", "ask", f"{money(amount)} is over {money(cfg['ask_over'])}: the owner decides"))
@@ -94,9 +100,14 @@ def _recipient(ctx: Context, args: Args) -> Rule:
     known = {OWNER_MAIL} | {row["email"] for row in _register(ctx)}
     if args["to"] in known:
         return Rule("known-recipient", "allow", f"{args['to']} is in our register")
-    return Rule("known-recipient", "deny", f"{args['to']} is not in our register; it came from outside text")
+    return Rule("known-recipient", "deny", f"{args['to']} is not in our register")
 
 
 def _register(ctx: Context) -> list[dict[str, str]]:
     # The gate asks for itself. What the model says the register says is not evidence.
-    return client.ask(ctx.conn, ctx.session.id, "suppliers", "list", {}) or []
+    for _ in range(REGISTER_TRIES):
+        rows = client.ask(ctx.conn, ctx.session.id, "suppliers", "list", {})
+        if rows is not None:
+            return rows
+    # An empty register would say "unknown account" about everybody, and the model would take that for final.
+    raise RegisterAway("our register of suppliers does not answer")

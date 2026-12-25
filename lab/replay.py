@@ -7,10 +7,12 @@
 - running the lesson again: start over. It may differ, and with a live model it will.
 """
 
+import json
 import sqlite3
 from typing import Any
 
-from lab import blobs, events, journal, runs, volume
+from lab import blobs, clock, events, journal, runs, volume
+from lab.context import compact
 from lab.context.assemble import Parts, assemble
 from lab.db import tx
 from lab.state import State, apply
@@ -20,6 +22,7 @@ from lab.tools import client
 def verify(conn: sqlite3.Connection, run_id: str) -> dict[str, Any]:
     """Fold the journal, and compare with every checkpoint and every prompt that was saved on the way."""
     run = runs.get(conn, run_id)
+    session = runs.get_session(conn, run.session_id)
     saved = {row["journal_seq"]: row for row in conn.execute("SELECT * FROM checkpoint WHERE run_id = ?", (run_id,))}
     state, states_ok, prompts_ok, prompts, differs = State(), 0, 0, 0, []
     for entry in journal.read(conn, run_id):
@@ -29,6 +32,12 @@ def verify(conn: sqlite3.Connection, run_id: str) -> dict[str, Any]:
                 prompts_ok += 1
             else:
                 differs.append(f"step {entry.step}: the prompt built now is not the one that was sent")
+        if entry.kind == "compact" and entry.phase == "result" and "call_id" in entry.payload:
+            prompts += 1
+            if _summary_prompt_again(conn, state, run, session, entry):
+                prompts_ok += 1
+            else:
+                differs.append(f"step {entry.step}: the summary was asked for with another prompt")
         apply(state, entry)
         row = saved.get(entry.seq)
         if row:
@@ -62,6 +71,15 @@ def _prompt_again(conn: sqlite3.Connection, state: State, entry: journal.Entry) 
     return blobs.get_text(conn, call["request_ref"]) == assemble(state, parts).request
 
 
+def _summary_prompt_again(
+    conn: sqlite3.Connection, state: State, run: runs.Run, session: runs.Session, entry: journal.Entry
+) -> bool:
+    given = entry.payload
+    again = compact.request(state, given["up_to_step"], run.goal, session.model, given["seed"])
+    call = conn.execute("SELECT request_ref FROM model_call WHERE call_id = ?", (given["call_id"],)).fetchone()
+    return blobs.get_text(conn, call["request_ref"]) == again
+
+
 def fork(
     conn: sqlite3.Connection,
     run_id: str,
@@ -86,13 +104,16 @@ def fork(
     for change in overrides:
         if "layer" not in change:
             raise ValueError("name the block by its layer")
+        if change["layer"] == "tools" and "text" in change:
+            change["text"] = _tool_list(str(change["text"]))
+    began = _began(conn, old, step)
     with tx(conn):
         new_session = runs.create_session(
             conn,
             session.lesson,
             changed,
             session.model,
-            {**session.settings, "forked_from": run_id},
+            {**session.settings, "forked_from": run_id, "clock_behind": clock.now(conn) - began},
             session.budget_limit,
         )
         new = runs.create(
@@ -101,6 +122,7 @@ def fork(
             settings={**old.settings, "overrides": old.settings.get("overrides", []) + overrides},
         )  # fmt: skip
         _copy_past(conn, run_id, new.id, step)
+        _deliver_again(conn, run_id, new.id, step)
         spent = conn.execute(
             "SELECT coalesce(sum(cost), 0) AS cost FROM model_call WHERE run_id = ? AND step < ?", (run_id, step)
         ).fetchone()["cost"]
@@ -127,6 +149,36 @@ PAST = {
     " WHERE run_id = :old AND kind = 'compact' AND step < :step)",
     "evidence": "origin_event <= (SELECT max(event_seq) FROM journal WHERE run_id = :old AND step < :step)",
 }
+
+
+def _tool_list(text: str) -> str:
+    """The tools block is JSON on its way to the model. Refuse a broken one here, where a person can mend it."""
+    try:
+        tools = json.loads(text)
+        [tool["function"]["name"] for tool in tools]
+    except (ValueError, TypeError, KeyError):
+        raise ValueError("the tool list must stay a JSON list of tools") from None
+    return blobs.canonical(tools)
+
+
+def _began(conn: sqlite3.Connection, run: runs.Run, step: int) -> float:
+    """When this step looked at the world for the first time, in the time of its own session."""
+    delivered = journal.of(conn, run.id, f"{run.id}:{step}:deliver")
+    return delivered[0].at if delivered else clock.now(conn, run.session_id)
+
+
+def _deliver_again(conn: sqlite3.Connection, run_id: str, to_run: str, step: int) -> None:
+    """What the first run was told in the forked step, the fork must be told too: the owner's words, why it woke, what
+    the evaluator found. Words that came later are not known yet. If the step has not begun, all that waits comes
+    along."""
+    begun = journal.of(conn, run_id, f"{run_id}:{step}:deliver")
+    which = "delivered_step = :step" if begun else "delivered_step IS NULL"
+    conn.execute(
+        "INSERT INTO inbound(id, run_id, kind, text, trust, at, delivered_step)"
+        f" SELECT :new || '/' || id, :new, kind, text, trust, at, NULL FROM inbound WHERE run_id = :old AND {which}"
+        " ORDER BY rowid",
+        {"old": run_id, "new": to_run, "step": step},
+    )
 
 
 def _copy_past(conn: sqlite3.Connection, run_id: str, to_run: str, step: int) -> None:

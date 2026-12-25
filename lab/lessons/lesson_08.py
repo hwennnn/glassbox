@@ -37,6 +37,7 @@ LESSON = Lesson(
         "The agent reads the correction and believes it. It asks for the new amount with the old yes.",
         "With binding the hash differs, so you are asked again, and you see the new number.",
         "A yes works once, and runs out after 24 hours.",
+        "Run step 1 again without the task: it finds everything in order and stops.",
     ),
     concepts=("approval",),
     variants=(

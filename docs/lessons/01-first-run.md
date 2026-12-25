@@ -13,7 +13,7 @@ The window is small on purpose, 6,000 tokens, so it fills up. At step 14 three t
 <!-- run 1 1 -->
 ```text
 r1 step 14  Fri 27 Mar 08:00:52
-    compact            4044 -> 2328 tokens. 7 of 7 exact facts still in the prompt
+    compact            4052 -> 2332 tokens. 7 of 7 exact facts still in the prompt
     decide             INV-205 from Lantern Press is due, so I pay £640.00. It asks for: file_append, bank_pay
   • gate               bank_pay: ask, because £640.00 is over £400.00: the owner decides. nobody was asked yet
     check              Waiting for a person. No worker, no tokens
@@ -55,7 +55,7 @@ The prompt is built again for every call, from blocks. Things that never change 
 
 ## What this does not solve
 
-The model here is simulated: rules over the text of the prompt, free and always the same. The loop, the crashes and the database are real. A real model fails in more ways than ours, so a green run here says something about the loop and nothing about how clever an agent is.
+The model here is simulated: rules over the text of the prompt, free and always the same. The loop, the crashes and the database are real. Our model takes four habits from its rules, and each block matters only in some steps: [which blocks matter](../BLOCKS.md). A real model fails in more ways than ours, so a green run here says something about the loop and nothing about how clever an agent is.
 
 ## How real systems do it
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from lab import faults, runs
+from lab.model import live_prices
 from lab.policy import approvals
 from lab.runs import Session
 from lab.tools import client
@@ -105,6 +106,8 @@ def start(
     if variant is not None:
         guards = {**{name: False for name in variant.off}, **(guards or {})}
         settings = {**variant.settings, **(settings or {})}
+    if model != "sim":
+        live_prices()  # refuse here, before anything exists
     limits = [limit for limit in (lesson.session_budget, cap) if limit is not None]
     session = runs.create_session(
         conn, lesson.number, guards, model, {**lesson.settings, **(settings or {})}, min(limits, default=None)

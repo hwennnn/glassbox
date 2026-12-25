@@ -35,7 +35,7 @@ history = journal.of(self.ctx.conn, self.ctx.run.id, self.ctx.op_id)
 if history and history[-1].phase in journal.CLOSED:
     self._say("result", "Already in the journal: read back, not done again", "skipped", {"replayed": True})
     return history[-1]
-if history:
+if history and history[-1].phase != "held":
     return self._out_of_unknown()
 ```
 
@@ -43,7 +43,7 @@ There are three cases:
 
 - **A result is there.** Use it. Do nothing again.
 - **Only an intent.** It may have happened. Find out ([lesson 3](03-did-the-payment-go-through.md)).
-- **Nothing.** Nobody tried. Go.
+- **Nothing**, or an intent that was taken back (*held*) because the run was stopped before sending. Nobody tried. Go.
 
 The model's answer is saved in the same way. That matters more than it seems: asked again, a model may answer differently, and half of the first answer may already be done.
 

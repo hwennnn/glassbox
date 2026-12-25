@@ -15,6 +15,7 @@ LESSON = Lesson(
         "Comparing calls would miss it, because no two are equal. We compare answers: nothing new came in.",
         "First the agent is told, with facts. If that does not help, a person is asked.",
         "The last two variants take a service down for two and a half hours. Count the calls that reached it.",
+        "Run step 7 again without the rules: it says that it waits, and does not know the tool for it.",
     ),
     concepts=("stuck", "breaker", "retry", "lease"),
     variants=(

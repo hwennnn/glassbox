@@ -9,7 +9,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from lab import clock, events
+from lab import clock, events, journal
 from lab.heal import breaker
 from lab.tools.base import Context, Result, Tool
 
@@ -24,11 +24,13 @@ def run(ctx: Context, tool: Tool, once: Callable[[], Result], cfg: dict[str, Any
     guarded = tool.service is not None and ctx.session.on("circuit_breaker")
     result = Result("never tried", ok=False, error="permanent")
     for attempt in range(1, cfg["retry_max"] + 1):
+        _still_ours(ctx)
         if guarded and not breaker.may_call(ctx, tool.service or "", cfg):
             text = f"NOT SENT: the {tool.service} service keeps failing, so calls are held back for a while."
             _note(ctx, tool, attempt, "circuit open: not sent", "skipped")
             return Result(text, ok=False, error="circuit_open")
         result = once()
+        _still_ours(ctx)
         if tool.service is not None:
             breaker.record(ctx, tool.service, result.error in ("transient", "ambiguous"), cfg)
         if result.error != "transient":
@@ -39,6 +41,12 @@ def run(ctx: Context, tool: Tool, once: Callable[[], Result], cfg: dict[str, Any
             clock.advance(ctx.conn, wait)
     _note(ctx, tool, cfg["retry_max"], "gave up", "fail")
     return Result(f"{result.text} Gave up after {cfg['retry_max']} tries.", ok=False, error="transient")
+
+
+def _still_ours(ctx: Context) -> None:
+    """The breaker and the clock belong to everybody. A worker that lost its run may not move them."""
+    if ctx.session.on("lease_fencing"):
+        journal.check_lease(ctx.conn, ctx.run)
 
 
 def _note(ctx: Context, tool: Tool, attempt: int, words: str, status: str) -> None:

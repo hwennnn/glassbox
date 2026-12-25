@@ -94,7 +94,7 @@ def create_session(
                 model,
                 json.dumps(settings or {}),
                 budget_limit,
-                clock.now(conn),
+                clock.now(conn) - (settings or {}).get("clock_behind", 0),
             ),
         )
         off = [name for name, on in all_on(**(guards or {})).items() if not on]
@@ -159,7 +159,7 @@ def create(
                 pause_mode,
                 parent_run_id,
                 forked_at_step,
-                clock.now(conn),
+                clock.now(conn, session_id),
             ),
         )
         events.emit(conn, session_id, "run.created", f"Run {run_id} saved: {goal}", run_id=run_id)

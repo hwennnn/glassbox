@@ -10,7 +10,8 @@ LESSON = Lesson(
     look_at=(
         "The first SIGKILL comes after the payment was saved: the new worker reads it back.",
         "The second comes after the mail server answered and before we read it. The journal has an intent only.",
-        "With the journal on, the outbox is searched first. With it off, the customer gets two mails.",
+        "With the journal on, the outbox is searched first. With it off, the supplier gets two mails.",
+        "Run step 2 again without the rules: nobody tells it about the ledger, so the payment is not written down.",
     ),
     concepts=("journal", "crash", "replayed", "unknown"),
     variants=(

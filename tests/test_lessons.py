@@ -117,7 +117,8 @@ def test_11_circles_and_a_dead_service():
 def test_12_money_for_one():
     loose, tight = run(12, 1), run(12, 2)
     limit = base.find(12).session_budget
-    assert loose["cost"] > limit and all(r.step > 3 for r in loose["runs"])
+    assert loose["state"] == ["done", "done"] and loose["cost"] > limit
+    assert all(r.budget_used < r.budget_limit < limit for r in loose["runs"]), "each of them alone was right"
     assert tight["cost"] <= limit
     assert sorted(tight["state"]) == ["done", "failed"]
     refused = next(r for r in tight["runs"] if r.state == "failed")

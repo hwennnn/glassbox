@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS journal(
     step INTEGER NOT NULL,
     kind TEXT NOT NULL,                         -- deliver | model | tool | compact | note
     tool TEXT,
-    phase TEXT NOT NULL CHECK (phase IN ('intent','result','failed','unknown','reconciled')),
+    phase TEXT NOT NULL CHECK (phase IN ('intent','held','paid','result','failed','unknown','reconciled')),
     lease_gen INTEGER NOT NULL,
     args_hash TEXT,
     payload_ref TEXT,
@@ -171,7 +171,8 @@ CREATE TABLE IF NOT EXISTS fault(
 CREATE TABLE IF NOT EXISTS worker(
     id TEXT PRIMARY KEY, session_id TEXT NOT NULL, run_id TEXT NOT NULL, pid INTEGER,
     state TEXT NOT NULL,                        -- alive | frozen | gone
-    started_at REAL NOT NULL, ended_at REAL, note TEXT
+    started_at REAL NOT NULL, ended_at REAL, note TEXT,
+    beat_at REAL                                -- real time of its last heartbeat, so that silence can be noticed
 );
 
 CREATE TABLE IF NOT EXISTS breaker(

@@ -17,7 +17,7 @@ def may_call(ctx: Context, service: str, cfg: dict[str, Any]) -> bool:
         row = _row(ctx.conn, ctx.session.id, service)
         if row["state"] == "closed":
             return True
-        if row["state"] == "open" and clock.now(ctx.conn) >= row["opened_at"] + cfg["breaker_seconds"]:
+        if row["state"] == "open" and clock.now(ctx.conn, ctx.session.id) >= row["opened_at"] + cfg["breaker_seconds"]:
             _set(ctx, service, "half_open", "one probe may go through", probe_wins=0)
             return True
         return row["state"] == "half_open"
@@ -33,7 +33,7 @@ def record(ctx: Context, service: str, fault: bool, cfg: dict[str, Any]) -> None
         )
         if row["state"] == "half_open":
             if fault:
-                _set(ctx, service, "open", "the probe failed", opened_at=clock.now(ctx.conn))
+                _set(ctx, service, "open", "the probe failed", opened_at=clock.now(ctx.conn, ctx.session.id))
             elif row["probe_wins"] + 1 >= cfg["breaker_wins"]:
                 _set(ctx, service, "closed", "the probes worked", recent="", probe_wins=0)
             else:
@@ -41,9 +41,14 @@ def record(ctx: Context, service: str, fault: bool, cfg: dict[str, Any]) -> None
                     "UPDATE breaker SET probe_wins = probe_wins + 1 WHERE session_id = ? AND service = ?",
                     (ctx.session.id, service),
                 )
-        elif row["state"] == "closed" and len(recent) >= cfg["breaker_min"] and recent.count("x") * 2 >= len(recent):
+        elif (
+            fault
+            and row["state"] == "closed"
+            and len(recent) >= cfg["breaker_min"]
+            and recent.count("x") * 2 >= len(recent)
+        ):
             why = f"{recent.count('x')} of the last {len(recent)} calls failed"
-            _set(ctx, service, "open", why, opened_at=clock.now(ctx.conn))
+            _set(ctx, service, "open", why, opened_at=clock.now(ctx.conn, ctx.session.id))
 
 
 def states(conn: sqlite3.Connection, session_id: str) -> list[dict[str, Any]]:

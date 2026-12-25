@@ -17,9 +17,28 @@ SCHEMA_DIR = Path(__file__).parent / "schema"
 def connect(path: Path | str | None = None) -> sqlite3.Connection:
     """Open lab.db and make sure every table in lab/schema/*.sql exists. For the start of a process."""
     conn = open_file(path or paths.lab_db())
+    old_journal = _set_old_journal_aside(conn)
     for file in sorted(SCHEMA_DIR.glob("*.sql")):
         load(conn, file.read_text())
+    if "beat_at" not in [row["name"] for row in conn.execute("PRAGMA table_info(worker)")]:
+        conn.execute("ALTER TABLE worker ADD COLUMN beat_at REAL")
+    if old_journal:
+        with tx(conn):
+            conn.execute("INSERT OR IGNORE INTO journal SELECT * FROM journal_before")
+            conn.execute("DROP TABLE journal_before")
     return conn
+
+
+def _set_old_journal_aside(conn: sqlite3.Connection) -> bool:
+    """A file from before the phases "held" and "paid" refuses them. SQLite cannot change a CHECK, so the rows move."""
+    with tx(conn):
+        sql = "SELECT sql FROM sqlite_master WHERE name = 'journal'"
+        found = conn.execute(sql).fetchone()
+        if found and "'paid'" not in found["sql"]:
+            conn.execute("DROP INDEX IF EXISTS journal_op")
+            conn.execute("ALTER TABLE journal RENAME TO journal_before")
+        moved = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'journal_before'").fetchone()
+    return moved is not None
 
 
 def reopen() -> sqlite3.Connection:

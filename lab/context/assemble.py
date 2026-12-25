@@ -182,14 +182,27 @@ def _apply_overrides(blocks: list[Block], dropped: list[Dropped], parts: Parts) 
         for block in blocks:
             if block.layer != change["layer"] or change.get("title", block.title) != block.title:
                 kept.append(block)
-            elif "text" in change and block.message is not None:
-                message = {**block.message, "content": change["text"]}
-                kept.append(Block(block.layer, block.title, change["text"], message, "edited for this fork"))
+            elif "text" in change:
+                kept.append(_edited(block, change["text"]))
             else:
                 reason = "taken out for this fork"
                 dropped.append(Dropped(block.layer, block.title, reason, block.tokens, block.origin_event))
         blocks = kept
     return blocks
+
+
+def _edited(block: Block, text: str) -> Block:
+    """What is shown must stay what is sent."""
+    why = "edited for this fork"
+    if block.message is None:  # the tool list; its text is its bytes
+        return Block(block.layer, block.title, text, None, why)
+    calls = block.message.get("tool_calls", [])
+    if calls:
+        # An edit changes the words of a reply. The calls stay, because the results that follow answer them.
+        text = "\n".join(line for line in text.split("\n") if not line.startswith("→ "))
+        shown = "".join(f"\n→ {c['function']['name']} {c['function']['arguments']}" for c in calls)
+        return Block(block.layer, block.title, text + shown, {**block.message, "content": text}, why)
+    return Block(block.layer, block.title, text, {**block.message, "content": text}, why)
 
 
 def _said(role: str, layer: str, title: str, text: str, reason: str, origin: int | None = None) -> Block:

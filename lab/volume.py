@@ -32,8 +32,8 @@ def _replace_files(run_id: str, source: Path | None) -> None:
 def _inside(run_id: str, name: str) -> Path:
     base = files_dir(run_id).resolve()
     path = (base / name).resolve()
-    if not path.is_relative_to(base):
-        raise ValueError(f"{name} is outside the volume")
+    if path == base or not path.is_relative_to(base):
+        raise ValueError(f"{name or 'an empty name'} is not a file on this disk")
     return path
 
 
@@ -92,7 +92,7 @@ def checkpoint(conn: sqlite3.Connection, session_id: str, run_id: str, step: int
         conn.execute(
             "INSERT INTO volume_checkpoint(id, run_id, label, step, journal_seq, files_json, at)"
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (checkpoint_id, run_id, label, step, seen, json.dumps(listing(run_id)), clock.now(conn)),
+            (checkpoint_id, run_id, label, step, seen, json.dumps(listing(run_id)), clock.now(conn, session_id)),
         )
         events.emit(
             conn,
@@ -111,16 +111,18 @@ def sleep(conn: sqlite3.Connection, session_id: str, run_id: str, step: int) -> 
     if state(conn, run_id) != "awake":
         return None
     checkpoint_id = checkpoint(conn, session_id, run_id, step, "before sleep")
-    shutil.rmtree(files_dir(run_id))
+    # The word first, then the deed. The other way round, a crash in between leaves an empty disk that is called
+    # awake: the next copy would be a copy of nothing, and would claim to know the whole journal.
     set_state(conn, run_id, "asleep")
+    shutil.rmtree(files_dir(run_id))
     events.emit(conn, session_id, "volume.sleep", "Disk put away", run_id=run_id, step=step)
     return checkpoint_id
 
 
 def lose(conn: sqlite3.Connection, session_id: str, run_id: str) -> None:
     """The machine is gone, and with it everything written since the last copy."""
-    shutil.rmtree(files_dir(run_id))
     set_state(conn, run_id, "lost")
+    shutil.rmtree(files_dir(run_id))
     events.emit(conn, session_id, "volume.lost", "The disk is gone", run_id=run_id, actor="fault", status="fail")
 
 

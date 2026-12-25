@@ -9,7 +9,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 
-from lab import clock, events, runs
+from lab import clock, events, leases, runs
 from lab.db import tx
 from lab.policy.approvals import tell
 from lab.runs import Run
@@ -19,11 +19,10 @@ from lab.tools import client
 def claimable(conn: sqlite3.Connection) -> list[Run]:
     """Ready runs, and runs whose worker let its lease run out. A paused run stays where it is."""
     rows = conn.execute(
-        "SELECT id FROM run WHERE pause_mode != 'paused'"
-        " AND (state = 'ready' OR (state = 'running' AND lease_expires_at <= ?)) ORDER BY rowid",
-        (clock.now(conn),),
+        "SELECT id FROM run WHERE pause_mode != 'paused' AND state IN ('ready', 'running') ORDER BY rowid"
     )
-    return [runs.get(conn, row["id"]) for row in rows.fetchall()]
+    found = [runs.get(conn, row["id"]) for row in rows.fetchall()]
+    return [run for run in found if run.state == "ready" or leases.expired(conn, run)]
 
 
 def wake_due(conn: sqlite3.Connection) -> None:
@@ -33,7 +32,7 @@ def wake_due(conn: sqlite3.Connection) -> None:
         " WHERE wait.state = 'open' AND run.state = 'parked' AND wait.wake_at IS NOT NULL"
     ).fetchall()
     for wait in waits:
-        now, match = clock.now(conn), json.loads(wait["match_json"])
+        now, match = clock.now(conn, wait["session_id"]), json.loads(wait["match_json"])
         words = None
         if wait["kind"] == "event":
             mail = _arrived(conn, wait["session_id"], match["sender"], wait["run_id"])
@@ -85,18 +84,21 @@ def next_moment(conn: sqlite3.Connection, dead: set[str]) -> float | None:
         " LEFT JOIN wait ON wait.run_id = run.id AND wait.state = 'open' WHERE run.pause_mode != 'paused'"
     ).fetchall()
     for row in rows:
+        # Rows speak the time of their session. The lab's clock is the one that jumps.
+        behind, own = clock.behind(conn, row["session_id"]), []
         settings = runs.get_session(conn, row["session_id"]).settings
         if row["state"] == "running" and row["id"] in dead:
-            moments.append(row["lease_expires_at"])
+            own.append(row["lease_expires_at"])
         elif row["state"] == "parked" and row["until"] and settings.get("auto_jump", True):
-            moments.append(row["until"])
+            own.append(row["until"])
             sender = json.loads(row["match_json"]).get("sender")
             if sender:
                 arrival = client.ask(conn, row["session_id"], "inbox", "next", {"sender": sender})
-                moments += [arrival] if arrival else []
+                own += [arrival] if arrival else []
+        moments += [moment + behind for moment in own if moment is not None]
     if _has_bot():
         moments += importlib.import_module("lab.bot.triggers").next_moments(conn)
-    future = [moment for moment in moments if moment is not None and moment > now]
+    future = [moment for moment in moments if moment > now]
     return min(future) if future else None
 
 

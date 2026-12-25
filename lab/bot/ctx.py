@@ -34,7 +34,7 @@ class Ctx:
         return self.session.on(name)
 
     def now(self) -> float:
-        return clock.now(self.db)
+        return clock.now(self.db, self.session_id)
 
     def put(self, text: str) -> str:
         return blobs.put(self.db, text)

@@ -21,12 +21,13 @@ def app(tmp_path_factory):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "GLASSBOX_DATA": str(tmp_path_factory.mktemp("app"))}
+    data = tmp_path_factory.mktemp("app")
+    env = {**os.environ, "GLASSBOX_DATA": str(data)}
     command = [str(paths.ROOT / ".venv/bin/python"), "-m", "lab.server", "--port", str(port)]
     process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, text=True, cwd=paths.ROOT)
     assert process.stdout is not None
     assert process.stdout.readline().strip() == f"Glassbox: http://127.0.0.1:{port}"
-    yield App(port)
+    yield App(port, data)
     children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True).stdout.split()
     process.send_signal(signal.SIGINT)
     assert process.wait(10) == 0
@@ -37,7 +38,8 @@ def app(tmp_path_factory):
 
 
 class App:
-    def __init__(self, port):
+    def __init__(self, port, data):
+        self.data = data
         self.base = f"http://127.0.0.1:{port}"
 
     def call(self, path, body=None, **headers):
@@ -69,6 +71,22 @@ class App:
                     if len(got) == wanted:
                         return got
         return got
+
+
+def services_url(app):
+    # Read from another process: closing the file here would drop SQLite's own locks on it.
+    look = "import sqlite3,sys;print(sqlite3.connect(sys.argv[1]).execute(sys.argv[2]).fetchone()[0])"
+    sql = "SELECT value FROM setting WHERE key = 'services_url'"
+    command = [str(paths.ROOT / ".venv/bin/python"), "-c", look, str(app.data / "lab.db"), sql]
+    return subprocess.run(command, capture_output=True, text=True).stdout.strip()
+
+
+def post(url, headers):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, b"{}", headers), timeout=10) as answer:
+            return answer.status
+    except urllib.error.HTTPError as error:
+        return error.code
 
 
 @pytest.fixture(scope="module")
@@ -156,6 +174,18 @@ def test_a_page_from_elsewhere_gets_nothing(app):
     assert app.fails("/api/lessons", Host="evil.example") == 403
     assert app.fails("/api/lessons", Origin="http://evil.example") == 403
     assert app.fails("/api/sessions", {"lesson": 1}, Origin="null") == 403
+    # A page on another port of this computer: the browser calls that the same site, and it is not our page.
+    other = {"Origin": "http://127.0.0.1:9999", "Sec-Fetch-Site": "same-site"}
+    assert app.fails("/api/sessions", {"lesson": 1}, **other) == 403
+    assert app.call("/api/lessons", **{"Sec-Fetch-Site": "same-origin"})
+
+
+def test_the_services_answer_the_lab_and_no_page(app, finished):
+    url = services_url(app)
+    ours = {"X-Session": finished["session_id"]}
+    assert post(f"{url}/world/all", ours) == 200
+    assert post(f"{url}/bank/pay", {**ours, "Origin": "http://evil.example"}) == 403
+    assert post(f"{url}/bank/pay", {**ours, "Host": "evil.example"}) == 403
 
 
 def test_a_stored_text_is_never_served_as_a_page(app, finished):

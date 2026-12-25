@@ -20,6 +20,8 @@ from typing import Any
 from lab.model import sim_shop, sim_summary
 from lab.model.sim_view import Move, View
 
+TOOL_LIST = 1  # the block it stands in
+
 Rule = tuple[str, str, Callable[[View], Move | None]]  # id, in plain words, the rule
 
 # phrase in the role block -> module with a RULES list
@@ -44,8 +46,19 @@ def complete(request: str) -> str:
             # The rule fired and decided against something. Remember what, and let the next rule act.
             skipped.append({"action": move.text, "rejected_because": move.skip})
             continue
-        return _reply(data, move, (rule_id, words), skipped)
+        return _reply(data, *_with_its_tools(view, move, (rule_id, words)), skipped)
     return _reply(data, Move("I have nothing left to do."), ("nothing", "no rule matched"), skipped)
+
+
+def _with_its_tools(view: View, move: Move, rule: tuple[str, str]) -> tuple[Move, tuple[str, str]]:
+    """It can only call what stands in the tool list. Without the tool it still says that it does it: the words are
+    as sure as before, and nothing happens."""
+    missing = sorted({name for name, _ in move.calls if name not in view.tools})
+    if not missing:
+        return move, rule
+    calls = [call for call in move.calls if call[0] in view.tools]
+    why = f"{rule[1]}; {', '.join(missing)} is not in its tool list, so it only says it"
+    return Move(move.text, calls, [TOOL_LIST, *move.because]), (rule[0], why)
 
 
 # Rules a better version of an agent was taught. Each of them looks for its own sentence in the role block.

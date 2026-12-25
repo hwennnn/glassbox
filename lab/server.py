@@ -22,7 +22,7 @@ from lab.concepts import CONCEPTS, page
 from lab.heal import breaker
 from lab.lessons import base as lessons
 from lab.policy import approvals
-from lab.supervisor import Supervisor
+from lab.supervisor import DataInUse, Supervisor
 from lab.tools import client
 from lab.web import HttpError, Raw, Request, Router, as_json
 
@@ -79,7 +79,7 @@ def list_sessions(r: Request) -> Any:
 @router.get("/api/sessions/:id")
 def show_session(r: Request) -> Any:
     session = runs.get_session(r.conn, r.params["id"])
-    now = clock.now(r.conn)
+    now = clock.now(r.conn, session.id)
     return {
         **vars(session),
         "runs": [
@@ -151,7 +151,9 @@ def control(r: Request) -> Any:
     if action in ("stop_all", "start_all"):
         # Outside every run, and first of all: from now on nothing is claimed and nothing wakes.
         settings.put(r.conn, "stopped", "1" if action == "stop_all" else "0")
-        words = "Kill switch on: no run, no wake-up, no effect" if action == "stop_all" else "Kill switch off"
+        words = (
+            "Kill switch on: nothing new starts and nothing more is sent" if action == "stop_all" else "Kill switch off"
+        )
         events.emit(r.conn, run.session_id, f"lab.{action}", words, actor="you", status="info")
     elif action in SIGNAL:
         supervisor.signal_worker(run.id, SIGNAL[action])
@@ -219,7 +221,8 @@ def message(r: Request) -> Any:
 def advance(r: Request) -> Any:
     if r.body.get("to") == "next_wake":
         row = r.conn.execute(
-            "SELECT min(wait.wake_at) AS at FROM wait JOIN run ON run.id = wait.run_id"
+            "SELECT min(wait.wake_at + coalesce(json_extract(session.settings_json, '$.clock_behind'), 0)) AS at"
+            " FROM wait JOIN run ON run.id = wait.run_id JOIN session ON session.id = run.session_id"
             " WHERE wait.state = 'open' AND run.state = 'parked'"
         ).fetchone()
         if row["at"] is None:
@@ -252,8 +255,8 @@ def world(r: Request) -> Any:
         "mail": rows["outbox"],
         "texts": rows["text"],
         "orders": rows["orders"],
-        "inbox": [m for m in rows["inbox"] if m["arrives_at"] <= clock.now(r.conn)],
-        "on_the_way": [m for m in rows["inbox"] if m["arrives_at"] > clock.now(r.conn)],
+        "inbox": [m for m in rows["inbox"] if m["arrives_at"] <= clock.now(r.conn, session)],
+        "on_the_way": [m for m in rows["inbox"] if m["arrives_at"] > clock.now(r.conn, session)],
         "documents": rows["document"],
         "suppliers": rows["supplier"],
         "breakers": breaker.states(r.conn, session),
@@ -330,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self, method: str) -> None:
         url = urlsplit(self.path)
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if not self._is_local():
+        if not self._is_local(url.path.startswith("/api/")):
             self._send(as_json({"error": "this app answers this computer only"}, 403))
             return
         if not url.path.startswith("/api/"):
@@ -354,8 +357,11 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    def _is_local(self) -> bool:
-        """A web page elsewhere could point its own name at this address, or post to it. Refuse both."""
+    def _is_local(self, api: bool) -> bool:
+        """A web page elsewhere could point its own name at this address, or post to it. Refuse both. A page on
+        another port of this computer is somebody else too; the browser says so in Sec-Fetch-Site."""
+        if api and self.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
+            return False
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
         origin = self.headers.get("Origin")
         return host in LOCAL and (
@@ -425,7 +431,10 @@ def main() -> None:
         sys.exit(f"Port {port} is taken ({error}). Try ./run --port {port + 1}")
     http.daemon_threads = True
     # A person needs a moment to see that a run is asleep before the clock jumps to its waking.
-    supervisor = Supervisor(jump_after=3.0)
+    try:
+        supervisor = Supervisor(jump_after=3.0)
+    except DataInUse as error:
+        sys.exit(f"Glassbox is running already: {error}. For a second one, set GLASSBOX_DATA to another folder.")
     supervisor.start_services()
     threading.Thread(target=http.serve_forever, daemon=True).start()
 

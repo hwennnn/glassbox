@@ -29,7 +29,7 @@ def ask(ctx: Context, kind: str, tool: str | None, args: Args, shown: str, hours
         ).fetchone()
         if found:
             return found["id"]  # asked before a crash; do not ask twice
-        now = clock.now(ctx.conn)
+        now = clock.now(ctx.conn, ctx.session.id)
         approval_id = new_id(ctx.conn, "A")
         ctx.conn.execute(
             "INSERT INTO approval(id, run_id, op_id, kind, tool, args_hash, args_ref, shown, policy_version,"
@@ -81,7 +81,7 @@ def use(ctx: Context, tool: str, args: Args) -> tuple[bool, str]:
                 changed = [f"{k}: {asked.get(k)} -> {v}" for k, v in args.items() if asked.get(k) != v]
                 why = f"{row['id']} was for something else ({', '.join(changed)})"
                 continue
-            if row["expires_at"] and clock.now(ctx.conn) > row["expires_at"]:
+            if row["expires_at"] and clock.now(ctx.conn, ctx.session.id) > row["expires_at"]:
                 ctx.conn.execute("UPDATE approval SET state = 'expired' WHERE id = ?", (row["id"],))
                 why = f"{row['id']} ran out"
                 continue
@@ -118,7 +118,8 @@ def decide(
             raise ValueError(f"{approval_id} is already {row['state']}")
         if row["args_hash"] != args_hash:
             raise ValueError(f"{approval_id} is for other arguments than the ones you saw")
-        if row["expires_at"] and clock.now(conn) > row["expires_at"]:
+        run = runs.get(conn, row["run_id"])
+        if row["expires_at"] and clock.now(conn, run.session_id) > row["expires_at"]:
             conn.execute("UPDATE approval SET state = 'expired' WHERE id = ?", (approval_id,))
             state = "expired"
         else:
@@ -130,7 +131,6 @@ def decide(
                 "UPDATE approval SET state = ?, decided_by = ?, answer = ? WHERE id = ?",
                 (state, by, answer, approval_id),
             )
-        run = runs.get(conn, row["run_id"])
         words = {
             "approved": f"APPROVED {approval_id}: {row['shown']} The owner said yes to exactly this.",
             "denied": f"REFUSED {approval_id}: {row['shown']} The owner said no.",
@@ -149,7 +149,7 @@ def decide(
             actor=by,
             payload={"id": approval_id, "state": state},
         )
-        if run.state == "needs_you" and not _open(conn, run.id):
+        if run.state == "needs_you" and not waiting(conn, run.id):
             runs.change(conn, run, state="ready", wait_reason=None)
     return {"id": approval_id, "state": state}
 
@@ -159,7 +159,7 @@ def tell(conn: sqlite3.Connection, run_id: str, kind: str, text: str, trust: str
     with tx(conn):
         conn.execute(
             "INSERT INTO inbound(id, run_id, kind, text, trust, at) VALUES (?, ?, ?, ?, ?, ?)",
-            (new_id(conn, "in"), run_id, kind, text, trust, clock.now(conn)),
+            (new_id(conn, "in"), run_id, kind, text, trust, clock.now(conn, runs.get(conn, run_id).session_id)),
         )
 
 
@@ -182,5 +182,6 @@ def outcome_answer(conn: sqlite3.Connection, run_id: str, op_id: str) -> str | N
     return row["state"] if row else None
 
 
-def _open(conn: sqlite3.Connection, run_id: str) -> bool:
+def waiting(conn: sqlite3.Connection, run_id: str) -> bool:
+    """Is a question of this run still open?"""
     return conn.execute("SELECT 1 FROM approval WHERE run_id = ? AND state = 'open'", (run_id,)).fetchone() is not None

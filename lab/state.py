@@ -83,13 +83,15 @@ def apply(state: State, entry: Entry) -> None:
                 pins.from_note(state.pinned, note, entry.event_seq)
             if data["notes"]:
                 state.idle_steps = 0
+        case (_, "paid"):  # money that is gone, whatever became of the answer
+            state.cost += data["cost"]
         case ("model", "result"):
             state.cost += data["cost"]
             state.turns.append(
                 Turn(entry.step, "assistant", "Reply", data["text"], entry.event_seq, "model", calls=data["calls"])
             )
         case ("compact", "result"):
-            state.cost += data["cost"]
+            state.cost += data.get("cost", 0)  # journals from before the phase "paid" have it here
             state.summaries.append(Summary(data["id"], data["up_to_step"], data["text"], entry.event_seq))
         case ("tool", phase):
             state.ops[entry.op_id] = {

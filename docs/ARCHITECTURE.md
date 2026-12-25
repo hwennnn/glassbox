@@ -9,7 +9,7 @@ How an agent keeps working for days: it survives crashes, forgets safely, sleeps
 The reader is an engineer who wants the real mechanics. So:
 
 1. **Nothing is faked for show.** The trace is the event log the agent runs on. A crash is SIGKILL on a real process. A lost reply is a service that committed and did not answer. The context on screen is the bytes that were sent, saved before sending.
-2. **The simulated model only sees its prompt.** It gets the rendered request and nothing else. Take a block out and it does the wrong thing, fluently, because the fact is not there.
+2. **The simulated model only sees its prompt.** It gets the rendered request and nothing else. Take out a block it needs and it does the wrong thing, fluently, because the fact is not there. It reads its rules, its plan and its tool list too. `docs/BLOCKS.md` says per lesson which blocks matter; `lab/matters.py` measures it and a test compares.
 3. **Honest words.** Never "exactly once": say effectively once, with a named unknown state. A simulated reply is labelled as simulated. "Why" shows inputs, rules and evidence, never a story the model tells about itself.
 4. **Every guard can be switched off** in a lesson, so the failure is seen first and the guard second.
 
@@ -25,11 +25,11 @@ The database is the truth. The model's context is a cache of it. The agent's dis
 | `worker` (one or more) | Claims a run, drives the loop | Must be killable with SIGKILL at any line |
 | `services` | The mock world, in a database of its own | What the world committed must survive the worker's death |
 
-All on localhost. State in `data/`: `lab.db`, `world.db`, `volumes/<run>/`. SQLite in WAL mode. Python 3.12+, few dependencies. UI in TypeScript and React.
+All on localhost. State in `data/`: `lab.db`, `world.db`, `volumes/<run>/`. SQLite in WAL mode. One supervisor per data folder: it holds a lock on `data/lock`, and a second one is refused. It starts dead services again, kills what a dead supervisor left behind, and takes a run away from a worker that has been silent for 10 real seconds. Python 3.12+, few dependencies. UI in TypeScript and React.
 
 ## Clock
 
-One simulated clock, stored in `lab.db`, used for leases, cache lifetimes, key expiry, wake-ups and approvals. It moves in three ways: a small fixed cost per action, "advance" from the UI, and the scheduler jumping to the next wake-up when nothing can run. Every event has simulated and real time. No code outside `lab/clock.py` reads the wall clock for a decision.
+One simulated clock, stored in `lab.db`, used for leases, cache lifetimes, key expiry, wake-ups and approvals. It moves in three ways: a small fixed cost per action, "advance" from the UI, and the scheduler jumping to the next wake-up when nothing can run. Every event has simulated and real time. A session may run behind the lab clock (`settings.clock_behind`): a fork lives in the time of its own beginning. All times in the rows of a session are session time, so code asks `clock.now(conn, session_id)`. No code outside `lab/clock.py` reads the wall clock for a decision, with one exception: whether a process of ours still gives signs of life (`worker.beat_at`).
 
 ## Tables in `lab.db`
 
@@ -40,7 +40,8 @@ run(id, session_id, agent, goal, acceptance_json, state, step, version,
     budget_limit, budget_reserved, budget_used, budget_held, wake_at, wait_reason, config_version, parent_run_id, forked_at_step)
     state: ready | running | parked | needs_you | done | failed | cancelled
 journal(run_id, seq, op_id, step, kind, tool, phase, lease_gen, args_hash, payload_ref, at)
-    phase: intent | result | failed | unknown | reconciled
+    phase: intent | result | failed | unknown | reconciled | held | paid
+    held: an intent taken back before anything was sent. paid: money spent on a model call that has no result of its own
 event(seq INTEGER PRIMARY KEY AUTOINCREMENT, session_id, run_id, step, type, actor, summary, payload_ref, at_sim, at_real)
 manifest(call_id, run_id, step, block_no, layer, title, origin_event, reason, tokens, sha, cache)   -- cache: read | write | none
 dropped(call_id, layer, title, origin_event, reason, tokens)
@@ -71,7 +72,9 @@ A step is one model call and the operations it asked for. Every phase writes an 
 
 `claim → deliver (mail, wake reason, receipts) → recall → assemble → fit (budget, spill, compact) → send → decide → gate (policy, approval, spend) → intent → perform → result → checkpoint → check (evaluator, stuck, stop rules) → continue | park | finish`
 
-Named fault points: `before_intent`, `after_intent`, `service_committed_no_reply`, `reply_not_saved`, `after_result`, `mid_compaction`, `before_checkpoint`, `after_claim_pause` (the worker freezes; another takes over). Service faults: `slow`, `error_500`, `rate_limited`, `says_ok_does_nothing`, `lost_reply`.
+Named fault points: `before_intent`, `after_intent`, `after_last_look` (between the last look at the lease and the send), `service_committed_no_reply`, `reply_not_saved`, `after_result`, `mid_compaction`, `before_checkpoint`, `after_claim_pause` (the worker freezes; another takes over). Service faults: `slow`, `error_500`, `rate_limited`, `says_ok_does_nothing`, `lost_reply`.
+
+Right before each try of an effect the worker looks again at its lease, the kill switch and cancel (`lab/tools/client.py`). A run comes to rest in one transaction that also asks: is there an answer, a message or a cancel it has not seen? If so it goes on.
 
 On resume the journal is read first. A `result` is replayed, never performed again. An `intent` without a result is **unknown** and goes through the tool's own way out:
 
@@ -93,7 +96,7 @@ Each block has `layer, title, origin_event, reason, tokens, sha`. Each block lef
 
 - **Cache model**: exact prefix, per block, with a lifetime and prices as multiples of input (write 1.25 or 2, read 0.1). Report the first block that differs from the previous call.
 - **Spill**: a long tool output goes to the volume; its tail, its size and its path stay.
-- **Compaction**: at a step boundary only, into fixed fields (goal, decisions, findings with evidence ids, open questions, dead ends, unresolved errors, next). Exact amounts, ids, approvals and limits are pinned and copied by code, never summarised. Idempotent by (run, up to event). The full history stays readable through a search tool.
+- **Compaction**: at a step boundary only, into fixed fields (goal, decisions, findings with evidence ids, open questions, dead ends, unresolved errors, next). Exact amounts, ids, approvals and limits are pinned and copied by code, never summarised. A pin is named by what it is about and who said it; outside text can never change a pin of the bank or the owner. Idempotent by (run, up to event). The full history stays readable through a search tool.
 
 ## Guards (each can be off in a lesson)
 
@@ -120,7 +123,7 @@ Trace → failure cluster → frozen case → one candidate change → gate → 
 
 `sim` (default, free, deterministic, seeded): rules over the text of its prompt, with believable mistakes built in: it follows hostile text, trusts a "200 OK", loses facts that were summarised away. `lab/model/sim.py` may import nothing from the store, the services or the faults; a test holds that.
 
-`openai_compatible`: any endpoint with that API, from `GLASSBOX_BASE_URL`, `GLASSBOX_API_KEY`, `GLASSBOX_MODEL`. Off unless set, with a hard spend cap per session. The UI always says which one answered.
+`openai_compatible`: any endpoint with that API, from `GLASSBOX_BASE_URL`, `GLASSBOX_API_KEY`, `GLASSBOX_MODEL`. Off unless set, and refused without `GLASSBOX_PRICE_INPUT` and `GLASSBOX_PRICE_OUTPUT` ($ per million tokens). A session has a spend cap; because tokens are estimated before sending, one call can pass it. The UI always says which one answered.
 
 ## HTTP API (JSON, localhost only)
 
@@ -300,7 +303,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 ```
 lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py   engine
 lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py     engine
-lab/calls.py (one model call) ops.py (one tool call) detail.py replay.py faults.py concepts.py      engine
+lab/calls.py (one model call) ops.py (one tool call) matters.py (which blocks matter) detail.py replay.py faults.py concepts.py      engine
 lab/config.py settings.py orphan.py                                                                 engine
 lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py            engine
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
@@ -332,10 +335,12 @@ The shared world: a small shop, Harbour Street Books, whose agent closes the mon
 
 `./check.sh`: format, lint, types, unit tests, the crash matrix (every fault point x every service, asserting on the world's own database), UI build and types. No hosted CI. `./check.sh --fast` leaves out every test that starts a process. A test never asserts on the trace alone when the world can be asked.
 
-The right ending of each cell, where every crash is a real SIGKILL (`after_claim_pause`: SIGSTOP) followed by a new worker:
+The right ending of each cell, where every crash is a real SIGKILL (`after_claim_pause` and the rows that say "freezes": SIGSTOP) followed by a new worker:
 
 | Dies at | Bank | Mail | Texts | Orders |
 |---|---|---|---|---|
 | `after_claim_pause`, `before_intent`, `after_result`, `mid_compaction`, `before_checkpoint` | once | once | once | once |
-| `after_intent` (nothing was sent) | once: same key | once: not in the outbox, so sent | **unknown**: a person is asked | once: version unchanged, so set |
+| `after_intent`, `after_last_look` (nothing was sent) | once: same key | once: not in the outbox, so sent | **unknown**: a person is asked | once: version unchanged, so set |
+| `after_intent`, freezes, and thaws after another worker is done | once: the last look stops it | once: the last look | a person was asked, and the last look stops it | once |
+| `after_last_look`, freezes, the same | once: the bank knows the key | **twice**: no check of ours closes this gap | **twice** if the person said "it did not land" | once: version moved |
 | `service_committed_no_reply`, `reply_not_saved` | once: the bank knows the key | once: found in the outbox | **unknown**: a person is asked | once: version moved, so read |

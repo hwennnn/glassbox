@@ -65,7 +65,7 @@ def append(
             status=status,
             payload={"op_id": op_id, "phase": phase, **payload},
         )
-        now = clock.now(conn)
+        now = clock.now(conn, run.session_id)
         conn.execute(
             "INSERT INTO journal(run_id, seq, op_id, step, kind, tool, phase, lease_gen, args_hash, payload_ref,"
             " event_seq, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

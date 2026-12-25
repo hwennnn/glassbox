@@ -37,6 +37,7 @@ class View:
     def __init__(self, request: dict[str, Any]):
         self.seed = request.get("seed", 0)
         self.noise = request.get("noise", 0.0)
+        self.tools = {tool["function"]["name"] for tool in request.get("tools") or []}
         # Block 1 is the tool list, so the first message is block 2, as in the manifest.
         self.texts: list[tuple[int, str, str]] = []
         self.calls: list[Call] = []

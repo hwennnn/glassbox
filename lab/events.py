@@ -25,11 +25,12 @@ def emit(
 ) -> int:
     """Append one event and return its number. status: ok | fail | skipped | unknown | info."""
     with tx(conn):
+        now, wall = clock.now(conn, session_id), clock.real_now()
         ref = blobs.put_json(conn, payload) if payload is not None else None
         cursor = conn.execute(
             "INSERT INTO event(session_id, run_id, step, type, actor, status, summary, payload_ref, at_sim, at_real)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (session_id, run_id, step, type, actor, status, summary, ref, clock.now(conn), clock.real_now()),
+            (session_id, run_id, step, type, actor, status, summary, ref, now, wall),
         )
     assert cursor.lastrowid is not None
     return cursor.lastrowid

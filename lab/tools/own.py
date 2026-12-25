@@ -32,7 +32,12 @@ def plan_set(ctx: Context, args: Args) -> Result:
     return Result("Plan saved.", {"plan": args["items"]})
 
 
+LONGEST_WAIT = 24 * 366
+
+
 def wait(ctx: Context, args: Args) -> Result:
+    if not 0 <= args["hours"] <= LONGEST_WAIT:
+        raise ValueError(f"hours must be between 0 and {LONGEST_WAIT}")
     who = f"a mail from {args['mail_from']}" if args["mail_from"] else "the time to come"
     return Result(
         f"WAITING for {who}, at most {args['hours']} hours.",

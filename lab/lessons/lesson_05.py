@@ -21,6 +21,7 @@ LESSON = Lesson(
         "With pinned facts the sentence stands in the prompt word for word, copied by code.",
         "The long courier log is on the disk; its end and its path are in the context.",
         "The third variant shows what the log costs when it stays in.",
+        "Run step 7 again without the pinned facts, and later without the summary. Each holds something else.",
     ),
     concepts=("compaction", "pins", "spill"),
     variants=(

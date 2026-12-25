@@ -15,7 +15,7 @@ You need [uv](https://docs.astral.sh/uv/). For the app in the browser you need n
 ./run --port 4800
 ```
 
-The first start builds the app. Ctrl-C stops everything. All data is in `data/`; delete that folder to start from nothing.
+The first start builds the app. Ctrl-C stops everything. All data is in `data/`; delete that folder to start from nothing. One app at a time can use it: a second one on the same folder is refused.
 
 ## Run a lesson without the browser
 
@@ -24,6 +24,7 @@ uv run python -m lab.lessons              # the list
 uv run python -m lab.lessons run 3        # lesson 3, all variants
 uv run python -m lab.lessons run 3 1      # only the first: the one that goes wrong
 uv run python -m lab.lessons run 3 1 --full   # with every phase
+uv run python -m lab.lessons blocks 5     # which blocks of the prompt matter, step by step
 ```
 
 It starts the same processes and the same faults as the app, prints a trace, and ends with what the world says: the real rows in the bank and in the outbox. It uses a folder of its own and removes it.
@@ -42,9 +43,9 @@ Start with [docs/README.md](docs/README.md). [One step](docs/ONE-STEP.md) follow
 | A lost answer: the service did the work and never replied | Prices, token counts (an estimate) and the prompt cache |
 | The checks, which read the services' own database | A disk "snapshot": a copy of files, not of a machine |
 
-The simulated model sees its prompt and nothing else. Take a block out, and it does the wrong thing with full confidence, because the fact is not there. It also has weak spots on purpose: it obeys hostile text, and it believes a "200 OK".
+The simulated model sees its prompt and nothing else. Take out a block it needs, and it does the wrong thing with full confidence, because the fact is not there. Not every block matters at every step: [which blocks matter](docs/BLOCKS.md). It also has weak spots on purpose: it obeys hostile text, and it believes a "200 OK".
 
-You can use a real model with any endpoint that speaks the common chat API: set `GLASSBOX_BASE_URL`, `GLASSBOX_MODEL` and, if needed, `GLASSBOX_API_KEY`. It is off unless you set these. `GLASSBOX_SPEND_CAP` stops a session at that cost (1.00 if you do not set it). It counts with the made-up prices in `lab/config.py`, so put the real ones there first. The lessons are tested with the simulated model only.
+You can use a real model with any endpoint that speaks the common chat API: set `GLASSBOX_BASE_URL`, `GLASSBOX_MODEL` and, if needed, `GLASSBOX_API_KEY`. It is off unless you set these. You must also give its prices, in dollars per million tokens: `GLASSBOX_PRICE_INPUT` and `GLASSBOX_PRICE_OUTPUT`. Without them no live session starts. `GLASSBOX_SPEND_CAP` stops a session at that cost (1.00 if you do not set it). The size of a prompt is estimated before it is sent, so one call can go over the cap; the next one is refused. The lessons are tested with the simulated model only.
 
 ## Check it
 
@@ -53,6 +54,6 @@ You can use a real model with any endpoint that speaks the common chat API: set 
 ./check.sh --fast     # without the tests that start processes
 ```
 
-The crash tests kill real workers at every named point, for every service, and then look at the world's database.
+The crash tests kill or freeze real workers at every named point, for every service, and then look at the world's database.
 
 The design, the tables and the API are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -34,6 +34,7 @@ LESSON = Lesson(
         "INV-205 is over £400, so the run stops and holds no process until you say yes.",
         "It sleeps twice: for the supplier's answer, and until Monday.",
         "Watch the summary appear when the window fills up, and what stays pinned beside it.",
+        "Run step 20 again without the plan: the late order and the report are forgotten.",
     ),
     concepts=("step", "context", "journal", "approval", "park"),
     variants=(Variant("Everything on", expect="Six invoices paid once, one order updated, one report on Monday."),),

@@ -1,13 +1,14 @@
 """How an agent behaves, as data. Defaults here, a version on top, then what a lesson sets.
 
 A run keeps the config version it started with. A better agent is a new version, never an edit.
-Prices are made up, but the ratios between them are the usual ones.
+Prices are made up, but the ratios between them are the usual ones. A live model has the prices its owner set.
 """
 
 import json
 import sqlite3
 from typing import Any
 
+from lab import model
 from lab.runs import Run, Session
 
 DEFAULTS: dict[str, Any] = {
@@ -55,4 +56,5 @@ DEFAULTS: dict[str, Any] = {
 def load(conn: sqlite3.Connection, session: Session, run: Run) -> dict[str, Any]:
     row = conn.execute("SELECT body_json FROM config WHERE version = ?", (run.config_version,)).fetchone()
     version = json.loads(row["body_json"]) if row else {}
-    return {**DEFAULTS, **version, **session.settings, **run.settings}
+    prices = model.live_prices() if model.mode(session.model) == "live" else {}
+    return {**DEFAULTS, **version, **session.settings, **run.settings, **prices}

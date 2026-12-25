@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any
 
-from lab import runs
+from lab import clock, runs
 from lab.bot import chat, items, mailbox, workers
 from lab.bot.ctx import Ctx, Refused
 from lab.memory import tidy_run
@@ -166,21 +166,24 @@ def next_moments(conn: sqlite3.Connection) -> list[float]:
 
     Repeating timers are left out. They never end, so a clock that jumps to them would run away.
     """
-    moments: list[float | None] = []
+    moments: list[float] = []
     for row in conn.execute("SELECT DISTINCT session_id FROM chat").fetchall():
         ctx = Ctx(conn, runs.get_session(conn, row["session_id"]))
+        own: list[float | None] = []
         for one in ctx.rows("SELECT agent, run_id FROM chat WHERE session_id=?", ctx.session_id):
             run = runs.get(conn, one["run_id"])
             if run.state == "parked" and run.pause_mode != "paused":
-                moments.append(mailbox.wakes_at(ctx, one["agent"]))
+                own.append(mailbox.wakes_at(ctx, one["agent"]))
         if ctx.session.settings.get("auto_jump", True):
-            moments += [
+            own += [
                 one["next_at"]
                 for one in ctx.rows(
                     "SELECT next_at FROM \"trigger\" WHERE session_id=? AND state='on' AND kind='once'", ctx.session_id
                 )
             ]
-    return [moment for moment in moments if moment is not None]
+        # In the time of the lab, which is not the time of a session that began as a fork.
+        moments += [moment + clock.behind(conn, ctx.session_id) for moment in own if moment is not None]
+    return moments
 
 
 def _outside_mail(ctx: Ctx) -> None:

@@ -29,7 +29,7 @@ A call can end in three ways, not two: done, not done, and **unknown**. No answe
 - **Bank, within a day.** It remembers keys for 24 simulated hours. Send the same key again and you get the first answer back.
 - **Bank, later.** Look the payment up by its reference first.
 - **Mail.** No keys, but the outbox can be searched.
-- **Texts.** No key and no search. Nobody can know. Ask a person.
+- **Texts.** No key and no search. Nobody can know. Ask a person. If you say "it landed", the tool itself writes the result, in the same words as a normal success. So the agent cannot take your yes for something weaker, and send again.
 
 The key must name the thing you want, not the try:
 
@@ -45,7 +45,7 @@ And its age matters:
 <!-- code lab/tools/bank.py settle_unknown -->
 ```python
 first_try = min(entry.at for entry in journal.of(ctx.conn, ctx.run.id, ctx.op_id))
-key_forgotten = clock.now(ctx.conn) - first_try >= KEY_LIFE
+key_forgotten = clock.now(ctx.conn, ctx.session.id) - first_try >= KEY_LIFE
 if key_forgotten and ctx.session.on("idempotency_keys"):
     found = _lookup(ctx, args)
     if found is not None:
@@ -63,7 +63,7 @@ The bank also compares the arguments. The same key with another amount is refuse
 
 ## What this does not solve
 
-- "Not found" proves nothing if the first request is still on its way. Our bank handles a request at once. With a slow one, wait out its longest delay before you believe it.
+- "Not found" proves nothing if the first request is still on its way, or if a frozen worker can still send it ([lesson 4](04-two-workers-one-job.md)). Our bank handles a request at once. With a slow one, wait out its longest delay before you believe it.
 - A person can be wrong about the text, too.
 - What you get is *effectively once*: maybe tried twice, with one effect. No key gives you more than that.
 

@@ -21,7 +21,7 @@ Trust the copy alone, and the ledger says that two payments were never made. The
 
 ## How it works
 
-**Sleeping is a row in a table.** The worker writes down what it waits for and until when, puts the disk away, and exits. No process, no timer in memory, no tokens. The scheduler looks for rows whose moment has come:
+**Sleeping is a row in a table.** The worker copies the disk, writes down that it is asleep, and only then puts the disk away. A crash in between loses nothing. Then it saves what it waits for and until when, and exits. No process, no timer in memory, no tokens. The scheduler looks for rows whose moment has come:
 
 <!-- code lab/scheduler.py wake_due -->
 ```python

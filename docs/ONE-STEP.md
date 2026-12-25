@@ -10,8 +10,8 @@ r1 step 10  Fri 27 Mar 08:00:36
     deliver            Nothing new
     recall             0 memories, 0 pieces of history
     assemble           33 blocks: 1 tools, 1 rules, 27 turn, 1 plan, 1 pinned, 1 budget, 1 task. 1 left out
-    fit                3538 of 5300 tokens; 500 kept free for the answer
-    send               sim: 3538 tokens sent, $0.0208 set aside
+    fit                3546 of 5300 tokens; 500 kept free for the answer
+    send               sim: 3546 tokens sent, $0.0208 set aside
     decide             INV-201 from Dockside Paper is due, so I pay £240.00. It asks for: bank_pay
     gate               bank_pay: allow, because GB11DOCK0001 is Dockside Paper's account in our register
     intent             About to call bank_pay
@@ -61,7 +61,7 @@ sequenceDiagram
 | decide | `lab/calls.py` | Read the answer | text, calls, real cost |
 | gate | `lab/policy/permissions.py` | Allow, ask or deny, with facts of its own | each rule that was looked at |
 | intent | `lab/ops.py` | "I am about to do this" | the operation and its arguments |
-| perform | `lab/heal/attempts.py`, `lab/tools/bank.py` | The call, with retries and a key | nothing: this is the gap |
+| perform | `lab/tools/client.py`, `lab/heal/attempts.py` | Before each try, one last look: is the run still ours, is the kill switch on, was cancel asked? Then the call, with retries and a key | nothing: this is the gap |
 | result | `lab/ops.py` | What came back | the result; a long one goes to disk |
 | checkpoint | `lab/loop.py`, `lab/volume.py` | A copy of the state; at every fifth step, of the disk too | state and its hash |
 | check | `lab/heal/evaluator.py`, `lab/heal/stuck.py` | Is a rule broken? Is anything new? Is it done? | verdict, next step, next state |
@@ -75,7 +75,7 @@ Everything on our side is written in transactions. The payment is not on our sid
 if self.ctx.session.on("journal"):
     self._write("intent", {"args": self.args}, "phase.intent", f"About to call {self.name}")
 self._point("after_intent")
-result = attempts.run(self.ctx, self.tool, self._perform, self.cfg)
+result = self._try()
 ```
 
 What the next worker finds, and does:
@@ -102,11 +102,12 @@ if fenced:
     keys += [run.version, run.lease_gen]  # type: ignore[list-item]
 ```
 
-Zero rows changed means that somebody else owns the run. The worker stops, and writes nothing more ([lesson 4](lessons/04-two-workers-one-job.md)).
+Zero rows changed means that somebody else owns the run. The worker stops, and leaves one line in the trace (that it was late) and nothing else ([lesson 4](lessons/04-two-workers-one-job.md)).
 
 ## Check it yourself
 
 - Kill the worker in the middle of step 10. The step goes on in another process, and the bank has one payment.
 - Press *Next phase* and watch the step fill up, one phase at a time.
 - Ask for a replay (`POST /api/runs/r1/replay`). It folds the journal again, builds every prompt again, and compares them with the saved bytes. It calls no model and no service.
-- `tests/test_crash_matrix.py` kills a worker at every named point, for every service.
+- `tests/test_crash_matrix.py` kills a worker at every named point, for every service, and freezes it at the ones where a late worker could still send.
+- Take a block out of the prompt and run on from there. [Which blocks matter](BLOCKS.md) says where to try.

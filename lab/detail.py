@@ -17,8 +17,8 @@ def run_page(conn: sqlite3.Connection, run_id: str) -> Row:
     steps = steps_of(conn, run_id)
     if run.parent_run_id and run.forked_at_step:
         # A fork begins in the middle. The steps before it belong to its parent, and say so.
-        before = [s for s in steps_of(conn, run.parent_run_id) if s["step"] < run.forked_at_step]
-        steps = [{**s, "inherited_from": run.parent_run_id} for s in before] + steps
+        before = [s for s in run_page(conn, run.parent_run_id)["steps"] if s["step"] < run.forked_at_step]
+        steps = [{"inherited_from": run.parent_run_id, **s} for s in before] + steps
     worker = conn.execute("SELECT * FROM worker WHERE run_id = ? ORDER BY rowid DESC LIMIT 1", (run_id,)).fetchone()
     return {
         **{k: v for k, v in vars(run).items() if not k.endswith("_json")},

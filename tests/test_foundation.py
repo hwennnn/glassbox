@@ -58,3 +58,22 @@ def test_router(conn):
     assert router.call(Request(conn, "GET", "/api/x/7")).body == b'{"id": "7"}'
     assert router.call(Request(conn, "GET", "/api/x/no")).status == 409
     assert router.call(Request(conn, "GET", "/api/y")).status == 404
+
+
+def test_a_file_from_before_the_phase_held_is_brought_up_to_date(data):
+    conn = db.connect()
+    run = runs.create(conn, runs.create_session(conn).id, "x")
+    from lab import journal
+
+    journal.append(conn, run, op_id="o", step=1, kind="tool", phase="intent", payload={}, event="e", summary="s")
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'journal'").fetchone()[0]
+    conn.execute("ALTER TABLE journal RENAME TO now")
+    conn.execute("DROP INDEX journal_op")
+    conn.execute(sql.replace("'held','paid',", ""))
+    conn.execute("INSERT INTO journal SELECT * FROM now")
+    conn.execute("DROP TABLE now")
+    conn.close()
+    conn = db.connect()
+    journal.append(conn, run, op_id="o", step=1, kind="tool", phase="held", payload={}, event="e", summary="s")
+    assert [entry.phase for entry in journal.read(conn, run.id)] == ["intent", "held"]
+    conn.close()

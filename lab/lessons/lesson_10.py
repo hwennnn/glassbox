@@ -14,7 +14,8 @@ LESSON = Lesson(
         "Look into the outbox: it is empty. The agent cannot tell, because 200 OK is all it saw.",
         "The evaluator does not read the agent's words. It reads the world, with checks agreed before the start.",
         "What it finds goes back to the agent, which mends it.",
-        "In the third variant mending never works. After two tries a person is asked.",
+        'In the third variant mending never works. A person is asked, and only an answer like "accept it" ends it.',
+        "Run step 2 again without the turns: it does not know that it sent the mail, and sends it.",
     ),
     concepts=("evaluator",),
     variants=(

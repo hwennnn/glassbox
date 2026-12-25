@@ -64,7 +64,7 @@ class ModelCall:
             goal=run.goal,
             rules=f"{rules}\n{cfg['extra_rules']}".strip(),
             tools=[tool.schema() for tool in self.agent.tools],
-            now=clock.now(self.conn),
+            now=clock.now(self.conn, self.session.id),
             money_left=round(fresh.fetchone()["left"], 4),
             max_steps=cfg["max_steps"],
             recalled=[asdict(note) for note in recalled.chosen],
@@ -120,7 +120,7 @@ class ModelCall:
         row = compact.saved(self.conn, self.run.id, up_to_event)
         if row is None:
             self.say("compact", f"Asking for a summary of steps up to {up_to}, because {reason}")
-            reply, cost = self._send_summary(request, parts)
+            call_id, reply = self._send_summary(op_id, request, parts)
             bad = compact.problems(reply)
             if bad:
                 self.say("compact", f"Summary refused, fields missing: {', '.join(bad)}. Old context kept", "fail")
@@ -130,7 +130,8 @@ class ModelCall:
             )
             with tx(self.conn):
                 summary_id = new_id(self.conn, "c")
-                payload = {"id": summary_id, "up_to_step": up_to, "text": reply, "cost": cost, "reason": reason}
+                payload = {"id": summary_id, "up_to_step": up_to, "text": reply, "reason": reason}
+                payload |= {"call_id": call_id, "seed": parts.seed}  # enough to build the request again
                 entry = self._journal(
                     op_id, "compact", "result", payload, "phase.compact", f"Summary {summary_id} saved"
                 )
@@ -145,7 +146,7 @@ class ModelCall:
                         blobs.hash_of(request),
                         blobs.put(self.conn, reply),
                         before.tokens,
-                        clock.now(self.conn),
+                        clock.now(self.conn, self.session.id),
                     ),
                 )
                 again = [asdict(note) for note in self.agent.compacted(self.conn, self.session, self.run)]
@@ -170,28 +171,34 @@ class ModelCall:
         self.say("compact", words, "fail" if lost else "ok", {"missing": lost})
         return built
 
-    def _send_summary(self, request: str, parts: Parts) -> tuple[str, float]:
+    def _send_summary(self, op_id: str, request: str, parts: Parts) -> tuple[str, str]:
         """A call like any other: it costs money, and that money is set aside first."""
         tokens = count(request)
         worst = cache.price(self.cfg, plain=tokens, written=0, cached=0, output=600)
         self._settle_lost_summary()
-        budget.reserve(self.conn, self.session, self.run, worst)
-        call_id = new_id(self.conn, "m")
-        self._save_request(call_id, "compact", request, tokens, None)
+        with tx(self.conn):  # together: money that is set aside with no call to show for it would never come back
+            budget.reserve(self.conn, self.session, self.run, worst)
+            call_id = new_id(self.conn, "m")
+            self._save_request(call_id, "compact", request, tokens, None)
         reply = model.complete(self.session.model, request)
+        self._still_ours()
         output = reply.tokens_output or count(reply.text)
         cost = cache.price(self.cfg, plain=reply.tokens_input or tokens, written=0, cached=0, output=output)
         clock.advance(self.conn, 6)
         with tx(self.conn):
             budget.settle(self.conn, self.session, self.run, worst, cost)
             self._save_reply(call_id, reply, tokens, 0, 0, output, cost)
-        return reply.text, cost
+            # Written now and not with the summary: a worker that dies in between has spent the money all the same.
+            self._journal(
+                op_id, "compact", "paid", {"cost": cost, "call_id": call_id}, "phase.compact", f"It cost ${cost:.4f}"
+            )
+        return call_id, reply.text
 
     # --- send ---
 
     def send(self, parts: Parts, built: Assembled) -> Entry:
         """The exact bytes are saved before they leave. After a crash we know what was asked, if not the answer."""
-        op_id, now = f"{self.run.id}:{self.run.step}:model", clock.now(self.conn)
+        op_id, now = f"{self.run.id}:{self.run.step}:model", clock.now(self.conn, self.session.id)
         before = self._last_manifest()
         plan = cache.plan(self.conn, self.session.id, built.blocks, before, self.cfg, now)
         worst = cache.price(self.cfg, plain=0, written=built.tokens, cached=0, output=self.cfg["reserved_output"])
@@ -207,6 +214,7 @@ class ModelCall:
             words = f"{self.session.model}: {built.tokens} tokens sent, ${worst:.4f} set aside"
             self._journal(op_id, "model", "intent", payload, "phase.send", words)
         reply = model.complete(self.session.model, built.request)
+        self._still_ours()
         if self.cfg["model_ms"]:
             clock.pause(self.cfg["model_ms"])
         output = reply.tokens_output or count(reply.text + blobs.canonical(reply.calls))
@@ -219,7 +227,9 @@ class ModelCall:
         with tx(self.conn):
             budget.settle(self.conn, self.session, self.run, worst, cost)
             self._save_reply(call_id, reply, plain, cached, written, output, cost)
-            cache.keep(self.conn, self.session.id, plan, self.cfg["cache_seconds"], clock.now(self.conn))
+            cache.keep(
+                self.conn, self.session.id, plan, self.cfg["cache_seconds"], clock.now(self.conn, self.session.id)
+            )
             calls = [{"id": f"{self.run.id}:{self.run.step}:{i}", **call} for i, call in enumerate(reply.calls)]
             payload = {
                 "call_id": call_id,
@@ -234,6 +244,12 @@ class ModelCall:
                 op_id, "model", "result", payload, "phase.decide", f"{reply.text} It asks for: {names}"
             )
 
+    def _still_ours(self) -> None:
+        """Did we lose the run while the model was thinking? Then the next worker has already counted this call, at
+        its worst case. Counting it again, or moving everybody's clock, is not for us."""
+        if self.fenced:
+            journal.check_lease(self.conn, self.run)
+
     def _settle_lost_call(self, op_id: str) -> None:
         """An earlier worker sent this and died. Asking again changes nothing in the world, but it was billed."""
         for entry in journal.of(self.conn, self.run.id, op_id):
@@ -241,13 +257,7 @@ class ModelCall:
                 "SELECT cost FROM model_call WHERE call_id = ?", (entry.payload["call_id"],)
             ).fetchone()
             if entry.phase == "intent" and call["cost"] is None:
-                worst = entry.payload["worst"]
-                with tx(self.conn):
-                    budget.settle(self.conn, self.session, self.run, worst, worst)
-                    self.conn.execute(
-                        "UPDATE model_call SET cost = ? WHERE call_id = ?", (worst, entry.payload["call_id"])
-                    )
-                self.say("send", f"An earlier call never came back. Counted at its worst case, ${worst:.4f}", "unknown")
+                self._count_as_lost(op_id, "model", entry.payload["call_id"], entry.payload["worst"])
 
     def _settle_lost_summary(self) -> None:
         """The same for a summary that an earlier worker asked for and did not live to read."""
@@ -257,9 +267,16 @@ class ModelCall:
         ).fetchall()
         for row in lost:
             worst = cache.price(self.cfg, plain=row["estimate"], written=0, cached=0, output=600)
-            with tx(self.conn):
-                budget.settle(self.conn, self.session, self.run, worst, worst)
-                self.conn.execute("UPDATE model_call SET cost = ? WHERE call_id = ?", (worst, row["call_id"]))
+            self._count_as_lost(f"{self.run.id}:{self.run.step}:compact", "compact", row["call_id"], worst)
+
+    def _count_as_lost(self, op_id: str, kind: str, call_id: str, worst: float) -> None:
+        words = f"An earlier call never came back. Counted at its worst case, ${worst:.4f}"
+        with tx(self.conn):
+            budget.settle(self.conn, self.session, self.run, worst, worst)
+            self.conn.execute("UPDATE model_call SET cost = ? WHERE call_id = ?", (worst, call_id))
+            given = {"cost": worst, "call_id": call_id, "why": "no answer"}
+            entry = self._journal(op_id, kind, "paid", given, "phase.send", words, "unknown")
+        apply(self.state, entry)
 
     # --- writing it down ---
 
@@ -296,7 +313,7 @@ class ModelCall:
                 self.cfg["window"],
                 self.cfg["reserved_output"],
                 tokens,
-                clock.now(self.conn),
+                clock.now(self.conn, self.session.id),
             ),
         )
 
@@ -334,7 +351,9 @@ class ModelCall:
             (blobs.put(self.conn, reply.raw, "application/json"), plain, cached, written, output, cost, call_id),
         )
 
-    def _journal(self, op_id: str, kind: str, phase: str, payload: dict[str, Any], event: str, words: str) -> Entry:
+    def _journal(
+        self, op_id: str, kind: str, phase: str, payload: dict[str, Any], event: str, words: str, status: str = "ok"
+    ) -> Entry:
         return journal.append(
             self.conn,
             self.run,
@@ -345,5 +364,6 @@ class ModelCall:
             payload=payload,
             event=event,
             summary=words,
+            status=status,
             fenced=self.fenced,
         )

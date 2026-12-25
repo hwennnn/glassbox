@@ -86,6 +86,14 @@ def swap_again(ctx: Context, args: Args) -> Result | None:
     return _order(reply.body, changed=True) if ours else again
 
 
+def swap_landed(ctx: Context, args: Args) -> Result:
+    """The person says it was changed. The order itself can be read, so the facts come from there if it answers."""
+    reply = call(ctx, "orders", "get", {"order_id": args["order_id"]})
+    if reply.ok:
+        return _order(reply.body, changed=True)
+    return Result(f"200 OK. ORDER {args['order_id']} updated.")
+
+
 def _order(order: dict, changed: bool = False) -> Result:
     line = f"ORDER {order['id']} | {order['title']} | {order['supplier']} | {order['status']}"
     line += f" | version {order['version']}"
@@ -111,5 +119,6 @@ TOOLS = [
         set_order,
         "orders",
         reconcile=swap_again,
+        landed=swap_landed,
     ),
 ]

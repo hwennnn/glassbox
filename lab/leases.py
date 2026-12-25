@@ -13,13 +13,17 @@ from lab.db import tx
 from lab.runs import Run
 
 
+def expired(conn: sqlite3.Connection, run: Run) -> bool:
+    return run.state == "running" and (run.lease_expires_at or 0) <= clock.now(conn, run.session_id)
+
+
 def claim(conn: sqlite3.Connection, run_id: str, owner: str, seconds: float) -> Run | None:
     """Take the run if it is ready, or if the lease of its last owner ran out. None: not ours."""
     with tx(conn):
         run = runs.get(conn, run_id)
-        now = clock.now(conn)
-        expired = run.state == "running" and (run.lease_expires_at or 0) <= now
-        if settings.stopped(conn) or not (run.state == "ready" or expired):
+        now = clock.now(conn, run.session_id)
+        takeover = expired(conn, run)
+        if settings.stopped(conn) or not (run.state == "ready" or takeover):
             return None
         taken = runs.change(
             conn,
@@ -31,7 +35,7 @@ def claim(conn: sqlite3.Connection, run_id: str, owner: str, seconds: float) -> 
             wake_at=None,
             wait_reason=None,
         )
-        how = f"took over from {run.lease_owner}, whose lease ran out" if expired else "claimed the run"
+        how = f"took over from {run.lease_owner}, whose lease ran out" if takeover else "claimed the run"
         events.emit(
             conn,
             run.session_id,
@@ -39,7 +43,7 @@ def claim(conn: sqlite3.Connection, run_id: str, owner: str, seconds: float) -> 
             f"{owner} {how}. Lease {taken.lease_gen}",
             run_id=run_id,
             step=run.step,
-            payload={"owner": owner, "before": run.lease_owner, "lease_gen": taken.lease_gen, "takeover": expired},
+            payload={"owner": owner, "before": run.lease_owner, "lease_gen": taken.lease_gen, "takeover": takeover},
         )
     return taken
 
@@ -48,7 +52,7 @@ def renew(conn: sqlite3.Connection, run: Run, seconds: float) -> bool:
     """Not a change of state, so the version stays. False: the lease is no longer ours."""
     cursor = conn.execute(
         "UPDATE run SET lease_expires_at = ? WHERE id = ? AND lease_gen = ? AND state = 'running'",
-        (clock.now(conn) + seconds, run.id, run.lease_gen),
+        (clock.now(conn, run.session_id) + seconds, run.id, run.lease_gen),
     )
     return cursor.rowcount == 1
 
@@ -74,4 +78,7 @@ class Heartbeat:
         while not self._stop.wait(0.05):
             if not renew(conn, self.run, self.seconds):
                 break  # someone else has it; our next write will be refused
+            # A lease ends by the simulated clock, which stands still while a worker is busy. So a process that hangs
+            # would never be found out by the lease alone. This says in real time: I can still beat.
+            conn.execute("UPDATE worker SET beat_at = ? WHERE id = ?", (clock.real_now(), self.run.lease_owner))
         conn.close()

@@ -3,7 +3,8 @@
     gate -> intent -> perform -> result
 
 After a crash the journal says how far it came, and each case has its own answer:
-a result is read back; no entry means nothing left this process; an intent alone means unknown.
+a result is read back; no entry means nothing left this process; an intent alone means unknown. "held" is an
+intent that was taken back before anything was sent, so the operation starts again from the gate.
 """
 
 from typing import Any
@@ -15,6 +16,7 @@ from lab.heal import attempts
 from lab.journal import Entry
 from lab.policy import approvals, permissions
 from lab.tools.base import Args, Context, Result, Tool
+from lab.tools.client import NotNow
 
 UNKNOWN_TRIES = 3  # after so many failed lookups, a person has to say
 
@@ -37,7 +39,7 @@ class Operation:
         if history and history[-1].phase in journal.CLOSED:
             self._say("result", "Already in the journal: read back, not done again", "skipped", {"replayed": True})
             return history[-1]
-        if history:
+        if history and history[-1].phase != "held":
             return self._out_of_unknown()
         refusal = self._gate()
         if refusal is not None:
@@ -49,7 +51,7 @@ class Operation:
         if self.ctx.session.on("journal"):
             self._write("intent", {"args": self.args}, "phase.intent", f"About to call {self.name}")
         self._point("after_intent")
-        result = attempts.run(self.ctx, self.tool, self._perform, self.cfg)
+        result = self._try()
         self._say("perform", f"{self.name}: {result.text.splitlines()[0]}", "ok" if result.ok else "fail")
         self._point("reply_not_saved")
         if result.error == "ambiguous":
@@ -73,7 +75,11 @@ class Operation:
         if wrong:
             self._gate_said([permissions.Rule("schema", "deny", wrong)])
             return Result(f"ERROR: {self.name}: {wrong}. Correct it and call again.", ok=False, error="permanent")
-        rules = permissions.check(self.ctx, self.tool, self.args, self.cfg)
+        try:
+            rules = permissions.check(self.ctx, self.tool, self.args, self.cfg)
+        except permissions.RegisterAway as error:
+            self._say("gate", f"{self.name}: not now, because {error}", "fail", {"policy": [], "tool": self.name})
+            raise ComeBackLater(f"{self.name} must wait: {error}") from None
         decided = permissions.decision(rules)
         if decided.verdict == "ask":
             allowed, why = approvals.use(self.ctx, self.name, self.args)
@@ -109,7 +115,13 @@ class Operation:
             if self.ctx.session.on("lease_fencing"):
                 # A file cannot be rolled back, so a late worker must be stopped before it writes one.
                 journal.check_lease(self.ctx.conn, self.ctx.run)
-            result = self.tool.perform(self.ctx, self.args)
+            try:
+                result = self.tool.perform(self.ctx, self.args)
+            except (ValueError, OSError) as error:
+                # A model can write any argument, such as a path that leads out of the disk. That is a mistake to
+                # tell it about, not a reason for the worker to die.
+                why = error.strerror if isinstance(error, OSError) else error
+                result = Result(f"ERROR: {self.name}: {why}. Correct it.", ok=False, error="permanent")
             entry = self._close("result" if result.ok else "failed", result)
         self._point("after_result")
         return entry
@@ -126,7 +138,8 @@ class Operation:
 
         said = approvals.outcome_answer(ctx.conn, ctx.run.id, ctx.op_id)
         if said == "landed":
-            result = Result(f"200 OK. {self._in_words()} The owner says it arrived.", {"world": [f"by {ctx.op_id}"]})
+            assert self.tool.landed is not None
+            result = self.tool.landed(ctx, self.args)
             return self._close("reconciled", result, {"how": "a person said it happened"})
         if said == "not_landed":
             # The answer was about the last try. This is a new one with its own intent, so if we die again
@@ -135,7 +148,7 @@ class Operation:
                 approvals.spend_outcome(ctx.conn, ctx.run.id, ctx.op_id)
                 again = {"args": self.args, "why": "a person said it did not happen"}
                 self._write("intent", again, "phase.intent", f"About to call {self.name} once more")
-            result = attempts.run(ctx, self.tool, self._perform, self.cfg)
+            result = self._try()
             if result.error != "ambiguous":
                 how = {"how": "a person said it did not happen, so it was done now"}
                 return self._close("reconciled" if result.ok else "failed", result, how)
@@ -152,6 +165,18 @@ class Operation:
         if len(tries) >= UNKNOWN_TRIES:
             raise self._ask_person()
         raise ComeBackLater(f"{self.name} is unknown and {self.tool.service} does not answer")
+
+    def _try(self) -> Result:
+        """Send it, for an operation of which nothing has left yet."""
+        assert self.tool is not None
+        try:
+            return attempts.run(self.ctx, self.tool, self._perform, self.cfg)
+        except NotNow as why:
+            # Every try so far was refused or never left, so this is not an unknown. Write that down while we still
+            # know it: a lone intent would make the next worker ask a person about something that never happened.
+            if self.ctx.session.on("journal"):
+                self._write("held", {"args": self.args, "why": str(why)}, "phase.result", f"Not sent. {why}", "info")
+            raise
 
     def _blind_retry(self) -> Entry:
         """The mistake: treat "no answer" as "it did not happen"."""
@@ -180,11 +205,15 @@ class Operation:
         limit, text = self.cfg["spill_chars"], result.text
         if len(text) > limit and self.ctx.session.on("spill"):
             path = f"outputs/{self.ctx.op_id.replace(':', '-')}.txt"
-            volume.write(self.ctx.run.id, path, text)
             kept = text[-self.cfg["spill_keep"] :]
             short = f"[{len(text)} characters. All of it is in {path}; use file_read. The end of it:]\n{kept}"
             payload |= {"full_text": text, "spilled_to": path, "result": {**vars(result), "text": short}}
         with tx(self.ctx.conn):
+            if "spilled_to" in payload:
+                if self.ctx.session.on("lease_fencing"):
+                    # As in _local: a file cannot be rolled back, so a late worker is stopped before it writes one.
+                    journal.check_lease(self.ctx.conn, self.ctx.run)
+                volume.write(self.ctx.run.id, payload["spilled_to"], text)
             words = f"{self.name}: {result.text.splitlines()[0]}"
             if more and "how" in more:
                 words = f"Settled ({more['how']}). {words}"

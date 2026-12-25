@@ -49,8 +49,10 @@ Mending has a limit as well. After two repairs, it is your turn:
 
 <!-- run 10 3 -->
 ```text
-  • approval.asked     A1: I tried 2 repair(s) and it is not right. NOT DONE: a mail to accounts@dockside.example is in the outbox, 1 in all. Found: 0 there. What now?
+  • approval.asked     A1: I tried 2 repair(s) and it is not right. NOT DONE: a mail to accounts@dockside.example is in the outbox, 1 in all. Found: 0 there. What now? Begin…
 ```
+
+You can end it there: an answer that begins with "accept", such as "Accept it as it is", lets the run finish as it is. Code reads that word, not the model. Any other answer is advice, and the checks still count.
 
 Some checks run after every step that touched the world, not only at the end: nothing is paid twice, money goes only to known accounts. That is why other lessons stop with "a rule is broken" in the middle of a run.
 

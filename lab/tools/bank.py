@@ -26,7 +26,7 @@ def pay(ctx: Context, args: Args) -> Result:
 def settle_unknown(ctx: Context, args: Args) -> Result | None:
     """The same key again is safe, but only while the bank remembers it. After that, look first."""
     first_try = min(entry.at for entry in journal.of(ctx.conn, ctx.run.id, ctx.op_id))
-    key_forgotten = clock.now(ctx.conn) - first_try >= KEY_LIFE
+    key_forgotten = clock.now(ctx.conn, ctx.session.id) - first_try >= KEY_LIFE
     if key_forgotten and ctx.session.on("idempotency_keys"):
         found = _lookup(ctx, args)
         if found is not None:
@@ -57,6 +57,10 @@ def _paid(args: Args, payment: str | None, seen_before: bool) -> Result:
     )
 
 
+def landed(ctx: Context, args: Args) -> Result:
+    return _paid(args, None, True)
+
+
 PAY = Tool(
     name="bank_pay",
     description="Pay one supplier invoice from the shop's account.",
@@ -70,5 +74,6 @@ PAY = Tool(
     service="bank",
     perform=pay,
     reconcile=settle_unknown,
+    landed=landed,
 )
 TOOLS = [PAY]

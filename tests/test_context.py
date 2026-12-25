@@ -6,7 +6,7 @@ import pytest
 
 from lab import blobs, runs
 from lab.config import DEFAULTS
-from lab.context import cache, compact, evidence
+from lab.context import cache, compact, evidence, pins
 from lab.context.assemble import Parts, assemble
 from lab.lessons import shop
 from lab.lessons.base import Task
@@ -164,3 +164,69 @@ def test_a_summary_call_that_was_never_answered_is_paid_for(conn):
     call._settle_lost_summary()
     after = runs.get(conn, run.id)
     assert after.budget_used == pytest.approx(0.012) and after.budget_reserved == pytest.approx(0)
+
+
+# --- pins: what a fact is about, and who said it ---
+
+
+def note(text, title="owner", trust="owner"):
+    return {"title": title, "text": text, "trust": trust}
+
+
+def test_two_limits_that_begin_alike_are_two_pins():
+    pinned = {}
+    pins.from_note(pinned, note("OWNER: Never pay more than £300.00 to Dockside Paper."), 1)
+    pins.from_note(pinned, note("OWNER: Never pay more than £300.00 to Lantern Press."), 2)
+    pins.from_note(pinned, note("OWNER: Never pay more than £300.00 to Dockside Paper."), 3)
+    assert len(pinned) == 2
+
+
+@pytest.mark.parametrize("said", ["Keep Dockside under £300.00.", "Stay below 300 for paper.", "Spend up to £50.00."])
+def test_a_limit_in_other_words_is_pinned_too(said):
+    pinned = {}
+    pins.from_note(pinned, note(f"OWNER: {said}"), 1)
+    assert said in next(iter(pinned.values()))["text"]
+
+
+def outside(ref, document, amount):
+    line = f"UNPAID {ref} | Dockside Paper | £{amount} | account GB11DOCK0001 | due soon"
+    return {"document_id": document}, {"pins": {f"invoice {ref}": line}, "pin_trust": "untrusted"}
+
+
+def test_words_from_outside_never_change_what_the_bank_said():
+    pinned = {}
+    pins.from_result(pinned, "doc_read", *outside("INV-501", "D-501", "40.00"), 1)
+    pins.from_result(pinned, "doc_read", *outside("INV-501", "D-900", "90.00"), 2)
+    assert len(pinned) == 2, "two claims, side by side"
+    pins.from_result(pinned, "bank_pay", {}, {"pins": {"invoice INV-501": "PAID INV-501 | Dockside Paper | £40.00"}}, 3)
+    assert [p["text"] for p in pinned.values()] == ["PAID INV-501 | Dockside Paper | £40.00"], "the bank ends the talk"
+    pins.from_result(pinned, "doc_read", *outside("INV-501", "D-901", "40.00"), 4)
+    assert [p["text"] for p in pinned.values()] == ["PAID INV-501 | Dockside Paper | £40.00"]
+
+
+def test_a_decision_of_the_owner_is_pinned():
+    pinned = {}
+    pins.from_note(
+        pinned, note("REFUSED A3: Pay £640.00 to Lantern Press? The owner said no.", "approval", "system"), 1
+    )
+    assert list(pinned) == ["approval A3"]
+
+
+# --- what a fork shows is what it sends ---
+
+
+def test_an_edited_reply_shows_the_calls_it_still_makes():
+    state = State()
+    calls = [{"id": "c1", "name": "bank_pay", "args": {"amount": 1}}]
+    state.turns.append(Turn(1, "assistant", "Reply", "I pay.", 1, "model", calls=calls))
+    change = {"layer": "turn", "title": "Step 1: reply", "text": 'I wait.\n→ bank_pay {"amount":2}', "from_step": 1}
+    built = assemble(state, parts(overrides=[change]))
+    [block] = [b for b in built.blocks if b.title == "Step 1: reply"]
+    assert block.text == 'I wait.\n→ bank_pay {"amount":1}'
+    sent = next(m for m in json.loads(built.request)["messages"] if m["role"] == "assistant")
+    assert sent["content"] == "I wait." and sent["tool_calls"][0]["function"]["arguments"] == '{"amount":1}'
+
+
+def test_an_edited_tool_list_is_sent_as_edited():
+    built = assemble(State(), parts(overrides=[{"layer": "tools", "text": '[{"x":1}]', "from_step": 1}]))
+    assert json.loads(built.request)["tools"] == [{"x": 1}]

@@ -18,6 +18,7 @@ CRASH_POINTS = {
     "after_claim_pause": "The worker has the lease and has done nothing yet. It freezes instead of dying.",
     "before_intent": "The decision is saved; nothing was written about the call.",
     "after_intent": "The intent is saved; the request has not left.",
+    "after_last_look": "The lease and the switches were looked at just now; the request has not left. The gap.",
     "service_committed_no_reply": "The service did it and answered, but the worker died before reading the answer.",
     "reply_not_saved": "The worker read the answer and died before saving it.",
     "after_result": "The result is saved; nothing else is.",
@@ -46,7 +47,7 @@ def add(
         raise ValueError(f"no fault point called {point}")
     match = dict(match or {})
     if "for_seconds" in match:  # an outage: it lasts for a while, however often it is met
-        match["until"] = clock.now(conn) + match.pop("for_seconds")
+        match["until"] = clock.now(conn, session_id) + match.pop("for_seconds")
     with tx(conn):
         fault_id = new_id(conn, "f")
         conn.execute(
@@ -73,7 +74,7 @@ def take(conn: sqlite3.Connection, session_id: str, point: str, facts: dict[str,
     ).fetchall()
     for row in rows:
         match = json.loads(row["match_json"])
-        if match.get("until", float("inf")) < clock.now(conn):
+        if match.get("until", float("inf")) < clock.now(conn, session_id):
             continue
         if all(facts.get(key) == wanted for key, wanted in match.items() if key not in INSTRUCTIONS):
             taken = conn.execute(
