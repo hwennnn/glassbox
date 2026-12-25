@@ -40,6 +40,7 @@ WITHOUT = {
     "memory_putback": "The lost lines would be gone for good.",
     "release_gate": "The change would be in use now.",
     "program_version": "The new program would have taken this run over, and it may not know the old names.",
+    "undo": "What was already done would stay, and nobody would take it back.",
 }
 
 

@@ -234,10 +234,12 @@ def _short(conn: sqlite3.Connection, fleet: Row) -> Row:
     """One line to compare with the others. The greedy one is left out: the question is what the rest waited."""
     jobs = _jobs(conn, fleet["session_id"])
     waits = [a["wait"] for a in agents(jobs) if a["agent"] != GREEDY and a["wait"] is not None]
-    places = "SELECT count(*) AS n FROM fleet_place WHERE session_id = ?"
+    places = "SELECT count(*) AS n, count(to_real) AS killed FROM fleet_place WHERE session_id = ?"
+    workers = conn.execute(places, (fleet["session_id"],)).fetchone()
     return {
         **fleet,
-        "workers": conn.execute(places, (fleet["session_id"],)).fetchone()["n"],
+        "workers": workers["n"],
+        "killed": workers["killed"],  # with fewer workers everybody waits longer, limit or not
         "whole": all(job["state"] == "done" for job in jobs),
         "mean": sum(waits) / len(waits) if waits else None,
         "longest": max(waits, default=None),

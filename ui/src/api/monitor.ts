@@ -27,7 +27,7 @@ export type Alerts = { need: number; fired: number; rules: Rule[]; alerts: Alert
 export type Job = { id: string; state: string; step: number; agent: string; came: number; began: number | null };
 export type Block = { place: number; worker: string; run_id: string; state: string; note: string | null; begin: number | null; end: number | null };
 export type FleetAgent = { agent: string; jobs: number; done: number; wait: number | null; waits: boolean };
-export type Earlier = { session_id: string; agents: number; greedy: number; at_most: number; at_real: number; workers: number; whole: boolean; mean: number | null; longest: number | null };
+export type Earlier = { session_id: string; agents: number; greedy: number; at_most: number; at_real: number; workers: number; killed: number; whole: boolean; mean: number | null; longest: number | null };
 export type FleetPage = { fleet: null; earlier: Earlier[]; most: number } | {
   fleet: { session_id: string; agents: number; greedy: number; at_most: number; at_real: number };
   busy: boolean; most: number; until: number;

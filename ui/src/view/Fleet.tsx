@@ -58,9 +58,9 @@ function Now({ d, does }: { d: Running; does: (say: string, work: () => Promise<
         </section>
         <section>
           <h2>Does the limit help?</h2>
-          <p className="soft">Your last fleets. Start the same one with the limit and without it.</p>
+          <p className="soft">Your last fleets. Start the same one with the limit and without it, and kill nobody: fewer workers make everybody wait.</p>
           <table className="grid"><thead><tr><th scope="col">Started</th><th scope="col">Limit</th><th scope="col" className="num">Agents</th><th scope="col" className="num">Workers</th><th scope="col" className="num">Others waited</th><th scope="col" className="num">At most</th></tr></thead>
-            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}</td><td className="num">{e.mean === null ? "" : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole ? "" : ", not all done"}</td></tr>)}</tbody>
+            <tbody>{d.earlier.map((e) => <tr key={e.session_id}><td className="when">{wallTime(e.at_real)}</td><td>{e.at_most ? "one job each" : "none"}{e.greedy ? "" : ", nobody greedy"}</td><td className="num">{e.agents}</td><td className="num">{e.workers}{e.killed ? `, ${e.killed} killed` : ""}</td><td className="num">{e.mean === null ? "" : secs(e.mean)}</td><td className="num">{e.longest === null ? "" : secs(e.longest)}{e.whole ? "" : ", not all done"}</td></tr>)}</tbody>
           </table>
         </section>
       </div>
@@ -87,9 +87,9 @@ function Lanes({ d, does }: { d: Running; does: (say: string, work: () => Promis
         {d.places.map((p) => <div key={p.n} className="place"><i style={{ left: `${x(p.from_real)}%`, right: `${100 - x(Math.min(p.to_real ?? d.until, d.until))}%` }} /></div>)}
         {blocks.map((b) => <button key={b.worker} className="job" data-greedy={agentOf.get(b.run_id) === GREEDY || undefined} data-killed={killed(b) || undefined} data-dim={(on && on.run_id !== b.run_id) || undefined} aria-label={say(b)} onMouseEnter={() => setOn(b)} onFocus={() => setOn(b)} onClick={() => void trace(b.run_id)} style={{ top: lane(b) * 38 + 6, left: `${x(b.begin!)}%`, width: `max(3px, calc(${x(b.end ?? d.until) - x(b.begin!)}% - 2px))` }}>{short(agentOf.get(b.run_id) ?? "")}</button>)}
         <svg viewBox={`0 0 100 ${n * 38}`} preserveAspectRatio="none" aria-hidden="true">{moves.map(({ a, b }) => <path key={b.worker} d={`M${x(a.end!)} ${lane(a) * 38 + 19}L${x(b.begin!)} ${lane(b) * 38 + 19}`} />)}</svg>
-        <div className="when-axis">{Array.from({ length: Math.floor(long / step) + 1 }, (_, i) => <time key={i} style={{ left: `${((i * step) / long) * 100}%` }}>{i ? secs(i * step) : "0 s, real time"}</time>)}</div>
+        <div className="when-axis">{Array.from({ length: Math.floor(long / step) + 1 }, (_, i) => <time key={i} style={{ left: `${((i * step) / long) * 100}%` }}>{secs(i * step)}</time>)}</div>
       </div>
-      <p className="keys-of"><i data-greedy /> the greedy agent <i /> all others, by number <i data-killed /> its worker was killed</p>
+      <p className="keys-of"><span><i data-greedy />the greedy agent</span><span><i />all others, by number</span><span><i data-killed />its worker was killed</span><span>Real time</span></p>
     </figure>
   );
 }
