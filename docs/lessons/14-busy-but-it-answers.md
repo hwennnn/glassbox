@@ -34,7 +34,7 @@ dispatch = workers.launch(bot, task, ctx.run.config_version)
 ```text
     dispatch.started   disp1: attempt 1 at Pay these invoices by r2
     message            A worker is on it (disp1). Ask me anything meanwhile.
-    message            Here is where it stands. disp1 (Pay these invoices) is running at step…
+    message            Here is where it stands. disp1 (Pay these invoices) is running at step 2.…
     dispatch.ended     disp1: done: run r2 is done
 ```
 

@@ -390,7 +390,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 lab/clock.py db.py events.py blobs.py journal.py leases.py runs.py loop.py worker.py server.py   engine
 lab/agents.py paths.py guards.py web.py state.py scheduler.py supervisor.py volume.py closer.py     engine
 lab/calls.py (one model call) ops.py (one tool call) matters.py (which blocks matter) detail.py replay.py faults.py concepts.py      engine
-lab/config.py settings.py orphan.py                                                                 engine
+lab/config.py settings.py orphan.py turns.py                                                              engine
 lab/context/ (assemble, tokens, cache, compact, evidence, pins); spill is in lab/ops.py            engine
 lab/tools/ lab/policy/ lab/heal/ (approvals, budget, permissions, evaluator, stuck, breaker)      engine
 lab/model/ (sim, openai_compatible)                                                               engine

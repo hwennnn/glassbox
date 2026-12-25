@@ -16,8 +16,9 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 
-from lab import clock, db, events, paths, runs, scheduler, settings
+from lab import clock, db, events, paths, runs, scheduler, settings, turns
 from lab.db import new_id, tx
 from lab.paths import DataInUse as DataInUse
 from lab.policy import budget
@@ -31,14 +32,16 @@ SILENT_AFTER = 10.0
 
 
 class Supervisor:
-    def __init__(self, jump_after: float = 0.0):
-        """`jump_after`: real seconds of rest before the clock may jump, so that a person sees the rest."""
+    def __init__(self, jump_after: float = 0.0, take_turns: bool = False):
+        """`jump_after`: real seconds of rest before the clock may jump, so that a person sees the rest.
+        `take_turns`: one worker moves at a time, so that the same lesson always tells the same story."""
         self.lock = paths.lock_data()
         self.conn = db.connect()
-        self.jump_after = jump_after
+        self.jump_after, self.take_turns = jump_after, take_turns
         self.silent_after = SILENT_AFTER
         self.workers: dict[str, tuple[str, subprocess.Popen[bytes]]] = {}  # worker id -> run, process
         self.services: subprocess.Popen[bytes] | None = None
+        self._lines: dict[str, turns.Line] = {}  # only when they take turns
         self._expired_looks: dict[str, int] = {}
         self._started: dict[str, float] = {}  # worker id -> real time, until it has beaten for the first time
         self._rest_since: float | None = None
@@ -86,7 +89,14 @@ class Supervisor:
     def spawn(self, run: Run) -> str:
         worker_id = new_id(self.conn, "w-")
         # A session of its own: Ctrl-C in the terminal must reach the server only, which then stops its children.
-        process = subprocess.Popen([sys.executable, "-m", "lab.worker", run.id, worker_id], start_new_session=True)
+        command = [sys.executable, "-m", "lab.worker", run.id, worker_id]
+        if self.take_turns:
+            line = self._lines[worker_id] = turns.Line()
+            number = line.theirs.fileno()
+            process = subprocess.Popen([*command, str(number)], start_new_session=True, pass_fds=[number])
+            line.started()
+        else:
+            process = subprocess.Popen(command, start_new_session=True)
         with tx(self.conn):
             self.conn.execute(
                 "INSERT INTO worker(id, session_id, run_id, pid, state, started_at) VALUES (?, ?, ?, ?, 'alive', ?)",
@@ -132,6 +142,7 @@ class Supervisor:
             self._watch_services()
             self._notice_silence()
             if settings.stopped(self.conn):
+                self._give_turns()  # so that they see the switch and leave
                 return self._busy()
             scheduler.wake_due(self.conn)
             if self._bot_tick:
@@ -143,8 +154,17 @@ class Supervisor:
                     self.spawn(run)
             if self._busy():
                 self._rest_since = None
+                self._give_turns()
                 return True
             return self._jump()
+
+    def _give_turns(self) -> None:
+        for worker_id, line in list(self._lines.items()):
+            if self._state(worker_id) == "alive":
+                line.one_turn(self.workers[worker_id][1], partial(self._frozen, worker_id))
+
+    def _frozen(self, worker_id: str) -> bool:
+        return self._state(worker_id) != "alive"
 
     def _watch_services(self) -> None:
         """They are a process like any other, and may die. The world is in a file, so a new one knows what the old
@@ -258,6 +278,7 @@ class Supervisor:
             if code is None:
                 continue
             del self.workers[worker_id], self._started[worker_id]
+            self._lines.pop(worker_id, None)
             self._silent.discard(worker_id)
             how = f"killed by signal {-code}" if code < 0 else "finished" if code == 0 else f"crashed, code {code}"
             with tx(self.conn):

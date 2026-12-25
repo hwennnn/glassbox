@@ -90,7 +90,8 @@ class Play:
                 return
             if time.monotonic() > deadline:
                 raise TimeoutError(f"lesson {self.lesson.number} did not come to rest in {limit} s")
-            time.sleep(0.01)
+            if not self.supervisor.take_turns:  # else it has waited for them already
+                time.sleep(0.01)
 
     def run(self) -> None:
         for _ in range(40):
@@ -108,7 +109,7 @@ def play(lesson: Lesson, variant: Variant, out: Callable[[str], None] = print, f
     before = os.environ.get("GLASSBOX_DATA")
     with tempfile.TemporaryDirectory(prefix="glassbox-") as folder:
         os.environ["GLASSBOX_DATA"] = folder
-        supervisor = Supervisor()
+        supervisor = Supervisor(take_turns=True)
         try:
             supervisor.start_services()
             session_id, run_ids = start(supervisor.conn, lesson, variant=variant)

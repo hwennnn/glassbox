@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import asdict
 from typing import Any
 
-from lab import blobs, clock, faults, journal, model
+from lab import blobs, clock, faults, journal, model, turns
 from lab.agents import Agent
 from lab.context import cache, compact, evidence
 from lab.context.assemble import Assembled, Parts, assemble
@@ -216,7 +216,7 @@ class ModelCall:
             self._journal(op_id, "model", "intent", payload, "phase.send", words)
         reply = model.complete(self.session.model, built.request)
         self._still_ours()
-        if self.cfg["model_ms"]:
+        if self.cfg["model_ms"] and not turns.taken():
             clock.pause(self.cfg["model_ms"])
         output = reply.tokens_output or count(reply.text + blobs.canonical(reply.calls))
         cached, written, plain = plan.cached, plan.written, plan.plain

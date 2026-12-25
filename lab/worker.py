@@ -1,4 +1,4 @@
-"""A worker process: `python -m lab.worker <run> <worker id>`. It claims one run, drives it, and exits.
+"""A worker process: `python -m lab.worker <run> <worker id> [line]`. It claims one run, drives it, and exits.
 
 It is a process of its own so that it can be killed at any line. Nothing it knows is lost with it, because
 everything it knows is in lab.db.
@@ -7,14 +7,17 @@ everything it knows is in lab.db.
 import sys
 import traceback
 
-from lab import db, events, runs
+from lab import db, events, runs, turns
 from lab.loop import drive
 from lab.orphan import exit_with_parent
 
 
 def main() -> None:
-    run_id, worker_id = sys.argv[1:3]
+    run_id, worker_id, *line = sys.argv[1:]
     exit_with_parent()
+    if line:
+        turns.join(line[0])
+        turns.wait()
     events.written_by(worker_id)
     conn = db.reopen()
     try:

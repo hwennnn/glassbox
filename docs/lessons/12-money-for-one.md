@@ -13,10 +13,10 @@ In variant 1, each run looks at the purse once, at its start: is my ceiling in t
 <!-- run 12 1 -->
 ```text
 RUN r1 is done after 10 steps, $0.0301 (made-up prices)
-RUN r2 is done after 10 steps, $0.0301 (made-up prices)
+RUN r2 is done after 10 steps, $0.0253 (made-up prices)
 ```
 
-Together $0.0602, out of a purse of $0.0550. Both looks were right when they were made: the purse was full. One after the other, the second run would have been stopped. Only the race breaks the limit.
+Together $0.0554, out of a purse of $0.0550. (The second is cheaper: it finds its rules already in the cache.) Both looks were right: the purse was full. One after the other, the second would be stopped.
 
 ## How it works
 

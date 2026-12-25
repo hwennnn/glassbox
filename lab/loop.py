@@ -12,7 +12,7 @@ import sqlite3
 from dataclasses import asdict
 from typing import Any
 
-from lab import agents, blobs, clock, config, events, faults, journal, leases, runs, settings, volume
+from lab import agents, blobs, clock, config, events, faults, journal, leases, runs, settings, turns, volume
 from lab.calls import ModelCall, TooBig
 from lab.db import new_id, tx
 from lab.heal import evaluator, stuck
@@ -418,6 +418,7 @@ class Worker:
 
     def between_phases(self) -> None:
         clock.pause(self.cfg["pace_ms"])
+        self._next_turn()
         if self.fenced:
             journal.check_lease(self.conn, self.run)  # saves a late worker some work; the writes check again
         while True:
@@ -434,6 +435,13 @@ class Worker:
             if row["pause_mode"] != "paused":
                 return
             clock.pause(50)
+            self._next_turn()
+
+    def _next_turn(self) -> None:
+        if turns.taken():
+            turns.wait()
+            # The others may have moved the clock while we stood still. Do not leave it to the moment of the next beat.
+            leases.renew(self.conn, self.run, self.cfg["lease_seconds"])
 
     def _cancel(self) -> None:
         """Nothing new is started. What was under way is settled first, so that the end is honest.
