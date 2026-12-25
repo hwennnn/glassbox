@@ -9,7 +9,7 @@ const ALL: [View, string][][] = [[["lessons", "Lessons"], ["trace", "Trace"], ["
 export function Sidebar({ open, flip, search }: { open: boolean; flip: (() => void) | null; search: () => void }) {
   const { snap, view, visit, run, route } = useLab();
   const world = route.s ? snap.world : null, paid = world?.bank.filter((r) => r.run_id).length ?? 0;
-  const twice = !!world && (["bank", "mail", "texts"] as const).some((k) => twiceIn(k, world[k]).size > 0);
+  const twice = !!world && (["bank", "mail", "texts"] as const).some((k) => twiceIn(world[k]).size > 0);
   const more: Partial<Record<View, string>> = { trace: route.s && run ? num(run.steps.length) : "", shop: twice ? "twice" : paid ? `${paid} paid` : "" };
   return (
     <nav className="side" aria-label="Pages">

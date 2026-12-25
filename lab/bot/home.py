@@ -82,18 +82,21 @@ def last_version(ctx: Ctx, chat_id: str, path: str) -> dict | None:
 
 
 def fence(text: str) -> str:
-    """Quote text so that it cannot end its own quote.
+    """Quote text so that it cannot end its own quote, and mark every line of it.
 
-    The closing mark is one longer than any run of '>' inside. This stops the
-    text from pretending to be outside the quote. It does NOT stop a model from
-    obeying what it reads there; only a check in code does that.
+    The closing mark is one longer than any run of '>' inside. And each line
+    begins with a bar, so a line that says "MESSAGE from owner:" is still seen to
+    be part of the quote. It does NOT stop a model from obeying what it reads
+    there; only a check in code does that (lab/bot/orders.py).
     """
     longest = run = 0
     for char in text:
         run = run + 1 if char == ">" else 0
         longest = max(longest, run)
     size = max(3, longest + 1)
-    return "<" * size + "\n" + text.rstrip("\n") + "\n" + ">" * size
+    # splitlines() knows every kind of line end, so none of them starts a line without the bar.
+    quoted = "\n".join(f"| {line}".rstrip() for line in text.rstrip("\n").splitlines())
+    return "<" * size + "\n" + quoted + "\n" + ">" * size
 
 
 def memory_as_notes(memory: str) -> str:

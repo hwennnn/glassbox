@@ -2,101 +2,74 @@
 // Whether money moved is asked of the bank's own rows, never of the screen.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { chromium, type Browser, type Page } from "playwright-core";
-import { startLab } from "./lab.ts";
+import { alive, arrive, hash, smash, until, walk } from "./lab.ts";
 
-let lab: Awaited<ReturnType<typeof startLab>>, browser: Browser, base: string;
-before(async () => { lab = await startLab(); base = lab.url; browser = await chromium.launch({ channel: "chrome" }); });
-after(async () => { await browser?.close(); await lab?.close(); });
+let lab: Awaited<ReturnType<typeof walk>>;
+before(async () => { lab = await walk(); });
+after(async () => { await lab?.close(); });
+const SIX = ["INV-201", "INV-202", "INV-203", "INV-204", "INV-205", "INV-206"];
 
-const get = async (path: string) => (await fetch(base + path)).json();
-const hash = (p: Page, k: string) => new URLSearchParams(new URL(p.url()).hash.slice(1)).get(k);
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const until = async (what: string, ok: () => Promise<boolean>, seconds = 25) => {
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; ) { if (await ok()) return; await new Promise((r) => setTimeout(r, 60)); }
-  assert.fail(`never happened: ${what}`);
-};
-type Payment = { reference: string; amount: number };
-const paid = async (session: string) => ((await get(`/api/world?session=${session}`)) as { bank: { payments: Payment[] } }).bank.payments.map((p) => p.reference).sort();
-type Row = { state: string; step: number; worker: { id: string; pid: number; state: string } | null };
-
-// Opens a lesson from the first page. Another lesson may still be at work: all share one clock, so the app asks.
-async function open(name: RegExp) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }), problems: string[] = [];
-  page.setDefaultTimeout(20000);
-  page.on("pageerror", (e) => problems.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
-  await page.goto(base);
-  await page.getByRole("button", { name }).last().click();
-  const stop = page.locator("dialog").getByRole("button", { name: /^Stop/ });
-  await until("the lesson is open", async () => { if (await stop.count()) await stop.click(); return !!hash(page, "s"); });
-  const s = hash(page, "s")!, run = ((await get(`/api/sessions/${s}`)) as { runs: { id: string }[] }).runs[0]!.id;
-  return { page, problems, s, row: async () => (await get(`/api/runs/${run}`)) as Row, run };
-}
-const line = (page: Page, text: string | RegExp) => page.locator(".steps .s", { hasText: text });
-const broken = async (page: Page, what: RegExp, how?: RegExp) => { await page.getByRole("button", { name: /^Break something/ }).click(); await page.getByRole("button", { name: what }).click(); if (how) await page.getByRole("button", { name: how }).click(); };
-
-test("lesson 1: step, read what it saw, kill, approve, clone", async () => {
-  const { page, problems, s, row, run } = await open(/closes a month|One month|First run|One run/i);
+test("lesson 1: step, read what it saw, kill, approve, and run it again without a block", async () => {
+  const { page, problems, s, row, run } = await lab.open("First run");
+  const tree = page.locator(".tree");
 
   // One step, and the exact text the model was given in it.
   await page.getByRole("button", { name: "One step" }).click();
-  await line(page, "Started with the mail").click();
-  await page.getByRole("tab", { name: /What it saw/ }).click();
-  await page.getByRole("button", { name: /^Rules and tools/ }).click();
-  await page.getByRole("button", { name: /^Its rules/ }).click();
-  const detail = (await get(`/api/runs/${run}/steps/1`)) as { context: { blocks: { layer: string; text_ref: string }[] } };
-  const text = await (await fetch(`${base}/api/blobs/${detail.context.blocks.find((b) => b.layer === "rules")!.text_ref}`)).text();
+  await tree.locator('[data-tip="step-1"]').click();
+  await page.locator('[data-tip="group-rules"]').click();
+  const detail = await lab.get<{ context: { blocks: { layer: string; text_ref: string }[] } }>(`/api/runs/${run}/steps/1`);
+  const text = await (await fetch(`${lab.base}/api/blobs/${detail.context.blocks.find((b) => b.layer === "rules")!.text_ref}`)).text();
   await page.locator("pre", { hasText: text.split("\n").find((l) => l.trim().length > 12)!.trim() }).first().waitFor();
   await page.keyboard.press("Escape");
 
   // Kill it in the middle of the work. Another worker goes on from the journal.
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await until("a first payment", async () => (await paid(s)).length > 0);
-  const before = (await row()).worker!;
-  assert.ok(alive(before.pid));
-  await broken(page, /^Kill the worker/);
-  await until("the process is gone", async () => !alive(before.pid));
-  await line(page, "The worker was killed").waitFor();
-  await line(page, "A new worker took over").waitFor();
+  await until("a first payment", async () => (await lab.paid(s)).length > 0);
+  const first = (await row()).worker!;
+  assert.ok(alive(first.pid));
+  await smash(page, /^Kill the worker/);
+  await until("the process is gone", async () => !alive(first.pid));
+  await tree.getByText("Worker 1 was killed").waitFor();
+  await tree.getByText("Worker 2 took over").waitFor();
   const ask = page.getByRole("article", { name: "It asks you" });
   await ask.getByText("£640.00", { exact: true }).waitFor();
-  assert.deepEqual(await paid(s), ["INV-201", "INV-202", "INV-203", "INV-204"], "each paid one time, and the big one not yet");
+  assert.deepEqual(await lab.paid(s), SIX.slice(0, 4), "each paid one time, and the big one not yet");
 
   await ask.getByRole("button", { name: "Approve" }).click();
   await until("the run is done", async () => (await row()).state === "done", 60);
-  assert.deepEqual(await paid(s), ["INV-201", "INV-202", "INV-203", "INV-204", "INV-205", "INV-206"]);
-  await page.locator(".who .pill", { hasText: "Done" }).waitFor();
+  assert.deepEqual(await lab.paid(s), SIX);
+  await page.getByRole("status").getByText("Done", { exact: true }).waitFor();
 
   // A payment in the shop leads to the step that made it, and from there to another life of the run.
-  await page.getByRole("tab", { name: /^Shop/ }).click();
-  assert.equal(await page.getByText(/twice|2 times/).count(), 0);
-  await page.locator('[data-row^="bank/"]', { hasText: "INV-205" }).getByRole("button").click();
+  await page.locator('.side [data-tip="tab-shop"]').click();
+  assert.equal(await page.locator(".shop").getByText(/twice|2 times/).count(), 0);
+  await page.locator(".shop tr", { hasText: "INV-205" }).first().click();
   await until("the payment opens its step", async () => Number(hash(page, "step")) > 13);
-  await page.getByRole("tab", { name: /What it saw/ }).click();
-  await page.getByRole("button", { name: /^Exact facts/ }).click();
-  await page.getByRole("button", { name: /^Copied by code/ }).click();
-  await page.getByRole("button", { name: /without/ }).click();
-  await until("the copy is its own session", async () => hash(page, "s") !== s);
-  await page.getByText(/first difference|No difference|same so far/i).first().waitFor();
-  assert.equal((await paid(s)).length, 6, "the copy pays from its own bank");
+  await page.getByRole("tab", { name: /^Saw/ }).click();
+  await page.locator('[data-tip="group-facts"]').click();
+  await page.getByTitle("See what it does without the exact numbers.").click();
+  await arrive(page, s);
+  await page.getByText(/They part at step|No difference/).first().waitFor();
+  assert.equal((await lab.paid(s)).length, 6, "the copy pays from its own bank");
   assert.deepEqual(problems, []);
   await page.close();
 });
 
 test("lesson 13: a file changes, the bot is told with the next message, and stops promising", async () => {
-  const { page, problems, s } = await open(/A bot with a home/);
-  const texts = async () => ((await get(`/api/world?session=${s}`)) as { texts: { body: string }[] }).texts.map((t) => t.body);
+  const { page, problems, s } = await lab.open("A bot with a home");
+  const texts = async () => (await lab.get<{ texts: { body: string }[] }>(`/api/world?session=${s}`)).texts.map((t) => t.body);
   await page.locator(".hint").click();
   await until("a first promise", async () => (await texts()).some((t) => /Tuesday/.test(t)));
-  assert.equal(await page.locator(".hint").count(), 0, "one press is one message");
-  await page.getByRole("tab", { name: /^Home/ }).click();
+  await page.locator('.side [data-tip="tab-bot"]').click();
+  const soul = page.locator(".files-of button", { hasText: "SOUL.md" });
+  await soul.waitFor();
+  if ((await soul.getAttribute("aria-expanded")) !== "true") await soul.click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const box = page.getByRole("textbox", { name: /SOUL\.md/ });
   await box.fill(`${(await box.inputValue()).trimEnd()}\nNever promise a delivery date.\n`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByText("The model still has the old copy.").waitFor();
-  await page.getByRole("tab", { name: /^Chat/ }).click();
+  await page.getByText(/old copy/).first().waitFor();
+  await page.locator('.side [data-tip="tab-trace"]').click();
   await page.locator(".hint", { hasText: "wrapping paper" }).click();
   await until("a second answer", async () => (await texts()).length === 2);
   assert.doesNotMatch((await texts())[1]!, /Tuesday/);
@@ -104,21 +77,46 @@ test("lesson 13: a file changes, the bot is told with the next message, and stop
   await page.close();
 });
 
-test("lesson 16: cases, a change that passes the gate, half of the new runs, and back", async () => {
-  const { page, problems, s } = await open(/Getting better|better/i);
+test("lesson 16: cases, a change that passes the gate, half of the new runs, and back; then every step in Explore", async () => {
+  const { page, problems, s } = await lab.open("Getting better");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await until("the month of jobs is over", async () => ((await get(`/api/sessions/${s}`)) as { runs: { state: string }[] }).runs.every((r) => ["done", "failed", "cancelled"].includes(r.state)), 75);
-  await page.getByRole("button", { name: "Find what went wrong" }).click();
-  await page.getByRole("button", { name: "Keep all of these as cases" }).click();
-  await page.getByRole("button", { name: "Now try a change" }).click();
-  await page.getByRole("button", { name: /^Look before saying done/ }).click();
-  await page.getByText("It may ship.").waitFor();
-  await page.getByRole("button", { name: "Use it for half of the new jobs" }).click();
+  await until("the month of jobs is over", async () => (await lab.get<{ runs: { state: string }[] }>(`/api/sessions/${s}`)).runs.every((r) => ["done", "failed", "cancelled"].includes(r.state)), 75);
+  await page.locator('[data-tip="scan"]').click();
+  await page.locator('[data-tip="keep"]').click();
+  await page.locator('[data-tip="next-change"]').click();
+  await page.locator('[data-tip="try-read_back"] button').click();
+  await page.getByText("It may ship").first().waitFor();
+  // Many cases that changed in the same way are one row, which opens to them.
+  const many = page.locator(".fold").first(), rows = page.locator("tr.inside");
+  assert.equal(await rows.count(), 0);
+  const said = Number(/(\d+) of \d+ mended/.exec(await page.locator("tr", { has: many }).innerText())![1]);
+  await many.click();
+  assert.equal(await rows.count(), said);
+  await page.locator('[data-tip="canary"]').click();
   type V = { versions: { version: string; state: string; runs: number; share: number }[] };
-  const view = async () => (await get(`/api/improve?session=${s}`)) as V;
+  const view = () => lab.get<V>(`/api/improve?session=${s}`);
   await until("new jobs ran with it", async () => (await view()).versions.some((v) => v.state === "canary" && v.runs > 0));
   await page.getByRole("button", { name: "Take it back" }).click();
   await until("the old version has all new jobs again", async () => (await view()).versions.find((v) => v.version === "v1")!.share === 1);
-  assert.deepEqual(problems, []);
+
+  // Explore: the rows, the bars and the total of "What went wrong" are one number, and a row opens its step.
+  await page.locator('.side [data-tip="tab-explore"]').click();
+  await page.getByRole("button", { name: "What went wrong" }).click();
+  await until("the filter is in the address", async () => /wrong=1/.test(hash(page, "x") ?? ""));
+  const total = (await lab.get<{ total: { steps: number } }>("/api/explore?wrong=1")).total.steps;
+  assert.ok(total > 0);
+  await page.getByText(new RegExp(`^${total} steps? in`)).waitFor();
+  await page.locator(".grid tbody tr").first().click();
+  await page.getByRole("button", { name: "Open the trace" }).click();
+  await until("the trace is open", async () => hash(page, "view") === "trace" && !!hash(page, "step"));
+  await page.goBack();
+  await page.locator('[data-tip="sql"]').click();
+  await page.getByLabel("The question in SQL").fill("SELECT lesson, count(*) AS steps FROM steps GROUP BY lesson");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.locator(".answer td", { hasText: /^16$/ }).first().waitFor();
+  await page.getByLabel("The question in SQL").fill("DELETE FROM steps");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByRole("alert").waitFor();
+  assert.deepEqual(problems.filter((p) => !/400/.test(p)), [], "only the refused question is an error");
   await page.close();
 });

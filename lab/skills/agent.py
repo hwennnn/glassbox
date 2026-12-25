@@ -27,6 +27,9 @@ def skill_read(ctx: Context, args: Args) -> Result:
     return Result(found.whole(), trust="system")
 
 
+MAX_TRIES = 3  # refused so often in one run, and it stops: each try is one more chance for luck
+
+
 def skill_write(ctx: Context, args: Args) -> Result:
     """The bot may write a skill. It may not decide that it is good: that is what the gate is for."""
     at, new = _at(ctx), Skill(args["name"], args["line"], args["steps"])
@@ -35,6 +38,10 @@ def skill_write(ctx: Context, args: Args) -> Result:
         raise ValueError(f"a name of small letters, and one line of at most {shelf.LINE_LIMIT} characters")
     if any(one.name == new.name for one in before):
         raise ValueError(f"{new.name} is on the shelf already, and a new skill may not replace it")
+    refused = at.rows("SELECT 1 FROM skill WHERE by_run=? AND state='refused'", ctx.run.id)
+    if len(refused) >= MAX_TRIES:
+        words = f"REFUSED: {MAX_TRIES} skills of this run were not taken. Leave it, or ask the owner."
+        return Result(words, ok=False, error="denied")
     report = trial.judge(before, [*before, new])
     if not at.guard("release_gate"):
         report = trial.gate.without_the_gate(report)

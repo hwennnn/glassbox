@@ -58,8 +58,15 @@ def tick(conn: sqlite3.Connection) -> None:
             if task["state"] == "ready" and tries < TRIES and _checks(ctx):
                 _launch(ctx, task["id"], tries + 1)
                 task["state"] = "running"
-        if tasks and all(task["state"] != "running" for task in tasks):
+        if waiting(ctx, row["id"]) and all(task["state"] != "running" for task in tasks):
             _report(ctx, row["id"], tasks)
+
+
+def waiting(ctx: Ctx, lead: str) -> bool:
+    """Has it started helpers whose note it does not have yet? Rows say so, also after a crash or a question."""
+    started = ctx.row("SELECT 1 FROM task WHERE owner_addr=?", lead)
+    told = ctx.row("SELECT 1 FROM inbound WHERE run_id=? AND kind='helpers'", lead)
+    return started is not None and told is None
 
 
 def _report(ctx: Ctx, lead: str, tasks: list[dict[str, Any]]) -> None:

@@ -103,5 +103,9 @@ def test_the_improvement_page_by_its_buttons(ask):
 def month_over(ask: Ask, session: str) -> bool:
     states = [run["state"] for run in ask("GET", f"/api/sessions/{session}")["runs"]]
     if "parked" in states and not {"ready", "running"} & set(states):
-        ask("POST", "/api/clock/advance", to="next_wake")  # the button, instead of the server's three seconds of rest
+        try:
+            ask("POST", "/api/clock/advance", to="next_wake")  # the button, not the server's three seconds of rest
+        except urllib.error.HTTPError as no:
+            if no.code != 409:
+                raise  # 409 is right when a run woke by itself since we looked. Then we look again
     return set(states) <= {"done", "failed"}

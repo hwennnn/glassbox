@@ -4,22 +4,22 @@
 
 `uv run python -m lab.lessons run 19`
 
-Six standing orders move to a new courier. For each, tell the supplier once, then change the order. A session here has eight steps, so the job needs several, and each starts with an empty head.
+Six standing orders move to a new courier. For each, tell the supplier once, then change the order. A session here has seven steps, so the job needs several, and each starts with an empty head.
 
 ## What goes wrong
 
-**Start from the end of the old chat.** The last words are about one order. The new session cannot know about the others, so it writes to their suppliers again. Fourteen mails go out, and six were needed.
+**Start from the end of the old chat.** The new session looks at each order first, and sees which ones are moved. But a session can end between the mail and the change, and no order says "the supplier knows". So that mail goes out again: eight mails, and six were needed.
 
 **A friendly note.** Every word of it is true:
 
 <!-- run 19 2 -->
 ```text
-    job.note           ORD-61, ORD-62, ORD-63 are moved. Good progress.
+    job.note           ORD-61, ORD-62 are moved. Good progress.
     decide             The note says that the orders are moved. So this job is done. It asks for: finish
     job.done           job1 is done. The session says so. Nobody looked
 ```
 
-Three of six are moved. The note says what is done, and not what is open.
+Two of six are moved. The note says what is done, and not what is open. Our simulated worker always believes it. A real one does sometimes.
 
 ## How it works
 
@@ -30,23 +30,23 @@ Three of six are moved. The note says what is done, and not what is open.
     job.planned        6 items. Done means: Each order on the list has the status "moved". It was read back from the order itself.
 ```
 
-**The plan is on disk.** A *worker* marks each item in the transaction that saves the call. If it dies, the plan is still true. The tests kill it at five places.
+**The plan is on disk.** A *worker* marks each item in the transaction that saves the call. If it dies, the plan is still true.
 
 **A note with the next step.** Done, blocked, and exactly what comes next:
 
 <!-- run 19 3 -->
 ```text
-    job.note           DONE: ORD-61, ORD-62, ORD-63. BLOCKED: nothing. NEXT: ORD-64. Write to invoices@lanternpress.example, then set…
+    job.note           DONE: ORD-61, ORD-62. BLOCKED: nothing. NEXT: ORD-63. Write to invoices@lanternpress.example, then set…
 ```
 
-The next session gets the contract, the plan and the note. The old chat is not in its prompt.
+The next session gets the contract, the plan and the note, and not the old chat.
 
-**Somebody else looks.** One order answers "200 OK" and does not move ([lesson 10](10-it-said-ok.md)). The worker marks it as done. A *checker* gets the contract and the list, but not the note and not the marks: whoever hears that all is well tends to agree. It can only read.
+**Somebody else looks.** One order answers "200 OK" and does not move ([lesson 10](10-it-said-ok.md)). The worker marks it as done. A *checker* gets the contract and the list, but not the note and not the marks: whoever hears that all is well tends to agree. Its PASS is a claim too: code asks its journal whether it opened that order, and what the order said.
 
 <!-- run 19 3 -->
 ```text
   ✗ job.checked        5 of 6 hold. FAIL ORD-64 | it is "old courier", version 1
-    decide             Now ORD-64. I look at it, and do not write again. It asks for: order_get
+    decide             The supplier has heard of it before. I set ORD-64 to "moved". It asks for: order_set, item_done
     job.checked        6 of 6 hold.
     job.done           job1 is done. The checker looked at every item, and all hold
 ```
@@ -59,18 +59,17 @@ if handover(ctx) == "full" and not open_items:
     return _session(ctx, job, "checker", "checking", 0)  # whatever the worker said: the plan decides
 ```
 
-There is an end to it. After two rounds with the checker, or six worker sessions, the job stops and asks for you.
+There is an end to it. After two rounds with the checker, or six worker sessions, the job stops and asks for you. It also does if you stop a session.
 
 ## Open in the trace
 
-- **Step 1 of each new session, Context.** This is all it knows. Compare the variants.
-- **The checker's first step.** The contract is there, the note is not.
-- **The last worker.** It mends one order. The supplier hears nothing twice.
+- **Step 1 of each new session, Context.** This is all it knows.
+- **The last worker.** It mends one order.
 
 ## What this does not solve
 
 - The contract is only as good as its lines. "Each supplier was told" is not in this one, so the checker does not look for it.
-- A worker that sends the mail and ends before it marks the item leaves the next one guessing. Here a session keeps two steps free at the end. In real work, ask the outbox.
+- A worker that sends the mail and ends before it marks the item leaves the next one guessing. In real work, ask the outbox.
 
 ## How real systems do it
 

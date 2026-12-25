@@ -15,7 +15,7 @@ export type Many = { type: "many"; key: string; seq: number; text: string; small
 export type Happening = { type: "event"; key: string; seq: number; text: string; small: string; look: "bad" | "ok" | "sleep" | "warn" | ""; at: number; to: { step: number; part: Part } | null };
 export type Item = Span | Many | Happening;
 
-const SERVICE: Record<string, string> = { bank_pay: "Bank", mail_send: "Mail", text_send: "Texts", inbox_list: "Inbox", inbox_read: "Inbox", doc_read: "Documents", doc_search: "Documents", order_get: "Orders", order_set: "Orders", supplier_list: "Suppliers", file_append: "Its files", file_read: "Its files", say: "Chat", ask_owner: "You", start_worker: "Workers" };
+const SERVICE: Record<string, string> = { bank_pay: "Bank", mail_send: "Mail", text_send: "Texts", inbox_list: "Inbox", inbox_read: "Inbox", doc_read: "Documents", doc_search: "Documents", order_get: "Orders", order_set: "Orders", supplier_list: "Suppliers", file_append: "Its files", file_read: "Its files", say: "Chat", ask_owner: "You", start_worker: "Workers", skill_read: "The shelf", skill_write: "The shelf" };
 const kindOf = (d: Did, calls: Call[]): Kind => (d.kind === "ask" || d.icon === "chat" ? "person" : d.kind === "wait" || d.kind === "end" ? "system" : calls.length ? "tool" : "model");
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 

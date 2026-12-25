@@ -19,7 +19,7 @@ export function BotPage() {
   const old = v.holds.filter((h) => h.state === "stale").length, busy = v.items.filter((i) => i.status !== "done" && i.status !== "cancelled").length, waits = v.mailbox.mail.filter((m) => m.state === "queued").length;
   return (
     <section className="page flat" aria-label="Bot">
-      <div className="strip-bar"><p className="totals"><span><b>{v.name}</b></span><span className={old ? "t-old" : ""}>{old ? <><b>{num(old)}</b> {old === 1 ? "copy is" : "copies are"} old</> : "The model holds the newest files"}</span><span><b>{busy}</b> open {busy === 1 ? "item" : "items"}</span><span><b>{waits}</b> {waits === 1 ? "mail waits" : "mails wait"}</span></p><span className="grow" /><small>{plural(v.context_gen, "time")} squeezed</small></div>
+      <div className="strip-bar"><p className="totals"><span><b>{v.name}</b></span><span className={old ? "t-old" : ""}>{old ? <><b>{num(old)}</b> {old === 1 ? "copy is" : "copies are"} old</> : "The model holds the newest files"}</span><span><b>{busy}</b> open {busy === 1 ? "item" : "items"}</span><span><b>{waits}</b> {waits === 1 ? "mail waits" : "mails wait"}</span></p><span className="grow" /><small>{v.context_gen > 1 ? `${plural(v.context_gen - 1, "time")} squeezed` : "Never squeezed"}</small></div>
       <HomeFiles v={v} bot={bot} />
       <Work bot={bot} />
       <Memory v={v} bot={bot} />

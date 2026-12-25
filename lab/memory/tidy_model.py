@@ -14,7 +14,8 @@ DATE = re.compile(r"\s*\(\d{1,2} \w{3}\)")
 
 
 def tidy_draft(prompt: str) -> str:
-    lines = [line for line in prompt.splitlines() if line.startswith("- ")]
+    # The notes come quoted, with a bar before each line. What it hands back must be a copy of the line itself.
+    lines = [line for line in (line.removeprefix("| ") for line in prompt.splitlines()) if line.startswith("- ")]
     remove: list[str] = []
     add: list[dict[str, object]] = []
     for index, older in enumerate(lines):

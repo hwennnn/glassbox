@@ -126,6 +126,17 @@ CREATE TABLE IF NOT EXISTS dispatch (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_dispatch ON dispatch (task_id) WHERE state = 'running';
 
+-- Who is behind the words a worker was given: the order, and each thing added later. One row by a stranger is enough
+-- for every payment of that work to ask the owner.
+CREATE TABLE IF NOT EXISTS task_words (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id  TEXT NOT NULL,
+  text_ref TEXT NOT NULL,
+  trust    TEXT NOT NULL CHECK (trust IN ('owner','model','untrusted')),
+  who      TEXT NOT NULL,
+  at       REAL NOT NULL
+);
+
 -- A report that did not count, kept so that the screen can say why.
 CREATE TABLE IF NOT EXISTS dispatch_refusal (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

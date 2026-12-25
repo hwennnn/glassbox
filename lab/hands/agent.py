@@ -2,6 +2,8 @@
 
 import json
 import sqlite3
+from dataclasses import replace
+from typing import Any
 
 from lab.agents import Agent, add
 from lab.bot.ctx import Ctx
@@ -43,13 +45,41 @@ def _reader_rules(conn: sqlite3.Connection, session: Session, run: Run) -> str:
 
 def helpers_start(ctx: Context, args: Args) -> Result:
     """The helpers are saved in the transaction that journals this result: after a crash there are not twelve."""
-    team.start(Ctx(ctx.conn, ctx.session, ctx.run.id, ctx.step), ctx.run.id, args["slices"])
+    at = _at(ctx)
+    if at.row("SELECT 1 FROM task WHERE owner_addr=?", ctx.run.id):
+        raise ValueError("you have started your helpers already. Read what is missing yourself")
+    team.start(at, ctx.run.id, args["slices"])
     many = len(args["slices"])
     return Result(
         f"STARTED {many} helpers. You sleep until all of them have ended.",
-        {"wait": {"mail_from": "helpers", "hours": None, "reason": f"{many} helpers are reading"}},
+        _until_they_end(f"{many} helpers are reading"),
         then="park",
     )
+
+
+def _until_they_end(reason: str) -> dict[str, Any]:
+    return {"wait": {"mail_from": "helpers", "hours": None, "reason": reason}}
+
+
+def _at(ctx: Context) -> Ctx:
+    return Ctx(ctx.conn, ctx.session, ctx.run.id, ctx.step)
+
+
+def helpers_wait(ctx: Context, args: Args) -> Result:
+    """You may ask the lead something while its helpers read. That wakes it early, so it needs a way back to sleep."""
+    if not team.waiting(_at(ctx), ctx.run.id):
+        raise ValueError("nobody reads for you now")
+    _at(ctx).emit("lead.said", "lead", args["say"])
+    return Result(
+        "SAID it. You sleep until your helpers have ended.", _until_they_end("the helpers are reading"), then="park"
+    )
+
+
+def finish(ctx: Context, args: Args) -> Result:
+    """Being awake is no sign that the helpers have ended. Their note is."""
+    if team.waiting(_at(ctx), ctx.run.id):
+        raise ValueError("your helpers still read. Use helpers_wait")
+    return own.finish(ctx, args)
 
 
 def digest(ctx: Context, args: Args) -> Result:
@@ -73,6 +103,13 @@ START = Tool(
     "local",
     helpers_start,
 )
+WAIT = Tool(
+    "helpers_wait",
+    "Say something to the owner, and sleep until your helpers have ended.",
+    params(say="What the owner should know now"),
+    "local",
+    helpers_wait,
+)
 DIGEST = Tool(
     "digest",
     "Send what you found and end your work.",
@@ -86,7 +123,12 @@ READ, WRITE = [_ALL["doc_read"]], [_ALL["order_get"], _ALL["order_set"]]
 TEAM = tuple(
     add(agent)
     for agent in (
-        Agent("lead", [START, *READ, *WRITE, _ALL["finish"]], _lead_rules, step_ended=_count_at_the_end),
+        Agent(
+            "lead",
+            [START, WAIT, *READ, *WRITE, replace(_ALL["finish"], perform=finish)],
+            _lead_rules,
+            step_ended=_count_at_the_end,
+        ),
         # The same job in one head.
         Agent("lead_alone", [*READ, *WRITE, _ALL["finish"]], _lead_rules, step_ended=_count_at_the_end),
         # A helper cannot write: the tool is not in its list, so no sentence in a contract can talk it into it.

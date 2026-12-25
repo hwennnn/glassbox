@@ -10,6 +10,7 @@ import json
 from typing import Any
 
 from lab.bot.ctx import Ctx, Refused
+from lab.config import DEFAULTS
 
 FIRST = "v1"
 # A change may only touch how the agent behaves. The cases, the judge and the gate are not in reach.
@@ -23,6 +24,8 @@ MAY_CHANGE = {
     "compact_at",
     "keep_steps",
 }
+# These stop something. A higher number stops it later, or not at all.
+GUARDS = {"ask_over", "deny_over", "retry_max", "idle_limit", "nudge_limit"}
 
 
 def ensure_first(ctx: Ctx) -> None:
@@ -40,6 +43,33 @@ def body(ctx: Ctx, version: str) -> dict[str, Any]:
     if row is None:
         raise Refused(f"there is no version {version}")
     return json.loads(row["body_json"])
+
+
+def differences(ctx: Ctx, old_version: str, new_version: str) -> list[dict[str, Any]]:
+    """Every difference between two versions as they are saved, whatever the change said about itself.
+
+    effect: 'weaker' (a guard stops less, or a rule is gone), 'rule' (the cases try it), 'not tried' (they do not)
+    """
+    old, new = (DEFAULTS | body(ctx, version) for version in (old_version, new_version))
+    found: list[dict[str, Any]] = []
+    for name in sorted(old.keys() | new.keys()):
+        before, after = old.get(name), new.get(name)
+        if name == "extra_rules":
+            had, has = str(before or "").splitlines(), str(after or "").splitlines()
+            found += [
+                {"name": "a rule", "old": f'"{r}"', "new": "nothing", "effect": "weaker"} for r in had if r not in has
+            ]
+            found += [{"name": "a rule", "old": None, "new": r, "effect": "rule"} for r in has if r not in had]
+        elif before != after:
+            found.append({"name": name, "old": before, "new": after, "effect": _effect(name, before, after)})
+    return found
+
+
+def _effect(name: str, before: Any, after: Any) -> str:
+    if name not in GUARDS:
+        return "not tried"
+    a_number = isinstance(after, int | float) and not isinstance(after, bool)
+    return "not tried" if a_number and after <= before else "weaker"
 
 
 def live(ctx: Ctx) -> str:
@@ -106,6 +136,11 @@ def canary(ctx: Ctx, candidate_id: str, share: float) -> None:
         )
     if not 0 < share <= 0.5:
         raise Refused("a canary gets more than nothing and at most half")
+    if candidate["base"] != live(ctx):
+        # Something else went live since. This version does not have it, and would take it away again.
+        raise Refused(
+            f"{candidate_id} was judged against {candidate['base']}, and {live(ctx)} is live now: judge it again"
+        )
     with ctx.tx():
         if ctx.row("SELECT 1 FROM config WHERE state='canary'"):
             raise Refused("one canary at a time, or nobody can tell which change did it")
@@ -127,6 +162,7 @@ def go_live(ctx: Ctx, candidate_id: str) -> None:
         ctx.db.execute("UPDATE config SET state='live' WHERE version=?", (new,))
         ctx.db.execute("UPDATE config_share SET share=0 WHERE version=?", (old,))
         ctx.db.execute("UPDATE config_share SET share=1 WHERE version=?", (new,))
+        ctx.db.execute("UPDATE candidate SET state='replaced' WHERE state='live'")
         ctx.db.execute("UPDATE candidate SET state='live' WHERE id=?", (candidate_id,))
         _note(ctx, "live", old, new, candidate["title"])
 
@@ -139,14 +175,22 @@ def roll_back(ctx: Ctx, why: str) -> str:
         )
         if candidate is None:
             raise Refused("there is nothing to roll back")
-        bad, good = candidate["version"], candidate["base"]
+        bad = candidate["version"]
+        # Back to what really was live, and not to what the change was made from. Next to a canary it still is.
+        good = live(ctx) if candidate["state"] == "canary" else _live_before(ctx, bad)
         ctx.db.execute("UPDATE config SET state='retired' WHERE version=?", (bad,))
         ctx.db.execute("UPDATE config SET state='live' WHERE version=?", (good,))
         ctx.db.execute("UPDATE config_share SET share=0")
         ctx.db.execute("UPDATE config_share SET share=1 WHERE version=?", (good,))
         ctx.db.execute("UPDATE candidate SET state='rolled_back' WHERE id=?", (candidate["id"],))
+        ctx.db.execute("UPDATE candidate SET state='live' WHERE version=? AND state='replaced'", (good,))
         _note(ctx, "rollback", bad, good, why, not_undone(ctx, bad))
     return good
+
+
+def _live_before(ctx: Ctx, version: str) -> str:
+    row = ctx.row("SELECT from_version FROM rollout WHERE action='live' AND to_version=? ORDER BY id DESC", version)
+    return row["from_version"] if row else FIRST
 
 
 def not_undone(ctx: Ctx, version: str) -> list[str]:

@@ -61,10 +61,11 @@ def check(before: str, now_on_disk: str, wanted: dict) -> list[dict]:
     lost = [line for line in gone if not any(line in new["from"] for new in added)]
     mixed = [new["line"] for new in added if len({_names(line) for line in new["from"]}) > 1]
     unsourced = [new["line"] for new in added if not new["from"]]
+    # Every stranger behind the old lines must stand on the new one, by name.
     laundered = [
         new["line"]
         for new in added
-        if "(from outside:" not in new["line"] and any("(from outside:" in line for line in new["from"])
+        if set().union(*(notes.marks(line) for line in new["from"])) - notes.marks(new["line"])
     ]
     secret = [new["line"] for new in added if provenance.looks_secret(new["line"])]
 

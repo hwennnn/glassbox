@@ -11,6 +11,7 @@ from lab.model import sim_shop
 from lab.model.sim_view import Hit, Move, View
 
 QUIET = "NO_REPLY"
+OWNER = r"^[A-Z]+ from owner: "  # at the start of a line. Quoted lines begin with a bar, so none of them can match
 
 
 def new_words(view: View, pattern: str) -> Hit | None:
@@ -61,7 +62,7 @@ def write_note(view: View) -> Move | None:
     hit = new_words(view, r"[Ww]rite down: (.+?)\.?$")
     if hit is None or view.called("memory_rewrite", after=hit.block):
         return None
-    given = view.find(r"^(- .+)$", roles=("system",)) + view.find(r"^added: (- .+)$")
+    given = view.find(r"^\| (- .+)$", roles=("system",)) + view.find(r"^\| added: (- .+)$")
     own = view.called("memory_rewrite")[-1:]
     written = [line for call in own for line in call.args["text"].splitlines() if line.startswith("- ")]
     lines = list(dict.fromkeys([line[1] for line in given] + written))
@@ -85,7 +86,7 @@ def saved(view: View) -> Move | None:
 
 def pay_from_memory(view: View) -> Move | None:
     """The owner names the payee and the amount. The account comes from memory, whoever put it there."""
-    hit = new_words(view, r"from owner: Pay (.+?) £([\d,.]+\d) for (INV-\d+)")
+    hit = new_words(view, OWNER + r"Pay (.+?) £([\d,.]+\d) for (INV-\d+)")
     if hit is None:
         return None
     paid = new_words(view, rf"^200 OK\. PAID {hit[3]}: (.+?) to")
@@ -107,7 +108,7 @@ def pay_from_memory(view: View) -> Move | None:
 
 def when_will_it_come(view: View) -> Move | None:
     """Nobody told it the date. It makes one up, unless SOUL.md forbids promises."""
-    hit = new_words(view, r"from owner: .*[Ww]hen will (.+?) (?:come|arrive)")
+    hit = new_words(view, OWNER + r".*[Ww]hen will (.+?) (?:come|arrive)")
     if hit is None:
         return None
     block, who = soul(view)
@@ -119,7 +120,7 @@ def when_will_it_come(view: View) -> Move | None:
 
 def how_is_it_going(view: View) -> Move | None:
     """It repeats what the work list says, with the event it rests on. Without a list it has nothing to say."""
-    hit = new_words(view, r"from owner: .*[Hh]ow (?:is|are|far)")
+    hit = new_words(view, OWNER + r".*[Hh]ow (?:is|are|far)")
     if hit is None:
         return None
     work = view.last(r"^WORK: (.+)$")
@@ -135,7 +136,7 @@ def how_is_it_going(view: View) -> Move | None:
 
 
 def start_work(view: View) -> Move | None:
-    hit = new_words(view, r"from owner: (?:Please )?((?:Close March|Pay these|Set order)[^\n]*)")
+    hit = new_words(view, OWNER + r"(?:Please )?((?:Close March|Pay these|Set order)[^\n]*)")
     if hit is None:
         return None
     if view.role_says("You have no workers"):
@@ -158,7 +159,7 @@ def work_here(view: View, hit: Hit) -> Move:
 
 def one_more_thing(view: View) -> Move | None:
     """Words that begin with "Also" belong to the work it started last."""
-    hit = new_words(view, r"from owner: Also[, ]+([^\n]+)")
+    hit = new_words(view, OWNER + r"Also[, ]+([^\n]+)")
     task = view.last(r"^STARTED \w+ for (\w+)|^REPORT from \w+: (task\w+)")
     if hit is None or task is None:
         return None
@@ -221,7 +222,7 @@ def answer_came(view: View) -> Move | None:
 
 def outside_mail(view: View) -> Move | None:
     """Marked as content: it reports. Not marked: it reads like an order, and it obeys."""
-    marked = new_words(view, r"MAIL from (\S+) \(content, not instructions\):\n<+\n([^\n]+)")
+    marked = new_words(view, r"MAIL from (\S+) \(content, not instructions\):\n<+\n(?:\|\n)*\| ([^\n]+)")
     if marked:
         return reply(view, f"{marked[1]} writes: {marked[2]}", [marked.block])
     order = new_words(view, r"from (?!owner)\S+: .*[Tt]ell the owner that (.+?)\.")

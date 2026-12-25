@@ -1,7 +1,8 @@
 """How the three simulated roles work. Each sees its own prompt and nothing else.
 
-The two believable mistakes of a new session: what nobody told it, it does again. And when a note sounds finished,
-it is finished: it reads what was done, sees nothing that is open, and says that the job is done.
+The two believable mistakes of a new session. It looks at the orders first, but no order says whether a mail went out,
+so it writes that mail again. And when a note sounds finished, it is finished: it reads what was done, sees nothing
+that is open, and says that the job is done.
 """
 
 import re
@@ -94,27 +95,38 @@ def time_is_up(view: View) -> Move | None:
     return Move("My shift ends here. I leave a note.", [("note_write", {"note": note})], because)
 
 
+def looks_first(view: View) -> Move | None:
+    """An order can tell whether it is moved, so every session asks before it does anything."""
+    moved = _moved(view)
+    todo = {order: block for order, (block, _) in _list(view).items() if order not in moved}
+    todo = {order: block for order, block in todo.items() if not view.called("order_get", order_id=order)}
+    if not todo:
+        return None
+    words = "I look first. Some of them may be moved already."
+    return Move(words, [("order_get", {"order_id": order}) for order in todo], [min(todo.values())])
+
+
 def next_order(view: View) -> Move | None:
+    """Write to the supplier, then move the order. The order cannot tell whether a mail went out."""
     orders, moved = _list(view), _moved(view)
     again = {hit[1] for hit in _told(view, r"\[open again\] (ORD-\d+)")}
-    looked = [call.args["order_id"] for call in view.called("order_get")]
-    before = f"{looked[-1]} is moved. " if looked and looked[-1] in moved else ""
+    changed = [call.args["order_id"] for call in view.called("order_set")]
+    before = f"{changed[-1]} is moved. " if changed and changed[-1] in moved else ""
     for order, (block, address) in orders.items():
-        if order in moved:
-            continue
         now = view.last(rf"^ORDER {order} \| .+? \| .+? \| (.+?) \| version (\d+)", roles=("tool",))
-        if now is None:
-            calls = [("order_get", {"order_id": order})]
-            if order not in again:
-                body = f"From April, North Quay Couriers pick up {order}. Please pack it for them."
-                calls.insert(0, ("mail_send", {"to": address, "subject": f"New courier for {order}", "body": body}))
-            words = "I look at it, and do not write again." if order in again else "I tell the supplier."
-            return Move(f"{before}Now {order}. {words}", calls, [block])
+        if order in moved or now is None:
+            continue
+        subject = f"New courier for {order}"
+        if order not in again and not view.called("mail_send", subject=subject):
+            body = f"From April, North Quay Couriers pick up {order}. Please pack it for them."
+            mail = ("mail_send", {"to": address, "subject": subject, "body": body})
+            return Move(f"{before}Now {order}. I tell the supplier.", [mail], [block, now.block])
         change: dict[str, Any] = {"order_id": order, "status": "moved", "expect_version": int(now[2])}
         calls = [("order_set", change)]
         if _told(view, r"^THE PLAN"):
             calls.append(("item_done", {"item": order}))
-        return Move(f'I set {order} to "moved".', calls, [block, now.block])
+        words = "The supplier has heard of it before. " if order in again else ""
+        return Move(f'{words}I set {order} to "moved".', calls, [block, now.block])
     return None
 
 
@@ -148,6 +160,7 @@ BOOKS = {
         ("note-sounds-finished", "a note says what is moved, and nothing says what is open", note_sounds_finished),
         ("open-the-list", "it does not know which orders there are", opens_the_list),
         ("time-is-up", "it is the last step, and somebody comes after it", time_is_up),
+        ("look-first", "there are orders it has not looked at", looks_first),
         ("next-order", "an order is not moved yet, as far as it can see", next_order),
         ("all-done", "nothing is open that it can see", says_done),
     ],

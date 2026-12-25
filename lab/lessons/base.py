@@ -117,7 +117,12 @@ def start(
     for point, match, times in chosen:
         faults.add(conn, session.id, point, match, times)
     if lesson.setup:
-        return session.id, lesson.setup(conn, session)
+        run_ids = lesson.setup(conn, session)
+        # A chat always listens, or you could not write to it. All other work waits for the word, as below.
+        conn.execute(
+            "UPDATE run SET pause_mode = ? WHERE session_id = ? AND agent NOT LIKE 'pip%'", (pause_mode, session.id)
+        )
+        return session.id, run_ids
     run_ids = []
     for task in lesson.tasks:
         # The words are in place before the run may start.

@@ -16,9 +16,14 @@ def post(
     sender: str,
     type: str,
     text: str,
-    trust: str = "owner",
+    trust: str = "untrusted",
 ) -> bool:
-    """Save one mail. The sender picks the id, so posting twice is one mail. False: it was there."""
+    """Save one mail. The sender picks the id, so posting twice is one mail. False: it was there.
+
+    `trust` is what the caller knows about the way the mail came in. Whoever
+    forgets to say it gets the careful answer: a stranger, whatever the name is.
+    """
+    sender = " ".join(sender.split())  # a name with a line end in it could write a line of its own
     waits = type == "fyi" and not _others_wait(ctx, to)
     if type != "fyi":
         because = f"a {type} wakes at once"

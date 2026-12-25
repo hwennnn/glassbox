@@ -136,7 +136,8 @@ LESSON = Lesson(
         Variant(
             "One run does everything",
             settings={"router": False},
-            expect="Your question waits until all eight invoices are paid.",
+            expect="No workers, and new mail waits while a turn is running. So your question waits until all eight"
+            " invoices are paid.",
         ),
         Variant("Chat and work apart", expect="The answer comes while the worker is still paying."),
     ),

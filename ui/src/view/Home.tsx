@@ -66,14 +66,19 @@ const SAID: Record<MemoryFact["trust"], string> = { owner: "you said it", tool: 
 const STATE: Record<MemoryFact["state"], [string, string]> = { active: ["in use", ""], superseded: ["replaced", ""], disputed: ["set aside", "warn"], quarantined: ["set aside", "warn"], forgotten: ["forgotten", ""] };
 type Do = ReturnType<typeof useDo>;
 export function Memory({ v, bot }: { v: BotView; bot: Bot }) {
-  const go = useDo(bot);
+  const go = useDo(bot), { snap } = useLab();
+  // A sleeping bot is squeezed when it wakes, so the button alone would seem to do nothing. And the last steps
+  // always stay, so with little talk there may be nothing to squeeze.
+  const since = snap.events.slice(snap.events.findLastIndex((e) => e.type === "bot.compaction_asked")), wish = since[0]?.type === "bot.compaction_asked";
+  const squeezed = since.some((e) => e.type === "phase.compact" && /->/.test(e.summary)), asked = wish && !squeezed && !since.some((e) => e.type === "phase.send");
+  const say = !wish ? "" : asked ? "It will be squeezed before its next answer." : squeezed ? "It was squeezed." : "Nothing was old enough to squeeze. The last steps always stay.";
   return (
     <>
       <Facts v={v} go={go} />
       <Tidy v={v} go={go} />
       <section><h2>What the model has in its window</h2>
         <p className="soft">Squeezed, old talk becomes one summary. The copies of the files may go with it, so it is told them again.</p>
-        <div className="row"><button className="btn line" data-tip="squeeze" onClick={() => go("Squeezing its memory", "compact")}>Squeeze it now</button></div>
+        <div className="row"><button className="btn line" data-tip="squeeze" disabled={asked} onClick={() => go("Squeezing its memory", "compact")}>Squeeze it now</button>{say && <small role="status">{say}</small>}</div>
         {v.launch && <details className="more-in"><summary>What it was told at the start, {num(v.launch.parts.reduce((a, p) => a + p.tokens, 0))} tokens</summary>{v.launch.parts.map((p) => <div key={p.title}><h3>{p.title}</h3><pre tabIndex={0}>{p.text}</pre></div>)}<p className="soft">Built once, and never changed.</p></details>}</section>
     </>
   );

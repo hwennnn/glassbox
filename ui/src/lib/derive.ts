@@ -10,19 +10,11 @@ export function worldAt(world: World, now: number | null): World {
   const later = world.bank.filter((r) => r.at_sim > now).reduce((a, r) => a + (Number(r.amount) || 0), 0);
   return { ...world, bank: cut(world.bank), mail: cut(world.mail), texts: cut(world.texts), orders: cut(world.orders), inbox: cut(world.inbox), documents: world.documents, bank_balance: world.bank_balance === null ? null : world.bank_balance + later };
 }
-// The same effect standing twice in a service, found in the service's own rows, not in the trace.
-const SAME: Record<string, string[]> = { bank: ["payee", "amount", "ref"], mail: ["to", "subject", "ref"], texts: ["to", "text"] };
-export function twiceIn(service: string, rows: WorldRow[]): Set<string> {
-  const fields = SAME[service];
-  const out = new Set<string>();
-  if (!fields) return out;
-  const seen = new Map<string, string>();
-  for (const r of rows) {
-    const key = JSON.stringify(fields.map((f) => r[f] ?? null));
-    const first = seen.get(key);
-    if (first) { out.add(first); out.add(r.id); } else seen.set(key, r.id);
-  }
-  return out;
+// One action that stands twice in a service. Both rows carry the operation that made them, and that decides:
+// five answers "Noted." to five messages are five actions, and equal words prove nothing.
+export function twiceIn(rows: WorldRow[]): Set<string> {
+  const by = Map.groupBy(rows.filter((r) => r.op_id), (r) => r.op_id);
+  return new Set([...by.values()].flatMap((same) => (same.length > 1 ? same.map((r) => r.id) : [])));
 }
 
 // Two runs side by side: what each step did, without ids that always differ.

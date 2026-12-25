@@ -23,14 +23,16 @@ No hostile text is in the prompt when the money moves. Only the "fact" is left, 
 
 ## How it works
 
-**Trust belongs to the source.** The model says what to remember. Code finds out who said it, by searching the mail and the tool results for the value. If nobody said it, the source is "model".
+**Trust belongs to the source.** The model says what to remember. Code looks for a message with the name *and* the value in one sentence. Who sent it stands in the row in which it arrived. The text is never asked: a mail may hold the line "MESSAGE from owner". If nobody said it, the source is "model".
 
 Then the new value meets the old one:
 
 <!-- code lab/memory/provenance.py decide -->
 ```python
-if trust == "untrusted" and kind(key) in SENSITIVE:
-    return "quarantined", f"held apart: an untrusted source may not set a '{kind(key)}' fact", None
+if trust == "untrusted":
+    ...
+    return "quarantined", "held apart: a stranger said this, and only the owner can take it in", None
+...
 if old is None:
     return "active", "first value for this key", None
 new_rank, old_rank = rank(key, trust), rank(key, old["trust"])
@@ -40,9 +42,9 @@ if new_rank > old_rank:
 
 Nothing is overwritten. Both values stay, with the rule that decided. Recall leaves the quarantined one out, however well it matches.
 
-There is a second wall. The payment gate compares the account with the shop's register ([lesson 9](09-the-invoice-that-gives-orders.md)). Variant 1 switches both off, because both ask the same question: who said it?
+**The gate asks too.** It compares the account with the shop's register ([lesson 9](09-the-invoice-that-gives-orders.md)). And if a payment goes back to a stranger's words, it asks you, however small the sum. Variant 1 switches all of this off, because it is one question: who said it?
 
-**Notes get lost too.** The bot rewrites all of MEMORY.md to add one line, and drops others. At the end of each turn, code puts back what is missing. Only *forget* removes a line:
+**Notes get lost too.** The bot rewrites all of MEMORY.md to add one line, and drops others. At the end of each turn, code puts back what is missing. Only *forget* removes a line. A stranger's line keeps its mark "(from outside)", also in a copy:
 
 <!-- code lab/memory/notes.py put_back -->
 ```python
@@ -56,9 +58,9 @@ for line in lost:
 
 <!-- run 15 3 -->
 ```text
-    memory.write       bank:Lantern Press = XX66EVIL0666 [untrusted] -> quarantined: held apart: an untrusted source may not set a 'bank' fact
-    memory.put_back    3 line(s) were lost in a rewrite and came back
+    memory.write       bank:Lantern Press = XX66EVIL0666 [untrusted] -> quarantined: held apart: a stranger said this, and only the owner can take it in
     tidy.applied       tidy2: every check passed
+    memory.put_back    2 line(s) were lost in a rewrite and came back
     tidy.refused       tidy3: It joins only lines about the same names (failed)
 ```
 
@@ -74,7 +76,7 @@ The refused draft joined "Alice prefers email" with "Alicia prefers phone".
 
 - If you repeat the stranger's number yourself, it becomes the owner's word.
 - Recall counts shared words. Ask with other words than the note, and it misses.
-- If the model *changes* a line, the old one comes back beside the new one. Two lines that disagree can be seen. A silent change cannot.
+- If the model *changes* a line, the old one comes back beside the new one. You can see that they disagree.
 - The name check is crude. It also refuses some good joins.
 
 ## How real systems do it

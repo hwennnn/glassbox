@@ -5,6 +5,7 @@ import re
 import sqlite3
 from typing import Any
 
+from lab import journal
 from lab.agents import Agent, Note, add
 from lab.bot import fork
 from lab.bot.ctx import Ctx
@@ -71,27 +72,58 @@ def note_write(ctx: Context, args: Args) -> Result:
 
 
 def verdict(ctx: Context, args: Args) -> Result:
-    """One line for each item, or it does not count: silence about an item must not look like a yes."""
-    found = dict(re.findall(r"^(?:PASS|FAIL) (ORD-\d+) \| (.+)$", "\n".join(args["lines"]), re.M))
-    rows = foreman.items(_at(ctx), ctx.run.settings["job"])
-    silent = [row["what"] for row in rows if not any(order in row["what"] for order in found)]
+    """One line for each item, and a look behind each line. Silence must not look like a yes, and a yes is a claim."""
+    said = re.findall(r"^(PASS|FAIL) (ORD-\d+) \| (.+)$", "\n".join(args["lines"]), re.M)
+    rows = {_order(row): row for row in foreman.items(_at(ctx), ctx.run.settings["job"])}
+    seen, wanted = _looked(ctx), _wanted(ctx)
+    silent = [row["what"] for order, row in rows.items() if order not in {line[1] for line in said}]
     if silent:
         raise ValueError(f"no line about: {'; '.join(silent)}")
-    failed = [line for line in args["lines"] if line.startswith("FAIL")]
-    for line in failed:
-        order, why = line.removeprefix("FAIL ").split(" | ", 1)
-        row = _item(ctx, order)
+    blind = [order for order in rows if order not in seen]
+    if blind:
+        raise ValueError(f"you have not looked at: {', '.join(blind)}. Open them first")
+    failed = {order: why for word, order, why in said if word == "FAIL" and order in rows}
+    for order in rows:
+        if order not in failed and wanted and seen[order] != wanted:  # it said PASS, and its own look says no
+            failed[order] = f'the order says "{seen[order]}"'
+    for order, why in failed.items():
         _change(
-            ctx, "UPDATE job_item SET state='open again', why=? WHERE job_id=? AND no=?", why, row["job_id"], row["no"]
+            ctx, "UPDATE job_item SET state='open again', why=? WHERE job_id=? AND no=?",
+            why, rows[order]["job_id"], rows[order]["no"],
         )  # fmt: skip
-    words = f"{len(args['lines']) - len(failed)} of {len(args['lines'])} hold. {' '.join(failed)}".strip()
+    lines = " ".join(f"FAIL {order} | {why}" for order, why in failed.items())
+    words = f"{len(rows) - len(failed)} of {len(rows)} hold. {lines}".strip()
     _at(ctx).emit("job.checked", "checker", words, args["lines"], "fail" if failed else "ok")
     return Result(f"SAVED: {words}", then="finish")
 
 
+def _looked(ctx: Context) -> dict[str, str]:
+    """order -> the status it had when THIS run opened it. From the journal, not from what the run says it did."""
+    out = {}
+    for entry in journal.read(ctx.conn, ctx.run.id):
+        if entry.tool == "order_get" and entry.phase == "result" and entry.payload["result"]["ok"]:
+            line = re.match(r"ORDER (ORD-\d+) \| .* \| (.+?) \| version \d+", entry.payload["result"]["text"])
+            if line:
+                out[line[1]] = line[2]
+    return out
+
+
+def _wanted(ctx: Context) -> str | None:
+    """The status that the contract asks for. If it names none, code can tell that somebody looked, and no more."""
+    job = _at(ctx).row("SELECT contract_ref FROM job WHERE id=?", ctx.run.settings["job"])
+    text = _at(ctx).get(job["contract_ref"]) if job and job["contract_ref"] else "[]"
+    named = re.search(r'the status "([^"]+)"', "\n".join(json.loads(text)))
+    return named[1] if named else None
+
+
+def _order(row: dict[str, Any]) -> str:
+    named = re.search(r"\bORD-\d+", row["what"])
+    return named[0] if named else row["what"]
+
+
 def _item(ctx: Context, name: str) -> dict[str, Any]:
     for row in foreman.items(_at(ctx), ctx.run.settings["job"]):
-        if name in row["what"]:
+        if name in (_order(row), row["what"]):  # the whole name: ORD-1 is not ORD-10
             return row
     raise ValueError(f"no item about {name} in the plan")
 

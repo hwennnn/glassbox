@@ -49,11 +49,11 @@ The careless lines get 1 of 6.
 
 <!-- run 17 3 -->
 ```text
-  ✗ skill.judged       lost-parcel: reject. It breaks a case that worked: The customer got a book with torn pages and is not happy.
+  ✗ skill.judged       lost-parcel: reject. It breaks a case that worked: The customer got a book with torn pages and is not happy.…
     skill.judged       lost-parcel: pass. Better on the held-out cases: 6 fixed, 0 broken, p = 0.0312,…
 ```
 
-The first draft wanted every request about a parcel, a book or an order. The second says only "lost on its way". Gate off, the first one ships, and the next day a book that *came back* is sent out again:
+The first draft wanted every request about a parcel, a book or an order. The second says only "lost on its way". After three refusals a run must stop: each try is one more chance for luck. Gate off, the first one ships, and the next day a book that *came back* is sent out again:
 
 <!-- run 17 4 -->
 ```text

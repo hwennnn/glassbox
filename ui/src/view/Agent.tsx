@@ -4,7 +4,7 @@ import { useLab } from "./context.ts";
 import { Chat } from "./Chat.tsx";
 
 // The lab calls the shop's agents by their job; a person would say bookkeeper.
-export const titled = (agent: string) => (agent === "pip" ? "Pip" : "Bookkeeper");
+export const titled = (agent: string) => (agent.startsWith("pip") ? "Pip" : "Bookkeeper");
 // The word beside the name: what is it doing, for somebody who looks up from other work.
 export function doing(r: RunDetail["run"], bot = false, broke = false): [string, string] {
   if (r.state === "needs_you") return ["Waiting for you", "warn"];

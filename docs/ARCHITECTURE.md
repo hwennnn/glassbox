@@ -64,7 +64,7 @@ eval_case(id, from_event, input_ref, expect_json, split, frozen_at)
 candidate(id, base_config, change_json, state, report_ref), config(version, body_json, state)
 ```
 
-`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, dispatch, eval_case, candidate`, and for lessons 17 to 19 `skill, digest, job, job_item, job_note`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
+`lab/schema/engine.sql` holds the tables of the engine, and `config`, which the engine reads and `lab/improve` writes. `lab/schema/bot.sql` holds `memory, trigger, receipt, mail, item, item_event, task, task_words, dispatch, eval_case, candidate`, and for lessons 17 to 19 `skill, digest, job, job_item, job_note`. `lab/schema/trace.sql` holds `span, span_mark, span_upto`: a copy of the event log in another shape, which can be thrown away. Every process loads every file in `lab/schema/`, so each statement must say `IF NOT EXISTS`. The files are the exact columns; the list above is the idea. Beyond the list the engine has: `counter, clock, setting, worker, inbound` (what a run is told at its next step), `compaction, checkpoint, cache_entry, breaker, volume, volume_checkpoint`; `session` also has a model, settings and a budget shared by its runs; `event` has a status.
 
 A run's state changes only by `UPDATE ... WHERE id=? AND version=? AND lease_gen=?`. Zero rows changed means someone else owns it: stop.
 
@@ -317,7 +317,7 @@ type RecallRow = { memory_id: string; key: string; value: string; trust: Trust; 
 Actions, all with `session` in the body. Each answers with the new `BotView`, or 409 and `{error, why}` when a rule refuses.
 
 ```
-POST /api/bot/:agent/mail        {from, type, text, trust?}
+POST /api/bot/:agent/mail        {from, type, text}         a stranger's mail, always: who may call this is not known
 POST /api/bot/:agent/forget      {line} or {memory_id}     the only way a remembered line leaves
 POST /api/bot/:agent/compact                               at the next step boundary
 POST /api/bot/:agent/tidy                                  start the nightly tidy-up now: a run of its own, so the answer may still say "draft"
@@ -333,13 +333,14 @@ PUT  /api/bot/:agent/files       {path, text}
 ```ts
 type ImproveView = {
   clusters: { id: string; title: string; rule: string; count: number; severity: "money"|"wrong"|"waste";
+              secret: number;                                                // runs behind secret cases: counted, and not in the examples
               examples: { run_id: string; step: number; event_seq: number; note: string }[] }[];
   cases: { id: string; title: string; cluster_id: string|null; from_run: string|null; from_event: number|null;
            split: "tune"|"held_out"; must_not_fail: boolean; input_ref: string;
-           expect: { check: string; words: string }; frozen_at: number }[];      // held-out cases are listed, not shown to the proposer
+           expect: { check: string; words: string }; frozen_at: number }[];      // a held-out case is only "secret 3", with nulls and an empty input_ref, until a change has passed
   candidates: { id: string; title: string; cluster_id: string|null; base: string; version: string;
                 level: "remove_step"|"approval"|"check"|"rule_text"|"memory"; diff: string[]; predicts: string;
-                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back";
+                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back"|"replaced";
                 report: GateReport | null }[];
   versions: { version: string; state: "live"|"canary"|"retired"|"draft"; share: number; from_candidate: string|null; body: unknown;
               runs: number; bad_runs: number }[];
@@ -350,6 +351,8 @@ type GateReport = {
   verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
   notes: string[];                                                             // what the trials are worth in this report: show it
   noise: number; seed: number; round: number; calls: number; cost: number;     // round: how often this candidate was judged
+  changes: { name: string; old: unknown; new: unknown; effect: "weaker"|"rule"|"not tried" }[];   // every difference from the live version
+  written_until: number;                                                       // the newest candidate at that time. Later ones may have seen the verdict
   splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
             fixed: number; broken: number; diff: number; low: number; high: number; p: number;
             p_unpaired: number;                                                // the same numbers, had we forgotten the pairs
@@ -367,9 +370,9 @@ POST /api/improve/candidates     {preset} or {title, cluster_id, change}   prese
 POST /api/improve/gate           {candidate_id, noise?, seed?, trials?}    noise 0 to 0.5, off by default: the simulated model slips now and then
 GET  /api/improve/tries          ?candidate_id= &case_id=                  every call the gate made: {round, case_id, version, trial, request_ref, reply_ref, tok_input, tok_output, cost, passed, note}[]
 POST /api/improve/work                                     lesson 16: eight new small jobs, each draws its version
-POST /api/improve/canary         {candidate_id, share}     refused unless the gate passed
+POST /api/improve/canary         {candidate_id, share}     refused unless the gate passed, against the version that is live now
 POST /api/improve/live           {candidate_id}
-POST /api/improve/rollback       {why}
+POST /api/improve/rollback       {why}                     back to the version that was live before
 ```
 
 ### Where the bot joins the loop
@@ -381,6 +384,7 @@ Through the hooks in `lab/agents.py`, and nowhere else. `lab/bot/agent.py` regis
 - An agent without tools (`tidy`, the nightly tidy-up) is done when it has answered.
 - `lab.bot.triggers.next_moments` tells the scheduler when an FYI has waited long enough or a wait ends. Repeating timers are left out.
 - A fork of a chat gets the home, the receipts, the memory and the mail as they were before that step (`lab/bot/fork.py`). Items, tasks and wake-ups are not copied.
+- `permissions.doubts` holds functions that the payment gate asks: who gave this order? `lab/bot/orders.py` adds one. A reason that comes back turns the payment into a question for the owner.
 - Lessons 17 to 19 are more agents of the same kind, each with its own tools and rules: `clerk` (`lab/skills`), `lead` and `reader` (`lab/hands`), `planner`, `worker` and `checker` (`lab/shift`). `lab.bot.triggers.tick` also calls `lab.hands.team.tick` and `lab.shift.foreman.tick`: they look at the rows of runs that ended, and start the next ones.
 - `tests/make_fixtures.py` writes the examples in `ui-fixtures/` from real runs.
 

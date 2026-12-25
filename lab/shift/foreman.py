@@ -41,7 +41,7 @@ def handover(ctx: Ctx) -> str:
 def tick(conn: sqlite3.Connection) -> None:
     for row in conn.execute("SELECT * FROM job WHERE state NOT IN ('done','needs_you')").fetchall():
         run = runs.get(conn, row["run_id"])
-        if run.state in runs.FINAL and run.state != "cancelled":
+        if run.state in runs.FINAL:
             ctx = Ctx(conn, runs.get_session(conn, row["session_id"]))
             with ctx.tx():
                 _next(ctx, dict(row), run)
@@ -49,16 +49,22 @@ def tick(conn: sqlite3.Connection) -> None:
 
 def _next(ctx: Ctx, job: dict[str, Any], ended: Run) -> None:
     open_items = [item for item in items(ctx, job["id"]) if item["state"] != "done"]
+    if ended.state == "cancelled":  # a person said stop, so nobody new begins, and the job does not look alive
+        return _set(ctx, job, "needs_you", f"You stopped the {ended.agent}, {ended.id}. Open items: {len(open_items)}")
     if ended.agent == "planner":
         if not open_items:
             return _set(ctx, job, "needs_you", "The planner left no plan")
         return _session(ctx, job, "worker", "working", 0)
     if ended.agent == "checker":
-        if not open_items and ended.state == "done":
+        judged = ended.state == "done"  # only a verdict ends a checker well, and it needs a look at every item
+        if not open_items and judged:
             return _set(ctx, job, "done", "The checker looked at every item, and all hold")
         if job["rounds"] >= MOST_ROUNDS:
-            return _set(ctx, job, "needs_you", f"Sent back {MOST_ROUNDS} times, and it is still not right")
+            why = f"Sent back {MOST_ROUNDS} times, and it is still not right" if judged else "No checker ends well"
+            return _set(ctx, job, "needs_you", why)
         ctx.db.execute("UPDATE job SET rounds=rounds+1 WHERE id=?", (job["id"],))
+        if not judged:
+            return _session(ctx, job, "checker", "checking", 0)
         return _session(ctx, job, "worker", "working", morning(ctx))
     if handover(ctx) != "full" and said_done(ctx, ended.id):
         return _set(ctx, job, "done", "The session says so. Nobody looked")

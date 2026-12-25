@@ -90,6 +90,7 @@ def failures_of(entries: list[journal.Entry], world: dict[str, list[dict[str, An
                 entry,
                 f"{first.tool} answered OK in step {first.step} and changed nothing",
                 tool=first.tool,
+                about=[_about(one)[1] for one in empty],
             )
     return list(found.values())
 

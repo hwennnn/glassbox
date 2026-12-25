@@ -196,16 +196,20 @@ def moved(end: dict[str, Any]) -> list[str]:
 EVERY = [order["id"] for order in lesson_19.ORDERS]
 
 
-def test_19_from_the_old_chat_finished_work_is_done_again():
+def test_19_from_the_old_chat_work_that_was_cut_is_done_again():
     end = run(19, 1)
-    assert len(mails(end)) == 14 and set(mails(end)) == set(EVERY)
+    twice = {one for one in EVERY if mails(end).count(one) == 2}
+    assert len(mails(end)) == 8 and set(mails(end)) == set(EVERY) and moved(end) == EVERY
+    assert twice == {EVERY[2], EVERY[4]}  # the mail was the last thing that a session did
+    first = [step["ops"][0]["tool"] for step in end["steps"]["r2"][:2]]
+    assert first == ["doc_read", "order_get"]  # it looks before it writes, so this is no carelessness
 
 
 def test_19_a_note_that_is_true_and_ends_the_job_too_early():
     end = run(19, 2)
-    assert moved(end) == mails(end) == EVERY[:3]
+    assert moved(end) == mails(end) == EVERY[:2]
     assert [job["state"] for job in end["job"]] == ["done"]  # says the job
-    assert "ORD-61, ORD-62, ORD-63 are moved" in end["job_note"][0]["text"]
+    assert "ORD-61, ORD-62 are moved" in end["job_note"][0]["text"]
 
 
 def test_19_contract_plan_and_checker_end_it_right():
@@ -213,16 +217,16 @@ def test_19_contract_plan_and_checker_end_it_right():
     assert sorted(mails(end)) == EVERY and moved(end) == EVERY  # one mail each, and the world says moved
     assert 'FAIL ORD-64 | it is "old courier"' in said(end, "job.checked")[0]
     assert end["job"][0]["state"] == "done" and end["job"][0]["rounds"] == 1
-    assert "NEXT: ORD-64. Write to invoices@lanternpress.example" in end["job_note"][0]["text"]
+    assert "NEXT: ORD-63. Write to invoices@lanternpress.example" in end["job_note"][0]["text"]
 
 
 def test_19_a_new_session_starts_from_the_record_and_the_checker_gets_no_note():
     end = run(19, 3)
     agents = {run.id: run.agent for run in end["runs"]}
-    assert list(agents.values()) == ["planner", "worker", "worker", "checker", "worker", "checker"]
-    second, checker = ("\n".join(texts(end["steps"][id][0])) for id in ("r3", "r4"))
+    assert list(agents.values()) == ["planner", "worker", "worker", "worker", "checker", "worker", "checker"]
+    second, checker = ("\n".join(texts(end["steps"][id][0])) for id in ("r3", "r5"))
     assert (
-        "THE PLAN, as it stands now" in second and "NEXT: ORD-64" in second and "New courier for ORD-61" not in second
+        "THE PLAN, as it stands now" in second and "NEXT: ORD-63" in second and "New courier for ORD-61" not in second
     )
     assert "CONTRACT, what done means" in checker and "NOTE\n" not in checker and "[done]" not in checker
 

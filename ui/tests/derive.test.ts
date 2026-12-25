@@ -16,9 +16,11 @@ test("the cached part of a prompt is always a prefix", () => {
     assert.equal(marks.lastIndexOf(true) + 1, marks.filter(Boolean).length, `step ${d.step}`);
   }
 });
-test("the same payment twice is found by its content, not its id", () => {
-  const rows = [row("P-1", { payee: "A", amount: 5, ref: "I" }), row("P-2", { payee: "A", amount: 5, ref: "I" }), row("P-3", { payee: "A", amount: 6, ref: "J" })];
-  assert.deepEqual([...twiceIn("bank", rows)], ["P-1", "P-2"]);
+test("twice means two rows of one operation, not two equal texts", () => {
+  const again = [row("P-1", { op_id: "r1:1:0", ref: "I" }), row("P-2", { op_id: "r1:1:0", ref: "I" }), row("P-3", { op_id: "r1:2:0", ref: "J" })];
+  assert.deepEqual([...twiceIn(again)], ["P-1", "P-2"]);
+  const noted = [2, 4, 6, 8, 10].map((n) => row(`T-${n}`, { op_id: `r1:${n}:0`, to: "you", text: "Noted." }));
+  assert.equal(twiceIn(noted).size, 0, "five answers to five messages are five actions");
 });
 test("looking back hides later rows and gives the bank its money back", () => {
   const w: World = { bank_balance: 90, bank: [row("a", { amount: 3, at_sim: 5 }), row("b", { amount: 7, at_sim: 15 })], mail: [], texts: [], orders: [], inbox: [], documents: [], breakers: [] };

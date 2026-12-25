@@ -117,6 +117,15 @@ def lead_starts(view: View) -> Move | None:
     return Move(words, [("helpers_start", {"slices": slices})], [block])
 
 
+def lead_waits(view: View) -> Move | None:
+    """It is awake, and the note of its helpers is not there: somebody has asked it something."""
+    if not view.called("helpers_start") or view.last(r"^HELPERS HAVE ENDED", roles=("user",)):
+        return None
+    asked = view.last(r"^OWNER: ")
+    say = "My helpers still read. I write the list when all of them have ended."
+    return Move("I say how it stands, and sleep on.", [("helpers_wait", {"say": say})], [asked.block] if asked else [])
+
+
 def lead_reads(view: View) -> Move | None:
     if view.called("helpers_start"):
         return None
@@ -158,6 +167,7 @@ def done(view: View) -> Move | None:
 
 LEAD = [
     ("start-helpers", "it has helpers and many documents", lead_starts),
+    ("wait-for-them", "its helpers have not ended", lead_waits),
     ("read-it-all", "there are documents it has not opened", lead_reads),
     ("open-the-source", "two lines disagree, or one was refused or is missing", lead_opens_the_source),
     ("write-the-list", "it knows which contracts end in April, as far as it can see", lead_writes),

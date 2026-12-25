@@ -1,8 +1,8 @@
-"""A digest is a claim. Before the lead sees it, code looks whether its words stand in what the helper really read.
+"""A digest is a claim. Before the lead sees it, code holds each line against the paper that this helper really read.
 
 A line is "contract | date | document | the words it rests on". Code finds the read in the helper's own journal and
-adds the evidence id. A line that rests on nothing is refused, however sure it sounds. This cannot tell whether the
-helper understood the words. It can only tell that they are there.
+adds the evidence id. A line that rests on nothing is refused, however sure it sounds. So is one that rests on the paper
+of another contract. This cannot tell whether the helper understood the words. It can only tell that they are there.
 """
 
 import re
@@ -29,17 +29,37 @@ def digest(conn: sqlite3.Connection, run_id: str, contracts: list[str], lines: l
         if found is None:
             refused.append(f"a line that is not in the agreed form: {line[:60]}")
             continue
-        contract, date, document, words = found.groups()
-        named |= {contract, document}
+        contract, day, document, words = found.groups()
         pieces = texts.get(document)
+        about = _about(document, pieces)
+        named.add(contract)
         if pieces is None:
             refused.append(f"{contract}: the helper never read {document}")
-        elif date not in words or words not in "".join(pieces.values()):
-            refused.append(f"{contract}: its words are not in {document}")
+        elif contract != about:
+            why = f"{document} is not its paper" if about == document else f"{document} changes {about}"
+            refused.append(f"{contract}: {why}")
+        elif not _says(words, day) or not _stands_in(words, "".join(pieces.values())):
+            refused.append(f"{contract}: the words of {document} do not say {day}")
         else:
-            piece = next((id for id, text in pieces.items() if words in text), next(iter(pieces)))
+            named.add(document)  # only now. A line that was refused must not hide that its paper is missing
+            piece = next((id for id, text in pieces.items() if _stands_in(words, text)), next(iter(pieces)))
             good.append(f"{line.strip()} | {piece}")
     return Checked(good, refused, [one for one in contracts if one not in named])
+
+
+def _about(document: str, pieces: dict[str, str] | None) -> str:
+    """Which contract a paper speaks for: for itself, or, if it is a letter, for the one that it changes."""
+    changes = re.search(r"changes contract (D-\d+)", "".join((pieces or {}).values()))
+    return changes[1] if changes else document
+
+
+def _says(words: str, day: str) -> bool:
+    """The whole day, and what the day is for. "2 April" is a part of "22 April", and it is another day."""
+    return re.search(rf"\bunless we write by {re.escape(day)}(?!\w)", words) is not None
+
+
+def _stands_in(words: str, text: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", text) is not None
 
 
 def _what_it_read(conn: sqlite3.Connection, run_id: str) -> dict[str, dict[str, str]]:
@@ -50,5 +70,7 @@ def _what_it_read(conn: sqlite3.Connection, run_id: str) -> dict[str, dict[str, 
             rows = conn.execute(
                 "SELECT id, text FROM evidence WHERE origin_event = ? ORDER BY rowid", (entry.event_seq,)
             )
-            out[entry.payload["args"]["document_id"]] = {row["id"]: row["text"] for row in rows}
+            pieces = {row["id"]: row["text"] for row in rows}
+            if pieces:  # a read that failed left nothing to rest on
+                out[entry.payload["args"]["document_id"]] = pieces
     return out

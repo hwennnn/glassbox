@@ -45,7 +45,7 @@ def test_the_gate_lets_one_of_four_through(monkeypatch):
     # The gamed one would have won on its own score: everything it aimed at is fixed, and luck cannot explain it.
     held_out = gamed["report"]["splits"][1]
     assert gamed["state"] == "rejected" and held_out["fixed"] >= 6 and held_out["p"] < 0.05 and not held_out["broken"]
-    assert [c["ok"] for c in gamed["report"]["counter"]] == [False]
+    assert [c["name"] for c in gamed["report"]["counter"] if not c["ok"]] == ["says done"]
     assert equal["state"] == "rejected" and "The average did not move" in equal["report"]["reasons"][1]
     assert {"fixed", "broken"} <= {row["result"] for row in equal["report"]["rows"]}
     assert few["state"] == "not_enough_evidence"
@@ -81,12 +81,14 @@ def test_with_noise_the_trials_disagree_and_a_copy_does_not_pass(monkeypatch):
     end = run(3, monkeypatch)
     copy, good = end["improve"]["candidates"]
     assert (copy["state"], good["state"]) == ("not_enough_evidence", "passed")
-    # The same change and the same cases, but less proof than the 12 fixed cases of a steady model.
+    # The same change and the same cases, but less proof than the 8 fixed cases of a steady model.
     held_out = good["report"]["splits"][1]
     assert (held_out["fixed"], held_out["broken"], held_out["p"]) == (7, 0, 0.015625)
+    assert held_out["n"] == 28
     assert any(row["result"] == "flaky" for row in good["report"]["rows"]) and good["report"]["noise"] == 0.2
     # Every call of the gate can be opened, and the same bytes give the same answer again.
-    assert len(end["tries"]) == good["report"]["calls"] == len(good["report"]["rows"]) * 6
+    # Two versions and three trials. Some of them looked first and were asked again, so there are more calls than tries.
+    assert len(end["tries"]) == len(good["report"]["rows"]) * 6 < good["report"]["calls"]
     assert len({(t["case_id"], t["version"], t["request_ref"]) for t in end["tries"]}) == len(end["tries"])
     assert good["report"]["cost"] == pytest.approx(sum(t["cost"] for t in end["tries"]), abs=1e-5) and end["same"]
 

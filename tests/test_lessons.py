@@ -123,3 +123,12 @@ def test_12_money_for_one():
     assert sorted(tight["state"]) == ["done", "failed"]
     refused = next(r for r in tight["runs"] if r.state == "failed")
     assert refused.budget_used == 0 and len(tight["world"]["payment"]) == 8
+
+
+def test_a_lesson_that_builds_its_own_runs_waits_for_the_word_too(lab):
+    """Else the app says "Press Play" while the work is under way. A chat is the exception: it has to listen."""
+    for number, waits in ((13, False), (16, True), (17, True), (18, True), (19, True)):
+        lesson = base.find(number)
+        session_id, _ = base.start(lab.conn, lesson, variant=lesson.variants[0], pause_mode="paused")
+        modes = {row[0] for row in lab.conn.execute("SELECT pause_mode FROM run WHERE session_id=?", (session_id,))}
+        assert modes == ({"paused"} if waits else {"play"}), f"lesson {number}"

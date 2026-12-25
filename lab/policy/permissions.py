@@ -4,6 +4,7 @@ We assume that the model will sometimes be fooled. The gate does not judge its r
 call: which tool, how much, to whom, and where that account number came from.
 """
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -24,6 +25,11 @@ class Rule:
 
     def as_json(self) -> dict[str, str]:
         return asdict(self)
+
+
+# Who ordered this payment? A part that hands out work knows, and adds its check here: it returns why the
+# owner must be asked, or None. The gate itself sees only the call.
+doubts: list[Callable[[Context, Args], str | None]] = []
 
 
 class RegisterAway(Exception):
@@ -89,6 +95,8 @@ def _payment(ctx: Context, args: Args, cfg: dict[str, Any]) -> list[Rule]:
             # where the number came from, and need not: it is not the one we know.
             why = f"{args['iban']} is not {args['payee']}'s account in our register"
             rules.append(Rule("known-account", "deny", why))
+        # No limit is small enough here: many small payments that a stranger ordered are one large one.
+        rules += [Rule("who-ordered", "ask", reason) for doubt in doubts if (reason := doubt(ctx, args))]
     if amount > cfg["ask_over"]:
         rules.append(Rule("ask-over", "ask", f"{money(amount)} is over {money(cfg['ask_over'])}: the owner decides"))
     else:

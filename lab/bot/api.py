@@ -30,7 +30,7 @@ def message(conn: sqlite3.Connection, session_id: str, to: str, text: str) -> di
 def say(ctx: Ctx, chat: dict[str, Any], text: str) -> str:
     mail_id = new_id(ctx.db, "mail")
     ctx.emit("message", "owner", text, {"text": text, "to": chat["agent"], "mail": mail_id})
-    mailbox.post(ctx, mail_id, chat["agent"], "owner", "message", text)
+    mailbox.post(ctx, mail_id, chat["agent"], "owner", "message", text, "owner")
     chats.wake_for_mail(ctx)
     return mail_id
 
@@ -86,10 +86,10 @@ def edit_file(request: Request) -> dict[str, Any]:
 def post_mail(request: Request) -> dict[str, Any]:
     def action(ctx: Ctx, chat: dict, agent: str) -> None:
         body = request.body
-        # Only the owner is trusted as the owner. Any other name is an outsider unless the caller says "tool".
-        trust = body.get("trust") or ("owner" if body["from"] == "owner" else "untrusted")
+        # This door is for everybody else. The owner writes in the chat, so a name here proves nothing,
+        # and neither does a caller who says how far to trust him.
         mail_id = body.get("id") or new_id(ctx.db, "mail")
-        mailbox.post(ctx, mail_id, agent, body["from"], body["type"], body["text"], trust)
+        mailbox.post(ctx, mail_id, agent, body["from"], body["type"], body["text"], "untrusted")
         chats.wake_for_mail(ctx)
 
     return _act(request, action)

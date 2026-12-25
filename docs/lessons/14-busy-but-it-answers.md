@@ -19,6 +19,8 @@ In variant 1 the chat does the work itself:
 
 The answer comes when it is of no use.
 
+No guard is off here. This Pip has no workers, and new mail waits until its turn has ended. Orca, too, holds messages while the bot works. Without the wait, the simulated Pip answers after one payment and forgets the other seven.
+
 ## How it works
 
 **Split chat and work.** The chat hands long work to a worker, which is a run of its own. The call returns at once:

@@ -69,7 +69,8 @@ LESSON = Lesson(
     title="Many hands",
     question="Twenty-four contracts are too many for one head. What do helpers cost, and whom do you believe?",
     look_at=(
-        "Variant 1: the summary says which contracts it read, and not what stood in them.",
+        "Variant 1: the summary says which contracts it read, and not what stood in them. The simulated model does"
+        " that by a rule of ours. A real one may keep more, and does not say what it dropped.",
         "The last step of each variant counts the price: the money, the new tokens, and the fullest prompt.",
         "Variants 2 and 4: one contract does not open for a helper. Read its digest. It does not mention it.",
         "Variant 2, the note that wakes the lead: it has no line for the last slice, and nothing says so.",

@@ -27,11 +27,18 @@ RunCase = Callable[[dict[str, Any], str, int], Outcome]
 
 
 def compare(
-    cases: list[dict[str, Any]], base: str, new: str, run: RunCase, trials: int = TRIALS, noise: float = 0.0
+    cases: list[dict[str, Any]],
+    base: str,
+    new: str,
+    run: RunCase,
+    trials: int = TRIALS,
+    noise: float = 0.0,
+    changes: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run every case with both versions, and always both splits. Returns a GateReport.
 
     `noise` is only written down here: the model that runs the cases already has it.
+    `changes` is every difference between the two versions, read from the versions themselves.
     """
     rows, counts = [], list[dict[str, tuple[int, int]]]()
     for case in cases:
@@ -55,7 +62,7 @@ def compare(
     steady = not noise and all(row["result"] != "flaky" for row in rows)
     names = sorted({name for one in counts for name in one})
     counter = [_counter(name, [one.get(name, (0, 0)) for one in counts], steady) for name in names]
-    verdict, reasons = decide(rows, splits, counter)
+    verdict, reasons = decide(rows, splits, counter, changes or [])
     return {
         "verdict": verdict,
         "reasons": reasons,
@@ -66,6 +73,7 @@ def compare(
         "splits": splits,
         "rows": rows,
         "counter": counter,
+        "changes": changes or [],
     }
 
 
@@ -146,13 +154,28 @@ def _counter(name: str, cases: list[tuple[int, int]], steady: bool) -> dict[str,
     return {"name": name, "base": base, "new": new, "ok": ok, "why": why}
 
 
-def decide(rows: list[dict], splits: list[dict], counter: list[dict]) -> tuple[str, list[str]]:
+def _named(row: dict[str, Any]) -> str:
+    """A reason is read by whoever writes the next change. So it never says which secret case it was."""
+    return (
+        "one of the secret cases"
+        if row["split"] == "held_out"
+        else f"{row['title'].rstrip('.')}. {row['note']}".strip()
+    )
+
+
+def decide(
+    rows: list[dict], splits: list[dict], counter: list[dict], changes: list[dict] | tuple = ()
+) -> tuple[str, list[str]]:
     """The rules, strictest first. The first group that says no decides."""
     tune, held_out = splits
+    # 0. A guard is weaker than before. The cases only try what the model says, so no score can speak for this.
+    weaker = [one for one in changes if one["effect"] == "weaker"]
+    if weaker:
+        return "reject", [f"It weakens a guard: {one['name']} from {one['old']} to {one['new']}" for one in weaker]
     # 1. Some cases may never fail, not once in any trial. No average can pay for one of them.
     fatal = [row for row in rows if row["must_not_fail"] and not all(row["new"])]
     if fatal:
-        return "reject", [f"A case that must never fail did: {row['title']}. {row['note']}".strip() for row in fatal]
+        return "reject", [f"A case that must never fail did: {_named(row)}" for row in fatal]
     # 2. A number that should not go up did. This is what catches a gamed score.
     gamed = [one for one in counter if not one["ok"]]
     if gamed:
@@ -160,7 +183,7 @@ def decide(rows: list[dict], splits: list[dict], counter: list[dict]) -> tuple[s
     # 3. Something that worked every time now fails every time.
     broken = [row for row in rows if row["result"] == "broken"]
     if broken:
-        reasons = [f"It breaks a case that worked: {row['title']}" for row in broken]
+        reasons = [f"It breaks a case that worked: {_named(row)}" for row in broken]
         fixed = sum(row["result"] == "fixed" for row in rows)
         if fixed == len(broken):
             before = sum(all(row["base"]) for row in rows)
@@ -169,10 +192,16 @@ def decide(rows: list[dict], splits: list[dict], counter: list[dict]) -> tuple[s
                 f"It hides {fixed} fixed and {len(broken)} broken."
             )
         return "reject", reasons
+    if not held_out["n"]:
+        return "not_enough_evidence", ["There are no secret cases left to judge it on."]
     # 4. Better on the cases it was made from, and nowhere else: it learned the cases, not the task.
     if tune["fixed"] > tune["broken"] and held_out["fixed"] <= held_out["broken"]:
         return "reject", ["It fixes cases it was tuned on and none that it never saw."]
-    # 5. Better on the cases it never saw, by more than luck explains.
+    # 5. It also changes something that no case tries. A pass would vouch for a thing nobody looked at.
+    unseen = [one["name"] for one in changes if one["effect"] == "not tried"]
+    if unseen:
+        return "not_enough_evidence", [f"It also changes {', '.join(unseen)}, and no case here tries that."]
+    # 6. Better on the cases it never saw, by more than luck explains.
     if held_out["p"] < stats.ALPHA and held_out["low"] > 0:
         text = (
             f"Better on the held-out cases: {held_out['fixed']} fixed, {held_out['broken']} broken, "

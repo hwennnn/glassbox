@@ -76,6 +76,7 @@ function Words({ text, path }: { text: string; path: string }) {
 // A sequence diagram, read from its text: who sends what to whom. A drawing library would be larger than this app.
 function Sequence({ text }: { text: string }) {
   const lines = text.split("\n").map((l) => l.trim());
+  if (lines[0]?.startsWith("flowchart")) return <Flow lines={lines.slice(1)} />;
   if (lines[0] !== "sequenceDiagram") return <pre tabIndex={0}>{text}</pre>;
   const names = new Map(lines.flatMap((l) => { const m = /^participant (\w+)(?: as (.*))?/.exec(l); return m ? [[m[1]!, m[2] ?? m[1]!] as const] : []; }));
   const who = (id: string) => (names.get(id) ?? id).replace(/ \(.*/, "");
@@ -86,6 +87,13 @@ function Sequence({ text }: { text: string }) {
       return send && <tr key={i}><td>{who(send[1]!)}</td><td>{send[1] === send[2] ? "itself" : who(send[2]!)}</td><td>{send[3]}</td></tr>;
     })}</tbody></table>
   );
+}
+// A flow drawn with arrows, as one line for each arrow. A name stands in full where it is first used.
+function Flow({ lines }: { lines: string[] }) {
+  const names = new Map<string, string>();
+  const name = (s: string) => { const m = /^(\w+)[[({]*([^\])}]*)/.exec(s.trim()); if (!m) return s; if (m[2]) names.set(m[1]!, m[2].replaceAll('"', "")); return names.get(m[1]!) ?? m[1]!; };
+  const rows = lines.flatMap((l) => { const m = /^(.*?)\s*--(?:\s*"?(.*?)"?\s*--)?>\s*(.*)$/.exec(l); return m ? [[name(m[1]!), name(m[3]!), m[2] ?? ""] as const] : []; });
+  return <table className="sequence"><thead><tr><th>From</th><th>To</th><th>How</th></tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j}>{x}</td>)}</tr>)}</tbody></table>;
 }
 
 function Source({ path, text, page }: { path: string; text: string; page: string | null }) {

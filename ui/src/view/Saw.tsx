@@ -81,8 +81,8 @@ function Notice({ d, c }: { d: StepDetail; c: StepContext }) {
   const squeezed = d.phases.find((p) => p.name === "compact" && /->/.test(p.summary)), facts = /(\d+) of (\d+) exact facts/.exec(squeezed?.summary ?? "");
   const stands = groupsOf(c).find((g) => g.key === "sum")?.say.replace("for steps ", "") ?? "";
   const slices = c.dropped.filter((x) => x.layer === "spill").length;
-  const outside = c.blocks.some((b) => /home/.test(b.layer)) && d.phases.some((p) => /outside|untrusted/.test(p.summary));
-  if (facts) return <p className={facts[1] === facts[2] ? "note" : "note bad"}>The context was almost full, so steps {stands} became <b>one summary</b>. {facts[1] === facts[2] ? `All ${facts[2]} exact facts were kept beside it.` : `${Number(facts[2]) - Number(facts[1])} of ${facts[2]} exact facts are gone.`}</p>;
+  const outside = c.blocks.some((b) => /home/.test(b.layer)) && d.phases.some((p) => p.name !== "gate" && /outside|untrusted/.test(p.summary));
+  if (facts) return <p className={facts[1] === facts[2] ? "note" : "note bad"}>The context was almost full, so steps {stands} became <b>one summary</b>. {facts[1] === facts[2] ? facts[2] === "0" ? "There were no exact facts to keep." : `All ${facts[2]} exact facts were kept beside it.` : `${Number(facts[2]) - Number(facts[1])} of ${facts[2]} exact facts are gone.`}</p>;
   if (outside) return <p className="note">Some of this text came from a stranger. It is marked, but a mark stops nobody.</p>;
   if (slices && c.dropped.length === slices) return <p className="note">One answer was too long. <b>It is on the disk</b>, and only its end is here.</p>;
   return null;

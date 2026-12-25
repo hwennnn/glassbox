@@ -16,7 +16,7 @@ export function groupsOf(c: StepContext): Group[] {
     const steps = [...new Set(blocks.flatMap((b) => { const m = /^Step (\d+)/.exec(b.title); return m ? [Number(m[1])] : []; }))];
     const has = (layer: string) => blocks.filter((b) => b.layer === layer).length;
     const say = {
-      rules: has("home") ? "who it is, its files, its tools" : "who it is, its tools",
+      rules: ["who it is", ...homeOf(blocks), "its tools"].join(", "),
       sum: covered.length ? `for steps ${Math.min(...covered)} to ${Math.max(...covered)}` : "for the oldest steps",
       hist: !steps.length ? "what was said so far" : steps.length === 1 ? `step ${steps[0]}, word for word` : `${steps[0]} to ${steps.at(-1)}, word for word`,
       facts: [has("pinned") && "amounts and limits, copied by code", has("memory") && "what it remembers", has("evidence") && "older pieces, found again"].filter(Boolean).join("; "),
@@ -26,6 +26,8 @@ export function groupsOf(c: StepContext): Group[] {
     return [{ key, name: GROUPS[key], say, tokens: sum(blocks), blocks, cached: sum(blocks.filter((b) => b.cache === "read")), fresh }];
   });
 }
+// The files of a bot are "its files". Anything else that was laid on the table is called by its name.
+export const homeOf = (blocks: Block[]) => { const own = blocks.filter((b) => b.layer === "home"), named = own.filter((b) => !/\.md|^Files|^Home/i.test(b.title)); return [...(own.length > named.length ? ["its files"] : []), ...named.map((b) => b.title.charAt(0).toLowerCase() + b.title.slice(1))]; };
 export const sum = (blocks: { tokens: number }[]) => blocks.reduce((a, b) => a + b.tokens, 0);
 
 // The title of one block inside its group.

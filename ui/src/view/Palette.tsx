@@ -4,7 +4,7 @@ import { usePlayForMe } from "./Explore.tsx";
 import { useLab, type View } from "./context.ts";
 
 type Hit = { kind: string; text: string; small?: string; go: () => void };
-const PLACES: [View, string, string][] = [["lessons", "Lessons", "All sixteen"], ["trace", "Trace", "The open run, step by step"], ["explore", "Explore", "Every step of every run"], ["shop", "Shop", "What was really paid and sent"], ["bot", "Bot", "Its files, its work, its mail"], ["improve", "Improve", "Failures, cases, versions"], ["guide", "Guide", "The pages to read"]];
+const PLACES: [View, string, string][] = [["lessons", "Lessons", "Every lesson"], ["trace", "Trace", "The open run, step by step"], ["explore", "Explore", "Every step of every run"], ["shop", "Shop", "What was really paid and sent"], ["bot", "Bot", "Its files, its work, its mail"], ["improve", "Improve", "Failures, cases, versions"], ["guide", "Guide", "The pages to read"]];
 // One field for everything: a page, a lesson, a step of the open run, something to do.
 export function Palette({ close, openKeys }: { close: () => void; openKeys: () => void }) {
   const { catalog, visit, startLesson, items, openStep, playAll, go, route, run } = useLab();

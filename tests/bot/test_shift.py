@@ -2,12 +2,13 @@
 
 import pytest
 
-from lab import clock, replay, runs
+from lab import clock, journal, replay, runs
 from lab.lessons import base, play
 from lab.lessons.base import start
 from lab.shift import agent, foreman
 from lab.tools.base import Context
 
+CONTRACT = ['Each order on the list has the status "moved".']
 ITEMS = ["ORD-1, write to a@x.example", "ORD-2, write to b@x.example"]
 
 
@@ -28,8 +29,27 @@ def end(ctx, state="done"):
 @pytest.fixture
 def job(ctx):
     foreman.start(ctx, "Move them")
-    call(ctx, "plan_write", contract=["Each is moved."], items=ITEMS)
+    call(ctx, "plan_write", contract=CONTRACT, items=ITEMS)
     return ctx
+
+
+def look(ctx, order, status, ok=True):
+    """The session that is at it opens an order. The answer stands in its journal, like any other."""
+    run = runs.get(ctx.db, ctx.row("SELECT run_id FROM job")["run_id"])
+    text = f"ORDER {order} | boxes | Tidewater Boxes | {status} | version 2" if ok else "ERROR 500"
+    payload = {"args": {"order_id": order}, "result": {"text": text, "ok": ok}}
+    more = {"kind": "tool", "phase": "result", "event": "phase.act", "summary": text, "tool": "order_get"}
+    journal.append(ctx.db, run, op_id=f"{run.id}:1:{order}", step=1, payload=payload, fenced=False, **more)
+
+
+@pytest.fixture
+def checking(job):
+    """The worker has marked everything, and the checker is next."""
+    end(job)
+    for item in ("ORD-1", "ORD-2"):
+        call(job, "item_done", item=item)
+    assert end(job)["agent"] == "checker"
+    return job
 
 
 def test_the_plan_decides_who_is_next_and_not_the_words_of_a_session(job):
@@ -41,14 +61,60 @@ def test_the_plan_decides_who_is_next_and_not_the_words_of_a_session(job):
     assert end(job, "failed")["agent"] == "checker"  # it ended badly, and all is marked: somebody must look
 
 
-def test_a_verdict_must_speak_about_every_item(job):
-    for item in ("ORD-1", "ORD-2"):
-        call(job, "item_done", item=item)
+def test_a_verdict_must_speak_about_every_item(checking):
+    look(checking, "ORD-1", "moved")
+    look(checking, "ORD-2", "open")
     with pytest.raises(ValueError, match="no line about: ORD-2"):
-        call(job, "verdict", lines=["PASS ORD-1 | it is moved"])
-    call(job, "verdict", lines=["PASS ORD-1 | it is moved", 'FAIL ORD-2 | it is "open"'])
-    row = job.row("SELECT * FROM job_item WHERE no=2")
+        call(checking, "verdict", lines=["PASS ORD-1 | it is moved"])
+    call(checking, "verdict", lines=["PASS ORD-1 | it is moved", 'FAIL ORD-2 | it is "open"'])
+    row = checking.row("SELECT * FROM job_item WHERE no=2")
     assert (row["state"], row["why"]) == ("open again", 'it is "open"')
+
+
+def test_a_pass_without_a_look_does_not_count(checking):
+    look(checking, "ORD-1", "moved")
+    look(checking, "ORD-2", "moved", ok=False)  # it asked, and got no answer. That is not a look
+    with pytest.raises(ValueError, match="not looked at: ORD-2"):
+        call(checking, "verdict", lines=["PASS ORD-1 | fine", "PASS ORD-2 | fine"])
+    assert end(checking, "failed")["state"] == "checking"  # so nobody has checked, and another one must
+
+
+def test_a_pass_that_its_own_look_denies_is_a_fail(checking):
+    look(checking, "ORD-1", "moved")
+    look(checking, "ORD-2", "old courier")
+    call(checking, "verdict", lines=["PASS ORD-1 | fine", "PASS ORD-2 | fine"])
+    assert checking.row("SELECT state, why FROM job_item WHERE no=2") == {
+        "state": "open again", "why": 'the order says "old courier"'
+    }  # fmt: skip
+    assert end(checking)["agent"] == "worker"
+
+
+def test_checkers_that_never_come_to_a_verdict_end_with_a_person(checking):
+    seen = [end(checking, "failed")["state"] for _ in range(foreman.MOST_ROUNDS + 1)]
+    assert seen == ["checking"] * foreman.MOST_ROUNDS + ["needs_you"]
+
+
+def test_one_order_is_not_another_with_a_longer_number(ctx):
+    foreman.start(ctx, "Move them")
+    call(ctx, "plan_write", contract=["Moved"], items=["ORD-10, write to a@x.example", "ORD-1, write to b@x.example"])
+    call(ctx, "item_done", item="ORD-1")
+    assert [row["state"] for row in foreman.items(ctx, "job1")] == ["open", "done"]
+
+
+@pytest.mark.parametrize("who", ["planner", "worker", "checker"])
+def test_a_job_whose_session_you_stop_says_so(ctx, who):
+    foreman.start(ctx, "Move them")
+    if who != "planner":
+        call(ctx, "plan_write", contract=CONTRACT, items=ITEMS)
+        end(ctx)
+    if who == "checker":
+        for item in ("ORD-1", "ORD-2"):
+            call(ctx, "item_done", item=item)
+        end(ctx)
+    now = end(ctx, "cancelled")
+    assert (now["agent"], now["state"]) == (who, "needs_you")
+    said = ctx.row("SELECT summary FROM event WHERE type='job.needs_you'")["summary"]
+    assert f"You stopped the {who}" in said
 
 
 def test_sessions_without_an_end_stop_at_a_limit(job):

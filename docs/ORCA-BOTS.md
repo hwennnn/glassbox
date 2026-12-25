@@ -49,7 +49,7 @@ One idea holds most of it together (inferred): **the model's context is a cache 
 
 **Glassbox.** `lab/bot/mailbox.py`: mail is a row, a delivery is a batch, and the same batch is handed again until it is confirmed. Small news waits two seconds, urgent mail does not.
 
-**Left out.** Joining a turn that is running. Your message waits for the end of the current step.
+**Different.** New mail joins a turn that is running, at its next step. Only the bot without workers in [lesson 14](lessons/14-busy-but-it-answers.md) holds it until the turn ends, as Orca does with most messages.
 
 ### 2. The receipts
 
@@ -67,7 +67,7 @@ One idea holds most of it together (inferred): **the model's context is a cache 
 
 **Glassbox.** `lab/bot/home.py` builds it once, and the exact text is saved. In the app, step 1 shows it.
 
-**Left out.** The 200-line limit. Glassbox loads all of MEMORY.md, so a long one costs you at every call.
+It loads the first 200 lines of MEMORY.md too, and says how many are left out.
 
 ### 4. The turn, tools and workers
 
@@ -141,7 +141,7 @@ And one thing that Glassbox has and we did not look for in Orca: a gate for chan
 
 1. **Receipts.** They cost one hash for each file, and they end the "I changed the file and it did not listen" kind of bug.
 2. **Unknown as a state you can see.** "Failed" makes someone send again. "Sent" makes someone stop looking. Both are guesses.
-3. **Memory that only code can shrink.** Models drop lines and do not notice. Three lines came back in one turn of lesson 15.
+3. **Memory that only code can shrink.** Models drop lines and do not notice. Two lines came back in one turn of lesson 15.
 4. **Drafts without tools.** A run that can only write text can at worst write bad text, and code reads it before it counts.
 5. **Facts instead of promises.** "Is anything running for this?" is a query. Do not ask the model.
 

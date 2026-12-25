@@ -15,7 +15,7 @@ const words = (rows: { text: string; small: string }[]) => rows.map((r) => (r.sm
 test("a kill with a journal: the line says that nothing was done twice", () => {
   const all = words(lesson("2.1").rows);
   assert.ok(all.some((t) => /^The worker was killed/.test(t)), all.join("\n"));
-  assert.ok(all.some((t) => /^A new worker took over: .*(nothing twice|did not send again|same key)/.test(t)), all.join("\n"));
+  assert.ok(all.some((t) => /^A new worker took over: .*(nothing twice|looked in the outbox|same key)/.test(t)), all.join("\n"));
   assert.equal(all.filter((t) => /was killed/.test(t)).length, 2, "two workers died, and each death is one row");
 });
 test("a kill without a journal: the line says that it was done again", () => {
@@ -42,17 +42,18 @@ test("the step to look at first is the one that crashed", () => {
   const { r } = lesson("2.1");
   assert.match(r.steps.find((s) => s.step === star(r.steps))!.badges.join(), /crash/);
 });
+const NOTHING: Seen = { events: [], runs: [], world: null, asks: [], over: false, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "chat", done: [] };
 test("every way through every lesson has a name and a guide of 3 to 6 short lines", () => {
   for (const [n, ways] of Object.entries(ORDER)) for (const v of ways) {
     const tips = guideOf(Number(n), v);
     assert.ok(tips.length >= 3 && tips.length <= 6, `${n}.${v} has ${tips.length}`);
-    for (const t of tips) assert.ok(t.say.length <= 100, `too long: ${t.say}`);
+    for (const t of tips) assert.ok(t.say(NOTHING).length <= 100, `too long: ${t.say(NOTHING)}`);
     assert.notEqual(wayOf(Number(n), v, ""), "");
   }
 });
 test("the guide moves on by itself when the thing is done", () => {
   const { r, events } = lesson("2.1"), tips = guideOf(2, 1);
-  const seen: Seen = { events: [], runs: [r], asks: [], over: false, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "chat", done: [] };
+  const seen: Seen = { events: [], runs: [r], world: null, asks: [], over: false, run: 0, step: null, part: "saw", groups: [], cost: false, view: "trace", left: "chat", done: [] };
   assert.equal(next(tips, 0, seen), 0);
   assert.ok(next(tips, 0, { ...seen, events, asks: r.approvals, over: true }) > 0);
 });

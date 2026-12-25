@@ -35,6 +35,24 @@ export function useDetails(run: RunDetail | null): Details {
   return map.current.map;
 }
 
+// The steps of every run of the session, by run and step: some lessons are about many runs at once.
+export function useAllDetails(runs: RunDetail[]): Map<string, StepDetail> {
+  const [, again] = useState(0);
+  const all = runs.flatMap((r) => r.steps.map((s) => ({ run: r.run.id, key: `${r.run.id}/${s.step}`, s }))), stamp = all.map((x) => x.key + x.s.last_seq).join();
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const todo = all.filter((x) => kept.get(x.key)?.seq !== x.s.last_seq);
+      for (let i = 0; i < todo.length && live; i += 6) {
+        await Promise.all(todo.slice(i, i + 6).map((x) => api.step(x.run, x.s.step).then((d) => kept.set(x.key, { seq: x.s.last_seq, d }), () => {})));
+        if (live) again((n) => n + 1);
+      }
+    })();
+    return () => { live = false; };
+  }, [stamp]);
+  return new Map(all.flatMap((x) => { const k = kept.get(x.key); return k ? [[x.key, k.d] as const] : []; }));
+}
+
 // The life of one block: in which calls it stood, and what it cost in all of them.
 export type Life = { since: number; calls: number; of: number; cost: number };
 export function lifeOf(all: Details, layer: string, title: string, step: number): Life {

@@ -41,13 +41,15 @@ export const callOf = (o: Op): Call => {
   return { tool: o.tool, line, state, because: "" };
 };
 
-const ORDER = ["bank_pay", "ask_owner", "start_worker", "mail_send", "text_send", "say", "order_set", "wait", "finish", "remember", "memory_rewrite", "item_status", "doc_search", "order_get", "doc_read", "inbox_read", "file_read", "supplier_list", "inbox_list", "file_append", "plan_set"];
+const ORDER = ["bank_pay", "ask_owner", "start_worker", "helpers_start", "skill_write", "verdict", "digest", "plan_write", "mail_send", "text_send", "say", "order_set", "wait", "finish", "note_write", "item_done", "skill_read", "remember", "memory_rewrite", "item_status", "doc_search", "order_get", "doc_read", "inbox_read", "file_read", "supplier_list", "inbox_list", "file_append", "plan_set"];
+// A tool that this file does not know comes last, so that it never hides one that it does.
+const rank = (tool: string) => (ORDER.indexOf(tool) + 100) % 100;
 const pounds = (s: string) => Number(s.replace(/[£,]/g, ""));
 const NO_AMOUNT = { small: "", tone: "" as Tone, kind: "other" as Did["kind"], amount: 0 };
 
 // `said` is what the model said it was doing. It is the last resort, because it speaks of plans, not of facts.
 export function tell(calls: Call[], said: string): Did {
-  const main = [...calls].sort((a, b) => ORDER.indexOf(a.tool) - ORDER.indexOf(b.tool))[0];
+  const main = [...calls].sort((a, b) => rank(a.tool) - rank(b.tool))[0];
   const base = { ...NO_AMOUNT, icon: "note" as Icon, text: said.replace(/\.$/, "") };
   if (!main) return /^Not enough money/.test(said) ? { ...base, icon: "money", text: "Could not make its next call", small: "no money left", tone: "bad" } : base;
   const { tool, line, state, because } = main;
@@ -72,10 +74,19 @@ export function tell(calls: Call[], said: string): Did {
     case "mail_send": { const to = /SENT mail to (\S+?):/.exec(line)?.[1]; return { ...base, icon: "mail", text: to ? `Wrote to ${who(to)}` : "Wrote a mail", small: /"(.*)"/.exec(line)?.[1] ?? "" }; }
     case "text_send": return { ...base, icon: "text", text: `Sent a text${/TEXT to (\+?\d+)/.exec(line) ? ` to ${/TEXT to (\+?\d+)/.exec(line)![1]}` : ""}` };
     case "say": return { ...base, icon: "chat", text: "Answered you", small: said.replace(/^I answer: /, "") };
-    case "order_set": { const m = /^ORDER (\S+) \|.*\| (.+?) \| version/.exec(line); return { ...base, icon: "order", text: m ? `Changed order ${m[1]}` : "Changed an order", small: m?.[2] ?? "" }; }
-    case "order_get": { const m = /^ORDER (\S+) \|.*\| (.+?) \| version/.exec(line); return { ...base, icon: "look", text: m ? `Looked up order ${m[1]}` : "Looked up an order", small: m ? `it is: ${m[2]}` : "", kind: "read" }; }
+    case "order_set": { const m = /^ORDER (\S+) \|.*\| (.+?) \| version/.exec(line), id = m?.[1] ?? /ORDER (\S+) updated/.exec(line)?.[1]; return { ...base, icon: "order", text: id ? `Changed order ${id}` : "Changed an order", small: m?.[2] ?? "" }; }
+    case "order_get": { if (many("order_get").length > 1) return { ...base, icon: "look", text: `Looked up ${many("order_get").length} orders`, kind: "read" }; const m = /^ORDER (\S+) \|.*\| (.+?) \| version/.exec(line); return { ...base, icon: "look", text: m ? `Looked up order ${m[1]}` : "Looked up an order", small: m ? `it is: ${m[2]}` : "", kind: "read" }; }
     case "wait": { const m = /for a mail from (\S+?),/.exec(line); return { ...base, icon: "sleep", text: "Went to sleep", small: m ? `until ${who(m[1]!)} answers` : "until a set time", kind: "wait" }; }
     case "finish": return { ...base, icon: "done", text: "Said it was done", kind: "end" };
+    case "helpers_wait": return { ...base, icon: "chat", text: "Answered you", small: "and sleeps again until its helpers have ended" };
+    case "helpers_start": return { ...base, icon: "work", text: `Gave the work to ${/STARTED (\d+)/.exec(line)?.[1] ?? "its"} helpers` };
+    case "digest": return { ...base, icon: "note", text: "Sent its short report", small: /(\d+) lines?/.exec(line)?.[0] ?? "" };
+    case "skill_read": return { ...base, icon: "doc", text: `Read the skill ${/^SKILL (\S+)/.exec(line)?.[1] ?? ""}`.trim(), small: "only for this run", kind: "read" };
+    case "skill_write": return /^NOT TAKEN/.test(line) ? { ...base, icon: "no", text: "Wrote a new skill, and it was refused", small: /^NOT TAKEN: (.*?)\.? Write it better/.exec(line)?.[1] ?? "", tone: "warn" } : { ...base, icon: "note", text: "Wrote a new skill", small: /^TAKEN: (\S+)/.exec(line)?.[1] ?? "" };
+    case "plan_write": return { ...base, icon: "note", text: "Wrote down what done means" };
+    case "item_done": return { ...base, icon: "note", text: "Ticked one off the plan" };
+    case "note_write": return { ...base, icon: "note", text: "Left a note for the next shift" };
+    case "verdict": { const m = /(\d+) of (\d+) hold/.exec(line); return { ...base, icon: "look", text: "Checked the work", small: m ? `${m[1]} of ${m[2]} are right` : "", tone: m && m[1] !== m[2] ? "warn" : "" }; }
     case "remember": {
       const small = /REMEMBERED (?:bank:)?(.+?) \[/.exec(line)?.[1]?.replace(" = ", ": ") ?? "";
       return /\[\w+, (?!active)\w+\]/.test(line) ? { ...base, icon: "no", text: "Put a stranger’s word aside", small, tone: "warn" } : { ...base, icon: "memory", text: "Wrote down a fact", small };
@@ -122,6 +133,15 @@ export function wants(o: Op): string {
     case "finish": return "say it is done";
     case "say": return "answer you";
     case "start_worker": return "give the work to a worker";
+    case "helpers_start": return "give the work to helpers";
+    case "helpers_wait": return "answer you, and wait for its helpers";
+    case "digest": return "send its short report";
+    case "skill_read": return `read the skill ${a.name}`;
+    case "skill_write": return `write the skill ${a.name}`;
+    case "plan_write": return "write down what done means";
+    case "item_done": return `tick off ${a.item}`;
+    case "note_write": return "leave a note for the next shift";
+    case "verdict": return "say what is right and what is not";
     case "remember": return `write down a fact about ${String(a.key).replace(/^bank:/, "")}`;
     case "memory_rewrite": return "rewrite its notes";
     case "item_status": return `mark the work as ${a.status}`;

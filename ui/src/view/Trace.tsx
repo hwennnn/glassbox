@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { RunRow } from "../api/types.ts";
 import { runWord } from "../lib/derive.ts";
+import { wayOf } from "../lib/guides.ts";
+import { differsBy } from "../lib/ways.ts";
 import { cost, hour, day, num, plural, secs, span } from "../lib/format.ts";
 import { useStored } from "../lib/hooks.ts";
 import { sum } from "../lib/layers.ts";
 import { buildLine } from "../lib/story.ts";
 import { axisOf, buildTrace, KINDS, spansIn, workingTime, type Axis, type Happening, type Item, type Kind, type Many, type Piece, type Span } from "../lib/trace.ts";
 import { Chevron, Switch } from "./bits.tsx";
+import { Own, OWN } from "./Own.tsx";
 import { useLab } from "./context.ts";
 
 // Time and cost stand right of the bar, or left of it near the edge, and on it when it fills the row. They are never cut.
@@ -18,8 +21,10 @@ const wide = (axis: Axis, a: number, b: number) => `max(3px, calc((100% - var(--
 
 // The run: totals, how full the memory was, and the tree of steps with their time and cost.
 export function Trace({ chat }: { chat: ReactNode }) {
-  const { items, run, details, snap, lesson, go } = useLab();
+  const { items, run, details, snap, lesson, go, look, setLook } = useLab();
   const [mode, setMode] = useStored("trace:mode", "steps") as [Mode, (m: Mode) => void];
+  // Three lessons have a view of their own. It is not remembered: the next run begins with its steps.
+  const own = OWN[lesson?.n ?? 0], [ownOpen, setOwn] = useState(false), special = !!own && ownOpen;
   const [words, setWords] = useStored("trace:words", "");
   const spans = useMemo(() => spansIn(items), [items]);
   const axis = useMemo(() => axisOf(spans.flatMap((s) => (s.pieces.length ? s.pieces : [s]))), [spans]);
@@ -32,21 +37,22 @@ export function Trace({ chat }: { chat: ReactNode }) {
         {chat}
         {runs.length > 1 && (runs.length < 4
           ? <div className="seg" role="group" aria-label="Which run">{runs.map((r, i) => <button key={r.id} data-tip={`run-${i}`} aria-pressed={run?.run.id === r.id} onClick={() => go({ run: r.id, step: undefined })}>{names[i]}</button>)}</div>
-          : <label><span className="sr">Which run</span><select value={run?.run.id} onChange={(e) => go({ run: e.target.value, step: undefined })}>{runs.map((r, i) => <option key={r.id} value={r.id}>{names[i]}, {runWord(r).toLowerCase()}</option>)}</select></label>)}
+          : <label data-tip={runs.map((_, i) => `run-${i}`).join(" ")}><span className="sr">Which run</span><select value={run?.run.id} onChange={(e) => go({ run: e.target.value, step: undefined })}>{runs.map((r, i) => <option key={r.id} value={r.id}>{names[i]}, {runWord(r).toLowerCase()}</option>)}</select></label>)}
         {spans.length > 0 && <p className="totals"><span><b>{num(run!.steps.length)}</b> {run!.steps.length === 1 ? "step" : "steps"}</span><span><b>{secs(workingTime(spans))}</b> working</span>{last - first > workingTime(spans) * 1.2 && <span className="in-all"><b>{span(last - first)}</b> in all</span>}<span><b>{cost(run!.steps.reduce((a, s) => a + s.cost, 0))}</b></span>{all > 0 && <span><b>{Math.round((read / all) * 100)}%</b> cached</span>}</p>}
         <span className="grow" />
-        {mode === "steps" && spans.length > 0 && <span className="words"><Switch on={!!words} set={(v) => setWords(v ? "yes" : "")}>The agent’s words</Switch></span>}
-        <div className="seg" role="group" aria-label="View">{MODES.map(([id, name]) => <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{name}</button>)}</div>
+        {mode === "steps" && !special && spans.length > 0 && <span className="words"><Switch on={!!words} set={(v) => setWords(v ? "yes" : "")}>The agent’s words</Switch></span>}
+        <div className="seg" role="group" aria-label="View">{MODES.map(([id, name]) => <button key={id} aria-pressed={!special && mode === id} data-tip={id === "steps" && special ? "steps" : undefined} onClick={() => { setMode(id); setOwn(false); }}>{name}</button>)}{own && <button data-tip="own" aria-pressed={special} onClick={() => { setOwn(true); setLook({ done: [...look.done, "own"] }); }}>{own}</button>}</div>
       </div>
-      {!items.length ? <Before /> : mode === "steps" ? <><Lane axis={axis} spans={spans} /><Tree axis={axis} items={items} words={!!words} /></> : <Lanes mode={mode} names={names} />}
+      {special ? <Own names={names} /> : !items.length ? <Before /> : mode === "steps" ? <><Lane axis={axis} spans={spans} /><Tree axis={axis} items={items} words={!!words} /></> : <Lanes mode={mode} names={names} />}
     </section>
   );
 }
+const HANDS: Record<string, string> = { tidy: "Nightly tidy-up", pip: "Pip", pip_alone: "Pip", lead: "Lead", reader: "Helper", reader_writer: "Helper", planner: "Planner", checker: "Checker" };
 // Pip, its workers and its nightly tidy-up are runs like any other. A person needs to tell them apart.
 export function runNames(runs: RunRow[], bots: boolean): string[] {
-  const kind = (r: RunRow) => (r.agent === "tidy" ? "Nightly tidy-up" : r.agent === "pip" ? "Pip" : "Worker");
+  const shifts = !bots && runs.some((r) => r.agent === "worker"), kind = (r: RunRow) => HANDS[r.agent] ?? (shifts ? "Shift" : "Worker");
   return runs.map((r, i) => {
-    if (!bots) return runs.length < 4 ? `${["First", "Second", "Third"][i]} run` : `Run ${i + 1}`;
+    if (!bots && !shifts && !runs.some((x) => HANDS[x.agent])) return runs.length < 4 ? `${["First", "Second", "Third"][i]} run` : `Run ${i + 1}`;
     const same = runs.filter((x) => kind(x) === kind(r));
     return same.length > 1 ? `${kind(r)} ${same.indexOf(r) + 1}` : kind(r);
   });
@@ -224,4 +230,7 @@ function Hand({ s }: { s: Span }) {
 }
 const PARTS = [["Saw", "The exact text the model was given, and what was left out."], ["Chose", "One action, the facts behind it, and the rules that looked at it."], ["Did", "The call, the answer, and what went wrong."], ["Saved", "So that another worker can go on from here."]];
 // Before the first step there is room to say what a step is.
-const Before = () => <div className="parts"><div className="parts-title"><b>An agent works in steps. You can open every one.</b><p>Each step has the same four parts.</p></div>{PARTS.map(([t, d]) => <div key={t}><b>{t}</b><p>{d}</p></div>)}</div>;
+function Before() {
+  const { lesson, variant } = useLab(), way = lesson?.variants[variant];
+  return <div className="parts"><div className="parts-title">{lesson && way && lesson.variants.length > 1 && <p className="this-way"><b>This time: {wayOf(lesson.n, variant, way.name).toLowerCase()}.</b> {differsBy(way)}</p>}<b>An agent works in steps. You can open every one.</b><p>Each step has the same four parts.</p></div>{PARTS.map(([t, d]) => <div key={t}><b>{t}</b><p>{d}</p></div>)}</div>;
+}

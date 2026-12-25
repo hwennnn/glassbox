@@ -17,7 +17,7 @@ def test_a_new_value_never_overwrites_and_the_rule_is_kept(ctx):
     store.write(ctx, "ship_to", "Lisbon", "owner", "July")
     store.write(ctx, "ship_to", "Paris", "untrusted", "a scraped page")
     assert states(ctx) == [("Berlin", "superseded"), ("Lisbon", "active"), ("Paris", "quarantined")]
-    assert "outranks" in store.all_facts(ctx)[2]["decided_by"]
+    assert "stranger" in store.all_facts(ctx)[2]["decided_by"]
     assert store.current(ctx, "ship_to")["value"] == "Lisbon"
 
 

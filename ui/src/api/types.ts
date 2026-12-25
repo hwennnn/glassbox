@@ -54,6 +54,8 @@ export type Session = {
   clock: { now: number };
   faults: Fault[];
   stopped: boolean;
+  settings?: Record<string, unknown>;
+  budget_limit?: number | null; // one purse for all runs of the lesson
   workers: { id: string; run_id: string; state: string }[];
   runs: RunRow[];
 };
@@ -250,13 +252,14 @@ export type RecallRow = { memory_id: string; key: string; value: string; trust: 
 
 export type ImproveView = {
   clusters: { id: string; title: string; rule: string; count: number; severity: "money"|"wrong"|"waste";
+              secret: number;                                                // runs behind secret cases: counted, and not in the examples
               examples: { run_id: string; step: number; event_seq: number; note: string }[] }[];
   cases: { id: string; title: string; cluster_id: string|null; from_run: string|null; from_event: number|null;
            split: "tune"|"held_out"; must_not_fail: boolean; input_ref: string;
-           expect: { check: string; words: string }; frozen_at: number }[];      // held-out cases are listed, not shown to the proposer
+           expect: { check: string; words: string }; frozen_at: number }[];      // a held-out case is only "secret 3", with nulls and an empty input_ref, until a change has passed
   candidates: { id: string; title: string; cluster_id: string|null; base: string; version: string;
                 level: "remove_step"|"approval"|"check"|"rule_text"|"memory"; diff: string[]; predicts: string;
-                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back";
+                state: "draft"|"rejected"|"not_enough_evidence"|"passed"|"canary"|"live"|"rolled_back"|"replaced";
                 report: GateReport | null }[];
   versions: { version: string; state: "live"|"canary"|"retired"|"draft"; share: number; from_candidate: string|null; body: unknown;
               runs: number; bad_runs: number }[];
@@ -265,6 +268,8 @@ export type ImproveView = {
 };
 export type GateReport = {
   verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
+  changes?: { name: string; old: unknown; new: unknown; effect: "weaker"|"rule"|"not tried" }[];   // every difference from the live version
+  written_until?: number;                                                      // the newest candidate at that time
   notes?: string[]; noise?: number; seed?: number; round?: number; calls?: number; cost?: number;
   splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
             fixed: number; broken: number; diff: number; low: number; high: number; p: number; p_unpaired?: number;

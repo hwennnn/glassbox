@@ -37,7 +37,8 @@ LESSON = Lesson(
     question="The job takes days, and every morning somebody new comes in. What must be on the table?",
     look_at=(
         "Step 1 of each new session, Context: all that it knows. Compare it in the three variants.",
-        "Variant 1: count the mails in the outbox. The suppliers were told again and again.",
+        "Variant 1: count the mails in the outbox. Each new session looks at the orders first, and still two suppliers"
+        " are told twice: a mail had gone out, and the session ended before it changed the order.",
         "Variant 2: the note is true. Every word of it. And the job stops halfway.",
         "Variant 3, the first run: nothing is done yet, but it is written down what done means.",
         "Variant 3, the checker: it gets the contract and not the note. It finds the order that said 200 OK and did"
@@ -49,12 +50,12 @@ LESSON = Lesson(
         Variant(
             "Start from the end of the old chat",
             settings={"handover": "last_words"},
-            expect="Finished work is done again: 14 mails where 6 were needed.",
+            expect="Work that was cut in the middle is done again: 8 mails where 6 were needed.",
         ),
         Variant(
             "A friendly note",
             settings={"handover": "loose_note"},
-            expect="The note says what is done and not what is open. The next session says done, with 3 of 6 moved.",
+            expect="The note says what is done and not what is open. The next session says done, with 2 of 6 moved.",
         ),
         Variant(
             "Contract, plan, note, checker",
@@ -62,7 +63,7 @@ LESSON = Lesson(
             expect="Six mails, six orders moved. One of them only after the checker looked.",
         ),
     ),
-    settings={"max_steps": 8},  # a session is short here, so that the job needs three of them
+    settings={"max_steps": 7},  # a session is short here, so that the job needs three of them
     world={
         "suppliers": shop.SUPPLIERS,
         "orders": ORDERS,

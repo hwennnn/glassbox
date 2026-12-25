@@ -10,8 +10,8 @@ from lab.improve import cases, cluster, rollout
 def improve_view(ctx: Ctx) -> dict[str, Any]:
     rollout.ensure_first(ctx)
     return {
-        "clusters": [_cluster(row) for row in cluster.clusters(ctx)],
-        "cases": [_case(row) for row in cases.all_cases(ctx)],
+        "clusters": [_cluster(ctx, row) for row in cluster.clusters(ctx)],
+        "cases": [_case(row) for row in cases.for_the_proposer(ctx)],
         "candidates": [_candidate(ctx, row) for row in ctx.rows("SELECT * FROM candidate ORDER BY rowid")],
         "versions": [_version(ctx, row) for row in ctx.rows("SELECT * FROM config ORDER BY rowid")],
         "rollouts": [
@@ -28,12 +28,14 @@ def improve_view(ctx: Ctx) -> dict[str, Any]:
     }
 
 
-def _cluster(row: dict[str, Any]) -> dict[str, Any]:
-    examples = [{name: one[name] for name in ("run_id", "step", "event_seq", "note")} for one in row["examples"]]
+def _cluster(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
+    """All are counted. The runs behind secret cases are not named: whoever fixes this would read them."""
+    may_see = [one for one in row["examples"] if not cases.is_secret_step(ctx, one["run_id"], one["step"])]
     return {
         **{name: row[name] for name in ("id", "title", "rule", "severity")},
-        "count": len(examples),
-        "examples": examples,
+        "count": len(row["examples"]),
+        "secret": len(row["examples"]) - len(may_see),
+        "examples": [{name: one[name] for name in ("run_id", "step", "event_seq", "note")} for one in may_see],
     }
 
 
@@ -43,7 +45,7 @@ def _case(row: dict[str, Any]) -> dict[str, Any]:
 
 def _candidate(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
     names = ("id", "title", "cluster_id", "base", "version", "level", "predicts", "state")
-    report = json.loads(ctx.get(row["report_ref"])) if row["report_ref"] else None
+    report = cases.without_secrets(ctx, json.loads(ctx.get(row["report_ref"]))) if row["report_ref"] else None
     return {**{name: row[name] for name in names}, "diff": json.loads(row["diff_json"]), "report": report}
 
 

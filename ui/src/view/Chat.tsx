@@ -23,7 +23,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
     for (const e of snap.events) {
       if (e.run_id !== null && e.run_id !== run.run.id) continue;
       if (e.type === "owner.said" || (e.type === "message" && e.actor === "owner")) out.push({ kind: "me", key: `e${e.seq}`, seq: e.seq, text: e.summary });
-      else if (e.type === "message" && e.actor === "bot") out.push({ kind: "it", key: `e${e.seq}`, seq: e.seq, text: plainKey(e.summary), step: e.step ?? undefined });
+      else if (e.type === "lead.said" || (e.type === "message" && e.actor === "bot")) out.push({ kind: "it", key: `e${e.seq}`, seq: e.seq, text: plainKey(e.summary), step: e.step ?? undefined });
       else if (e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary)) out.push({ kind: "me", key: `e${e.seq}`, seq: -1e9 + 1, text: e.summary.slice(7) });
     }
     for (const m of snap.world?.mail ?? []) if (m.run_id === run.run.id && m.step && /^owner@/.test(String(m.to))) out.push({ kind: "it", key: `m${m.id}`, seq: at(m.step) + 0.1, text: String(m.body ?? ""), note: `By mail: ${m.subject}`, step: m.step });
@@ -49,7 +49,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
         {items.map((i) => (i.kind === "act" ? <Did key={i.key} a={i} /> : i.kind === "ask" ? <Ask key={i.key} a={i.ask} /> : <Said key={i.key} i={i} run={run.run.id} />))}
         {!items.length && <p className="soft">Nothing was said yet. You own the shop, and {name} works for you.</p>}
       </div></div>
-      {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, eight in all.` : hint}</button>}
+      {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, ${new Set(hint.match(/INV-\d+/g)).size} in all.` : hint}</button>}
       <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
@@ -70,13 +70,15 @@ function Said({ i: { kind, text, note, step }, run }: { i: { kind: "me" | "it"; 
 
 const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "Nobody answered in time", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
 type Pay = { amount?: number; payee?: string; reference?: string };
+// Code reads this answer, not the model: only the word "accept" at the start lets damage stand. So it is a button.
+const HOW = / Begin your answer with "accept".*$/;
 // What it asks, in words. The number is the thing to read, so it stands alone and large.
 function question(a: Approval, reason: string): { lead: string; big?: string; text: string } {
   const p = (a.args ?? {}) as Pay;
   if (a.kind === "action" && p.amount) return { lead: "May I pay this?", big: money(p.amount / 100), text: `${p.payee}, invoice ${p.reference}.\n${reason}` };
   if (a.kind === "action") return { lead: "May I do this?", text: a.shown_text };
   if (a.kind === "outcome") return { lead: "Did this arrive?", text: `${named(a.shown_text.replace(/^I tried this and never heard back: /, "").replace(/ Did it arrive\?$/, "")).replace("TEXT to", "A text to").replace("handed to the network.", "went out, and I never heard back. I cannot ask the network.")}\nThe Shop tab shows what is really there.` };
-  if (/checks? |NOT DONE|must always hold/.test(a.shown_text)) return { lead: /must always hold/.test(a.shown_text) ? "A rule was broken. How shall I go on?" : /repair/.test(a.shown_text) ? "I tried twice to mend it. What now?" : "Something is not right. What now?", text: `${cap(finding(a.shown_text.replace(/^Something that must always hold is broken\. /, "").replace(/ How shall I go on\?$/, "").replace(/ What now\?$/, "")))}.`.replace("..", ".") };
+  if (/checks? |NOT DONE|must always hold/.test(a.shown_text)) { const said = a.shown_text.replace(HOW, ""); return { lead: /must always hold/.test(a.shown_text) ? "A rule was broken. How shall I go on?" : /repair/.test(a.shown_text) ? "I tried twice to mend it. What now?" : "Something is not right. What now?", text: `${cap(finding(said.replace(/^Something that must always hold is broken\. /, "").replace(/ How shall I go on\?$/, "").replace(/ What now\?$/, "")))}.`.replace("..", ".") }; }
   return { lead: "It asks you", text: a.shown_text.replace(/: this is about \S+\. May I\?$/, ". May I pay it?") };
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -93,7 +95,7 @@ function Ask({ a }: { a: Approval }) {
     <article className="ask" data-tip="ask" aria-label="It asks you">
       <p>{q.lead}</p>{q.big && <div className="big">{q.big}</div>}<p className={q.big ? "" : "strong"}>{q.text}</p>
       {a.kind === "question" && <input aria-label="Your answer" placeholder="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && answer.trim()) decide("answer")(); }} />}
-      <div className="row">{a.kind === "action" ? <>{button("approve", "Approve", true)}{button("deny", "Refuse")}</> : a.kind === "outcome" ? <>{button("landed", "It arrived", true)}{button("not_landed", "It did not")}</> : <>{button("answer", "Send", true)}{!answer && <button className="btn line" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "No. Leave it as it is."))}>No, leave it</button>}</>}</div>
+      <div className="row">{a.kind === "action" ? <>{button("approve", "Approve", true)}{button("deny", "Refuse")}</> : a.kind === "outcome" ? <>{button("landed", "It arrived", true)}{button("not_landed", "It did not")}</> : <>{HOW.test(a.shown_text) && !answer && <button className="btn pri" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "Accept. Leave it as it is."))}>Take it as it is</button>}{button("answer", "Send", !HOW.test(a.shown_text))}{!answer && !HOW.test(a.shown_text) && <button className="btn line" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "No. Leave it as it is."))}>No, leave it</button>}</>}</div>
       {a.kind !== "question" && <details><summary>Details</summary>{a.kind === "action" && <p>Your yes counts once, for exactly this{a.expires_at ? `, until ${when(a.expires_at)}` : ""}.</p>}<dl className="kv">{Object.entries((a.args ?? {}) as Record<string, unknown>).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}{k === "amount" && " pence"}</dd></div>)}<div><dt>fingerprint</dt><dd>{a.args_hash.slice(0, 16)}</dd></div></dl></details>}
     </article>
   );

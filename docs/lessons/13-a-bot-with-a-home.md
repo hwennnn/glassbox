@@ -68,7 +68,7 @@ A compaction rewrites the context, so nobody knows what is left in it. The recei
 
 - A receipt proves that the text was in the prompt. It does not prove that the model obeys it.
 - The old SOUL.md stays in the launch prompt. Two versions stand there, and the model must believe the later one.
-- The stranger's mail stands in a fence. That is a label, not a wall.
+- The stranger's mail stands in a fence, with a mark on each line. For the model that is a label, not a wall. The wall is code: a payment that goes back to a stranger's words asks you first ([lesson 15](15-memory-that-lies.md)).
 
 ## How real systems do it
 

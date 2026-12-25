@@ -20,6 +20,7 @@ class Stale(Refused):
 
 def create(ctx: Ctx, title: str, done_means: str, actor: str, item_id: str | None = None) -> str:
     with ctx.tx():
+        title = " ".join(title.split())  # it is shown in one line of a prompt, and must stay in it
         item_id = item_id or ctx.new_id("item")
         if get(ctx, item_id):
             return item_id

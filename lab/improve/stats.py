@@ -76,6 +76,17 @@ def fewest_wins(broken: int = 0) -> int:
     return fixed
 
 
+def cases_for(share: float, sure: float = 0.9) -> int:
+    """How many failing cases does it take, if the change fixes this share of them each time it is judged?
+
+    So many that at least the fewest wins come out, in `sure` of all tries, with none broken.
+    """
+    wins, n = fewest_wins(), fewest_wins()
+    while sum(comb(n, k) * share**k * (1 - share) ** (n - k) for k in range(wins)) > 1 - sure:
+        n += 1
+    return n
+
+
 PLAIN = (
     "Old and new run on the same cases, so only the cases where they differ carry news. If the change did nothing, "
     "each of those is a coin toss: fixed or broken. The p-value is how often a fair coin would be at least this "

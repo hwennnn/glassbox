@@ -58,7 +58,7 @@ function Hands({ step }: { step: number }) {
   const here = parts.findIndex((p) => p.by && route.left?.endsWith(`/${p.by}`));
   return <ol className="hands-in" aria-label="Who did which part">{parts.map((p, i) => <li key={p.key} aria-current={i === here ? "true" : undefined}><b>Worker {p.worker}</b><span>{p.text}{i < parts.length - 1 && !p.back ? <small> and did not get to the end</small> : i === parts.length - 1 ? <small> and saved the step</small> : null}</span><small>{hour(p.from)}</small></li>)}</ol>;
 }
-const RANK = ["bank_pay", "ask_owner", "start_worker", "mail_send", "text_send", "say", "order_set", "wait"];
+const RANK = ["bank_pay", "ask_owner", "start_worker", "helpers_start", "skill_write", "verdict", "digest", "plan_write", "mail_send", "text_send", "say", "order_set", "wait"];
 export const mainOp = (d: StepDetail): Op | undefined => [...d.ops].sort((a, b) => (RANK.indexOf(a.tool) + 99) % 99 - (RANK.indexOf(b.tool) + 99) % 99)[0];
 function short(o: Op): string {
   const a = (o.args ?? {}) as Record<string, string>;
@@ -86,7 +86,7 @@ function gloss(d: StepDetail, o?: Op) {
 const ABOUT: Record<string, string> = {
   compaction: "Read what may be forgotten, and what may not", approval: "Read what a yes covers", crash: "Read what the next worker knows", replayed: "Read what the next worker knows", unknown: "Read what to do when nobody knows", reconcile: "Read what to do when nobody knows",
   lease: "Read how two workers are kept apart", permission: "Read why a rule must stand outside the model", stuck: "Read how going in circles is noticed", breaker: "Read how going in circles is noticed", budget: "Read how money is set aside", evaluator: "Read why its own word is not enough", retry: "Read why its own word is not enough",
-  park: "Read how it sleeps and wakes", volume: "Read what the disk is for", dispatch: "Read how work is given away", item: "Read how work is given away", trust: "Read how memory is kept honest", send: "Read how a bot with a home works", mailbox: "Read how it can be busy and answer", cache: "Read what the cache costs and saves",
+  park: "Read how it sleeps and wakes", volume: "Read what the disk is for", dispatch: "Read how work is given away", item: "Read how work is given away", trust: "Read how memory is kept honest", send: "Read how a bot with a home works", mailbox: "Read how it can be busy and answer", skill: "Read how one skill of forty is found", helper: "Read what helpers cost, and whom to believe", digest: "Read what helpers cost, and whom to believe", contract: "Read what must be on the table", "recovery-note": "Read what must be on the table", checker: "Read what must be on the table", cache: "Read what the cache costs and saves",
 };
 function Learn({ d }: { d: StepDetail }) {
   const { go, lesson } = useLab();

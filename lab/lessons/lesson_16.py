@@ -90,9 +90,11 @@ LESSON = Lesson(
         "By hand: wait for the month to pass. Then scan, freeze each cluster, and propose and judge each change.",
         "The clusters: failures are read from finished traces and counted before anybody fixes anything.",
         "A case is the exact prompt of the first wrong step, with a check in code. It can never change.",
+        "24 runs said done too early. They are 14 cases: runs that differ only in their numbers are one case.",
+        "Most cases are secret. No screen and no API shows them until a change has passed on them.",
         '"Say done sooner" wins on its own score, and another number gives it away.',
         '"Ask before every payment" has the same average as before. It fixes one case and breaks another.',
-        '"Look at four orders" fixes every one of its cases, and that is still too few to tell from luck.',
+        '"Look at four orders" fixes all four runs somebody complained about. They are one job, so they are one case.',
         "The trials: the simulated model never varies, so three trials are one answer read three times. The report"
         " says so. The third variant adds noise, in the gate only, and then the trials disagree.",
         "After the way back: the list of what the retired version did, which no pointer can undo.",
@@ -115,7 +117,7 @@ LESSON = Lesson(
             off=("provenance",),
             settings={"gate_noise": 0.2},
             expect="Trials of one case disagree now. A copy of the old version does not pass. The good change"
-            " still does, with 7 fixed cases where a steady model shows 12.",
+            " does here, with 7 fixed cases where a steady model shows 8. With most other seeds it would not.",
         ),
     ),
     world={"suppliers": shop.SUPPLIERS, "orders": jobs.orders()},

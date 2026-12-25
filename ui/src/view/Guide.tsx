@@ -1,7 +1,7 @@
 import { useLab } from "./context.ts";
 import { Reader } from "./Page.tsx";
 
-const FIRST: [string, string][] = [["docs/README.md", "How it works"], ["docs/ONE-STEP.md", "One step, from start to end"], ["docs/BLOCKS.md", "What stands in the prompt"], ["docs/ORCA-BOTS.md", "How a bot like Orca’s is built"], ["docs/ARCHITECTURE.md", "The plan of the code"]];
+const FIRST: [string, string][] = [["docs/README.md", "How it works"], ["docs/ONE-STEP.md", "One step, from start to end"], ["docs/BLOCKS.md", "What stands in the prompt"], ["docs/TRACES.md", "How a trace is made"], ["docs/ORCA-BOTS.md", "How a bot like Orca’s is built"], ["docs/ARCHITECTURE.md", "The plan of the code"]];
 // Every page to read, beside the page itself.
 export function Guide() {
   const { route, go, catalog } = useLab();

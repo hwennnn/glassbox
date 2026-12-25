@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client.ts";
 import type { RunDetail, StepDetail } from "../api/types.ts";
-import { did, differs } from "../lib/derive.ts";
+import { did, differs, isOver } from "../lib/derive.ts";
 import { cost } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { callOf, tell, wants } from "../lib/words.ts";
@@ -39,6 +39,7 @@ export function Compare() {
   if (far.loading) return <Empty title="Reading the other run…" busy />;
   if (!a || !b) return <Empty title="One of the two runs is not here any more." action={<button className="btn line" onClick={() => go({ cmp: undefined })}>Close</button>} />;
   if (got?.error) return <Failed what="The two runs" error={got.error} />;
+  const over = isOver(b.run);
   const isDiff = (n: number) => { const r = rows!.get(n)!; return differs(did(r[0]), did(r[1])); };
   const both = (n: number) => rows!.get(n)!.every(Boolean);
   const first = nums.find((n) => both(n) && isDiff(n)) ?? null;
@@ -49,8 +50,8 @@ export function Compare() {
   );
   return (
     <section className="compare" aria-label="Two runs">
-      <div className="d-top"><h2>{!rows ? "Comparing…" : first === null ? "No difference so far" : `They part at step ${first}`}</h2><button className="btn line" onClick={() => go({ cmp: undefined })}>Close</button></div>
-      <p className="sub">{first === null ? `The copy was made at step ${forked}. Press Play to let it go on.` : `Everything before step ${first} is the same.`}</p>
+      <div className="d-top"><h2>{!rows ? "Comparing…" : first === null ? (over ? "No difference" : "No difference so far") : `They part at step ${first}`}</h2><button className="btn line" onClick={() => go({ cmp: undefined })}>Close</button></div>
+      <p className="sub">{first === null ? (over ? `The copy was made at step ${forked}, and did the same to its end.` : `The copy was made at step ${forked}. Press Play to let it go on.`) : `Everything before step ${first} is the same.`}</p>
       {rows && first !== null && <div className="two">{side(a, rows.get(first)![0], "The first run")}{side(b, rows.get(first)![1], "The copy")}</div>}
       {rows && nums.length > 0 && <details className="more-in"><summary>All steps from the split</summary><table><tbody>{nums.map((n) => { const p = rows.get(n)!; return <tr key={n} className={isDiff(n) ? "" : "soft"}><td>{n}</td>{p.map((d, i) => <td key={i}>{d ? <>{say(d)!.text}{say(d)!.small && `, ${say(d)!.small}`}</> : "not there"}</td>)}</tr>; })}</tbody></table></details>}
     </section>

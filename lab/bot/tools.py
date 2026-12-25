@@ -85,7 +85,7 @@ def _said(ctx: Context, args: Args, state: str) -> Result:
 def remember(ctx: Context, args: Args) -> Result:
     """Save a fact. The model says what; code finds out who said it."""
     bot = _ctx(ctx)
-    trust, source, event = provenance.where_from(bot, args["value"])
+    trust, source, event = provenance.where_from(bot, args["key"], args["value"], store.current(bot, args["key"]))
     fact = store.write(bot, args["key"], args["value"], trust, source, event)
     return Result(
         f"REMEMBERED {fact['key']} = {fact['value']} [{fact['trust']}, {fact['state']}]: {fact['decided_by']}"

@@ -116,5 +116,6 @@ def as_text(row: dict, with_source: bool) -> str:
     """What the model reads. With provenance on, the fact carries who said it."""
     text = f"{row['key']} = {row['value']}"
     if with_source:
+        text = " ".join(text.split())  # one line, so that a value cannot begin a line of its own
         text += f"  [from: {row['trust']}{', disputed' if row['state'] == 'disputed' else ''}]"
     return text

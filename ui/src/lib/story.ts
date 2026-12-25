@@ -36,8 +36,8 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       const late = first && e.at_sim - first.at_sim >= 86400;
       const small = next.some((x) => /simply done again/.test(x.summary)) ? "it did the last thing again, without looking"
         : kept ? "it read the saved answer, and did nothing twice"
-          : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox first, and did not send again"
-            : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it paid again, and the bank took it for a new payment" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
+          : /find in outbox/.test(settled?.summary ?? "") ? "it looked in the outbox before it did anything"
+            : /bank_pay/.test(settled?.summary ?? "") ? (!guards.idempotency_keys ? "it asked the bank again with a new key, so the bank cannot know it is the same" : late ? "it looked the payment up at the bank first" : "it asked the bank again, with the same key") : next.some((x) => /^Settled \(settle say\)/.test(x.summary)) ? "it could not find out if you got the answer" : guards.journal === false ? "nothing was written down, so it did the step again" : "it goes on from the last saved line";
       return { icon: "over", text: "A new worker took over", small, part: "happened" };
     }
     case "phase.compact": { const m = /(\d+) -> (\d+) tokens/.exec(s); return m && { icon: "squeeze", text: "Memory squeezed", small: `${Number(m[1]).toLocaleString("en-GB")} to ${Number(m[2]).toLocaleString("en-GB")} tokens`, part: "saw", early: true }; }
@@ -57,7 +57,7 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
       return { icon: "warn", text: /rule is broken/.test(s) ? "A rule was broken" : "It said done, and it was not", small: finding(s), tone: "bad", part: "happened" };
     case "budget.refused": { const m = /\$(-?[\d.]+) free/.exec(s); return { icon: "money", text: "Out of money", small: Number(m?.[1]) < 0 ? "the limit was already broken" : "stopped before the call went out", tone: "bad", part: "happened" }; }
     case "run.failed": return same().some((x) => x.type === "budget.refused") ? null : { icon: "stop", text: "Gave up", small: s.replace("Step limit of", "the limit of").replace(" reached", " steps was reached"), tone: "bad" };
-    case "run.done": { const m = /Done: (\d+) of (\d+) checks/.exec(s); const all = m?.[1] === m?.[2]; if (mine.slice(0, i).some((x) => x.type === "run.done")) return { icon: "warn", text: "Finished a second time", small: "the late worker went through it again", tone: "bad" }; return { icon: all ? "done" : "warn", text: all ? "Finished" : "Finished, but not everything is right", small: m && m[2] !== "0" ? `${m[1]} of ${m[2]} checks hold in the shop` : m ? "" : "nobody checked", tone: all ? "" : "warn" }; }
+    case "run.done": { const m = /Done: (\d+) of (\d+) checks/.exec(s); const all = m?.[1] === m?.[2]; if (mine.slice(i).some((x) => x.type === "job.session")) return { icon: "done", text: "This shift is over", small: "the job goes on" }; if (mine.slice(0, i).some((x) => x.type === "run.done")) return { icon: "warn", text: "Finished a second time", small: "the late worker went through it again", tone: "bad" }; return { icon: all ? "done" : "warn", text: all ? "Finished" : "Finished, but not everything is right", small: m && m[2] !== "0" ? `${m[1]} of ${m[2]} checks hold in the shop` : m ? "" : "nobody checked", tone: all ? "" : "warn" }; }
     case "run.cancelled": return { icon: "stop", text: "You stopped it" };
     case "run.woke": {
       const asleep = mine.slice(0, i).findLast((x) => x.type === "run.parked");
@@ -73,7 +73,19 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
     case "volume.wake": return /They agree/.test(s) ? null : { icon: "file", text: "The disk came back from an old copy", small: "the journal knew more, so the missing lines were written again", tone: "warn", part: "happened" };
     case "memory.put_back": return { icon: "memory", text: "Lost notes were put back", small: s.replace("line(s)", "lines").replace(/^1 lines were/, "1 line was"), tone: "warn" };
     case "memory.refused": case "tidy.refused": return { icon: "no", text: "A change to its notes was refused", small: s, tone: "warn" };
-    case "dispatch.ended": return { icon: "work", text: "The worker reported back" };
+    // Helpers are many. While they work there is one line that counts, and at the end one line that sums up.
+    case "dispatch.ended": if (mine.some((x) => /helpers_start/.test(x.summary))) return helpers(mine, i); return /: failed/.test(s) ? { icon: "warn", text: "The worker failed", small: "it ended before the work was done", tone: "warn" } : { icon: "work", text: "The worker reported back" };
+    case "helpers.ended": return { ...helpers(mine.slice(0, i), i - 1, true)!, part: "saw", early: true };
+    // A long job is many short runs. What one leaves for the next stands at its end.
+    case "job.planned": return { icon: "file", text: "Wrote down what done means", small: s.replace(/^\d+ items\. Done means: /, ""), part: "happened" };
+    case "job.note": return { icon: "file", text: "Left a note for the next shift", small: named(s), part: "happened" };
+    case "job.checked": return { icon: e.status === "ok" ? "done" : "warn", text: e.status === "ok" ? "The checker found every item right" : "The checker sent it back", small: named(s.replace(/ hold\. FAIL /, " are right. Not this one: ").replace(/ hold\.$/, " are right").replace(" | it is", ": it is").replace(/, version \d+/g, "")), tone: e.status === "ok" ? "" : "warn", part: "happened" };
+    case "job.session": return { icon: "over", text: `Next comes ${/next is a checker/.test(s) ? "a checker, who does not know what the worker thinks" : "a new worker, who knows only what was handed over"}` };
+    case "job.done": return { icon: /Nobody looked/.test(s) ? "warn" : "done", text: "The job is done", small: /Nobody looked/.test(s) ? "the shift says so, and nobody looked" : "the checker looked at every item, and all are right", tone: /Nobody looked/.test(s) ? "warn" : "" };
+    case "job.needs_you": return { icon: "warn", text: "The job needs you", small: s.replace(/^\S+ is needs_you\. /, ""), tone: "warn" };
+    case "skill.judged": if (e.status !== "ok") return { icon: "no", text: "The new skill was refused", small: s.replace(/^[^.]*\. /, ""), tone: "warn" }; else { const m = /(\d+) fixed, (\d+) broken/.exec(s); return m && e.status === "ok" ? { icon: "done", text: "The new skill passed the gate", small: `${m[1]} more requests go right, ${m[2] === "0" ? "none goes wrong" : `${m[2]} go wrong`}` } : null; }
+    case "digest.refused": return { icon: "no", text: "A line of a helper was not believed", small: s.replace(/^r\d+: /, "").replace(/^(\S+): the helper never read \1/, "it never read $1"), tone: "warn" };
+    case "heads.counted": { const m = /(\d+) heads, (\$[\d.]+): ([\d,]+) new tokens.*had ([\d,]+)/.exec(s); return m && { icon: "money", text: `The price of ${m[1]} heads: ${m[2]}`, small: `${m[3]} new tokens, and the fullest prompt had ${m[4]}` }; }
     case "dispatch.refused": return { icon: "no", text: "A late report was refused", small: s, tone: "warn" };
     case "bot.file_edited": return { icon: "file", text: "You changed a file", small: s.split(" ")[0]!.replace(/:$/, "") };
     case "bot.update_told": return { icon: "file", text: "Was told what changed", small: s.split(":")[0]!, part: "saw", early: true };
@@ -82,6 +94,11 @@ function mark(e: LabEvent, mine: LabEvent[], i: number, guards: Record<string, b
     case "reply.unknown": return { icon: "ask", text: "A reply may not have arrived", small: "it is not sent again by itself", tone: "warn" };
   }
   return null;
+}
+function helpers(mine: LabEvent[], i: number, all = false): Mark | null {
+  const ended = mine.filter((x) => x.type === "dispatch.ended"), failed = ended.filter((x) => /: failed/.test(x.summary)).length;
+  if (!all && (mine[i] !== ended.at(-1) || mine.some((x) => x.type === "helpers.ended"))) return null;
+  return { icon: "work", text: all ? "The helpers reported back" : `${ended.length} helpers have reported back`, small: failed ? `${failed} of them ran out before it was done` : "", tone: failed ? "warn" : "" };
 }
 export const plainKey = (s: string) => s.replace(/\bbank:(?=\S)/g, "the account of ").replace(/(the account of [^=]+) = /, "$1 is ");
 export function finding(s: string): string {
@@ -94,7 +111,9 @@ export function finding(s: string): string {
 
 export function buildLine(r: RunDetail, events: LabEvent[], guards: Record<string, boolean>, told?: Told): Row[] {
   const run = r.run.id;
-  const mine = events.filter((e) => e.run_id === run);
+  // What the job says between two shifts belongs to no run. It is shown at the end of the shift before it.
+  let last: string | null = null;
+  const mine = events.filter((e) => { if (e.run_id) last = e.run_id; return e.run_id === run || (!e.run_id && last === run && e.type.startsWith("job.")); });
   const inStep = new Map<number, LabEvent[]>();
   for (const e of mine) if (e.step !== null) inStep.set(e.step, [...(inStep.get(e.step) ?? []), e]);
   const rows: Row[] = [];

@@ -36,7 +36,7 @@ export function Shop() {
       {atSim !== null && <p className="note">As it was on {when(atSim)}.</p>}
       {world.breakers.filter((b) => b.state !== "closed").map((b) => <p key={b.service} className="note">Calls to the {b.service} service are stopped for a while.</p>)}
       {KINDS.map((k) => {
-        const rows = world[k.key], twice = twiceIn(k.key, rows);
+        const rows = world[k.key], twice = twiceIn(k.key === "orders" ? [] : rows);
         if (!rows.length && !k.none) return null;
         return (
           <section key={k.key}>

@@ -6,12 +6,17 @@ So at the end of each turn the file is compared with the record, and what went
 missing is put back.
 """
 
-from lab.bot import home
+import re
+
+from lab.bot import home, orders
 from lab.bot.ctx import Ctx, Refused
 from lab.memory import provenance
+from lab.memory.recall import words
 
 PATH = "MEMORY.md"
 FROM_OUTSIDE = "(from outside: {sender})"
+MARK = re.compile(r"\s*\(from outside: ([^)]*)\)")
+DATE = re.compile(r"\s*\(\d{1,2} \w{3}\)")
 
 
 def facts_in(text: str) -> list[str]:
@@ -38,6 +43,46 @@ def put_back(before: str, after: str) -> tuple[str, list[str]]:
     return "\n".join(lines) + "\n", lost
 
 
+def marks(line: str) -> set[str]:
+    return set(MARK.findall(line))
+
+
+def plain(line: str) -> str:
+    """What a line says, without its date and its marks."""
+    return DATE.sub("", MARK.sub("", line)).strip().removeprefix("- ").strip()
+
+
+def _outsiders(ctx: Ctx, chat_id: str, line: str, in_this_turn: str | None) -> list[str]:
+    """Which strangers are behind a new line? It is the owner's only if the owner wrote these words.
+
+    A model that copies a marked line leaves the mark out, or says the same with
+    other words a week later. So each new line is held against every marked line
+    this file ever had, and against the mail that came in from outside.
+    """
+    chat = ctx.row("SELECT agent FROM chat WHERE id=?", chat_id)
+    agent, said = chat["agent"] if chat else "", plain(line)
+    if any(orders.stands_in(text, said, after=".!?:") for text in orders.owner_texts(ctx, agent)):
+        return []
+    found = {in_this_turn} if in_this_turn else set()
+    for version in ctx.rows("SELECT text_ref FROM home_version WHERE chat_id=?", chat_id):
+        for old in facts_in(ctx.get(version["text_ref"])):
+            if marks(old) and _alike(line, old):
+                found |= marks(old)
+    for mail in ctx.rows(
+        "SELECT from_addr, body_ref FROM mail WHERE session_id=? AND to_addr=? AND trust='untrusted'",
+        ctx.session_id, agent,
+    ):  # fmt: skip
+        if provenance.flat(said.rstrip(".")) in provenance.flat(ctx.get(mail["body_ref"])):
+            found.add(mail["from_addr"])
+    return sorted(re.sub(r"[()]", "", one) for one in found)  # a name must not close the mark
+
+
+def _alike(line: str, marked: str) -> bool:
+    """Half of the words that matter are enough. A mark too many costs a look; one too few costs money."""
+    new, old = set(words(plain(line))), set(words(plain(marked)))
+    return bool(old) and len(new & old) * 2 >= len(old)
+
+
 def turn_end(ctx: Ctx, chat_id: str, home_dir: str, outside_sender: str | None = None) -> list[str]:
     """Compare the file with the record. Returns the lines that were put back.
 
@@ -54,9 +99,11 @@ def turn_end(ctx: Ctx, chat_id: str, home_dir: str, outside_sender: str | None =
         if provenance.looks_secret(line):
             text = _without(text, line)
             ctx.emit("memory.refused", "memory", "a new line looked like a secret; it was taken out")
-        elif outside_sender:
-            # The turn was started by someone who is not the owner. The mark stays on the line for good.
-            text = text.replace(line, f"{line} {FROM_OUTSIDE.format(sender=outside_sender)}")
+        elif behind := _outsiders(ctx, chat_id, line, outside_sender):
+            # The mark stays on the line for good. A copy without it becomes the marked line again.
+            marked = MARK.sub("", line) + "".join(f" {FROM_OUTSIDE.format(sender=one)}" for one in behind)
+            kept = [one for one in text.splitlines() if one != marked]
+            text = "\n".join(marked if one == line else one for one in kept) + "\n"
     lost: list[str] = []
     if ctx.guard("memory_putback"):
         text, lost = put_back(before, text)

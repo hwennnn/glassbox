@@ -4,6 +4,7 @@ import type { ControlAction } from "../api/types.ts";
 import { isOver } from "../lib/derive.ts";
 import { day, hour } from "../lib/format.ts";
 import { orderOf, wayOf } from "../lib/guides.ts";
+import { differsBy, GUARD } from "../lib/ways.ts";
 import { Choice, Menu } from "./bits.tsx";
 import { doing } from "./Agent.tsx";
 import { useLab, type View } from "./context.ts";
@@ -38,7 +39,7 @@ function Picker() {
     <Menu className="lesson" name="Lesson" label={lesson ? <><b>Lesson {lesson.n}</b> {lesson.title} ▾</> : <>Choose a lesson ▾</>}>
       {(close) => (
         <div className="picker">
-          {lesson && lesson.variants.length > 1 && <><h3>Ways to run it</h3>{orderOf(lesson.n, lesson.variants.length).map((i) => <button key={i} className="pick" aria-current={i === variant ? "true" : undefined} onClick={() => { close(); void startLesson(lesson.id, i); }}>{wayOf(lesson.n, i, lesson.variants[i]!.name)}</button>)}<h3>Lessons</h3></>}
+          {lesson && lesson.variants.length > 1 && <><h3>Ways to run it</h3>{orderOf(lesson.n, lesson.variants.length).map((i) => <button key={i} className="pick" aria-current={i === variant ? "true" : undefined} onClick={() => { close(); void startLesson(lesson.id, i); }}><span>{wayOf(lesson.n, i, lesson.variants[i]!.name)}<small>{differsBy(lesson.variants[i]!)}</small></span></button>)}<h3>Lessons</h3></>}
           {catalog?.lessons.map((l) => <button key={l.id} className="pick" aria-current={l.id === lesson?.id ? "true" : undefined} onClick={() => { close(); void startLesson(l.id); }}><i>{l.n}</i>{l.title}</button>)}
         </div>
       )}
@@ -100,7 +101,6 @@ function Break() {
     </Menu>
   );
 }
-const GUARD: Record<string, string> = { journal: "writing down before acting", idempotency_keys: "the same key for each try", reconcile: "looking before trying again", lease_fencing: "refusing a late worker", pinned_facts: "exact facts copied by code", stable_prefix: "a prompt that starts the same", spill: "long answers kept on disk", approval_binding: "a yes to exactly this", permission_gate: "rules before every call", provenance: "asking who said it", evaluator: "checking the shop, not the words", stuck_detection: "noticing circles", circuit_breaker: "leaving a dead service alone", budget_reserve: "setting money aside first", receipts: "knowing what the model was told", memory_putback: "putting lost notes back", release_gate: "proof before a change ships" };
 
 function More({ openKeys }: { openKeys: () => void }) {
   const { snap, run, act, go, lesson, route } = useLab();
