@@ -4,6 +4,7 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/cockpit.css";
 import "./styles/monitor.css";
+import "./styles/playground.css";
 import "./styles/stress.css";
 
 // See app.css: after a mouse press no focus ring, until the keyboard is used to move.

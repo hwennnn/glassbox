@@ -55,6 +55,7 @@ export function Step({ runId, step }: { runId: string; step: number }) {
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
       </div>
+      {d.call && <p className="learn"><button className="link" onClick={() => go({ view: "playground", run: d.run_id, step: String(d.step), left: undefined, cmp: undefined })}>Try this step with another prompt</button></p>}
       <Learn d={d} />
     </section>
   );

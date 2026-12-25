@@ -7,7 +7,7 @@ import type { Route } from "../lib/hooks.ts";
 import type { Part, Row, Told } from "../lib/story.ts";
 import type { Item } from "../lib/trace.ts";
 
-export type View = "lessons" | "trace" | "explore" | "monitor" | "fleet" | "shop" | "bot" | "improve" | "guide" | "stress";
+export type View = "lessons" | "trace" | "explore" | "monitor" | "fleet" | "shop" | "bot" | "playground" | "improve" | "guide" | "stress";
 // What is open on the screen but not worth an address. The guide reads it, to know what you have seen.
 export type Look = { groups: string[]; cost: boolean; diff: boolean; done: string[]; place: string }; // done: what the improve page has done; place: where the guide points
 export type Lab = {

@@ -49,6 +49,8 @@ Lessons 17 to 19 are about work that is too much for one head: too many skills, 
 
 [What a team looks at](MONITOR.md) is about the Monitor and Fleet pages: which numbers, which alerts, and who waits when there are more agents than workers.
 
+[Try a step again](PLAYGROUND.md) is about the Playground: change what the model saw in one step, and see what it says then.
+
 [The stress test](STRESS.md) breaks an agent in every way this lab knows, with the protections on and off. It says what that proves, and what it does not.
 
 [Limits](LIMITS.md) says what this lab does not do. [ARCHITECTURE.md](ARCHITECTURE.md) is for changing the code: the tables, the API, and what is in which file.

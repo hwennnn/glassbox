@@ -9,7 +9,7 @@ import { Choice, Menu } from "./bits.tsx";
 import { doing } from "./Agent.tsx";
 import { useLab, type View } from "./context.ts";
 
-const TITLE: Record<View, string> = { lessons: "Lessons", trace: "Trace", explore: "Explore", monitor: "Monitor", fleet: "Fleet", shop: "Shop", bot: "Bot", improve: "Improve", guide: "Guide", stress: "Stress test" };
+const TITLE: Record<View, string> = { lessons: "Lessons", trace: "Trace", explore: "Explore", monitor: "Monitor", fleet: "Fleet", shop: "Shop", bot: "Bot", playground: "Playground", improve: "Improve", guide: "Guide", stress: "Stress test" };
 export function TopBar({ openKeys }: { openKeys: () => void }) {
   const { snap, route, view, atSim, setAt } = useLab();
   const s = route.s && !["lessons", "guide", "explore", "monitor", "fleet", "stress"].includes(view) ? snap.session : null;

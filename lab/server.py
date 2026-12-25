@@ -189,8 +189,9 @@ def cancel(r: Request, run: runs.Run) -> None:
 @router.post("/api/runs/:id/fork")
 def fork(r: Request) -> Any:
     new = replay.fork(
-        r.conn, r.params["id"], int(r.body["step"]), r.body.get("guards"), r.body.get("drop_block"), r.body.get("edit")
-    )
+        r.conn, r.params["id"], int(r.body["step"]), r.body.get("guards"), r.body.get("drop_block"), r.body.get("edit"),
+        r.body.get("changes"),
+    )  # fmt: skip
     return {"run_id": new.id, "session_id": new.session_id}
 
 
@@ -315,7 +316,10 @@ def _part(name: str) -> Any:
     return None
 
 
-for _name in ("lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit", "lab.monitor.api", "lab.stress.api"):
+for _name in (
+    "lab.bot.api", "lab.improve.api", "lab.traces.api", "lab.cockpit", "lab.monitor.api", "lab.stress.api",
+    "lab.playground",
+):  # fmt: skip
     if _module := _part(_name):
         router.include(_module.router)
 

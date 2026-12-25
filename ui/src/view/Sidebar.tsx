@@ -3,7 +3,7 @@ import { num } from "../lib/format.ts";
 import { useFired, useNeed } from "./Alerts.tsx";
 import { useLab, type View } from "./context.ts";
 
-const D: Record<View, string> = { lessons: "M2 7l5-4.500L12 7v5H2z", trace: "M2 3h10M4 7h7M4 11h5", explore: "M2 2.500h10v9H2zM2 5.500h10M6 5.500v6", monitor: "M2 12V8M5.300 12V4M8.700 12V6.500M12 12V2.500", fleet: "M2 3.500h5M8.500 3.500H12M2 7h3M6.500 7H12M2 10.500h7", shop: "M2 5h10l-1 7H3zM5 5V3h4v2", bot: "M3 5h8v6.500H3zM7 5V2.500M5.500 8h.01M8.500 8h.01", improve: "M2 11l3.500-4 2.500 2 4-6", guide: "M3 2h8v10H3zM5.500 2v10", stress: "M7 1.500l4.500 2v3.500c0 2.500-2 4.500-4.500 5.500c-2.500-1-4.500-3-4.500-5.500V3.500z" };
+const D: Record<View, string> = { playground: "M4 2.500l7 4.500-7 4.500z", lessons: "M2 7l5-4.500L12 7v5H2z", trace: "M2 3h10M4 7h7M4 11h5", explore: "M2 2.500h10v9H2zM2 5.500h10M6 5.500v6", monitor: "M2 12V8M5.300 12V4M8.700 12V6.500M12 12V2.500", fleet: "M2 3.500h5M8.500 3.500H12M2 7h3M6.500 7H12M2 10.500h7", shop: "M2 5h10l-1 7H3zM5 5V3h4v2", bot: "M3 5h8v6.500H3zM7 5V2.500M5.500 8h.01M8.500 8h.01", improve: "M2 11l3.500-4 2.500 2 4-6", guide: "M3 2h8v10H3zM5.500 2v10", stress: "M7 1.500l4.500 2v3.500c0 2.500-2 4.500-4.500 5.500c-2.500-1-4.500-3-4.500-5.500V3.500z" };
 const Pic = ({ d }: { d: string }) => <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 // Four short groups. A new page is one line in the group whose question it answers.
 const ALL: [string, [View, string][]][] = [
@@ -22,6 +22,7 @@ const ALL: [string, [View, string][]][] = [
     ["fleet", "Fleet"],
   ]],
   ["Prove it", [
+    ["playground", "Playground"],
     ["improve", "Improve"],
     ["stress", "Stress test"],
   ]],

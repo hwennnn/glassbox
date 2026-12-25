@@ -87,20 +87,22 @@ def fork(
     guards: dict[str, bool] | None = None,
     drop_block: dict[str, str] | None = None,
     edit: dict[str, str] | None = None,
+    changes: list[dict[str, str]] | None = None,
 ) -> runs.Run:
     """A new run that shares the past up to `step` and then goes its own way.
 
     drop_block and edit name a block by its layer (and title, if there are several); edit also has `text`.
+    `changes` is a list of the same, for more than one block.
     They hold from `step` on. A fact taken out for one call only would be back a moment later.
     """
     old = runs.get(conn, run_id)
     if old.parent_run_id and old.forked_at_step and step < old.forked_at_step:
-        return fork(conn, old.parent_run_id, step, guards, drop_block, edit)  # that past belongs to the parent
+        return fork(conn, old.parent_run_id, step, guards, drop_block, edit, changes)  # that past belongs to the parent
     session = runs.get_session(conn, old.session_id)
     if not 1 <= step <= old.step:
         raise ValueError(f"{run_id} has no step {step} to fork from")
     changed = {**{name: on for name, on in session.guards.items() if not on}, **(guards or {})}
-    overrides = [{**change, "from_step": step} for change in (drop_block, edit) if change]
+    overrides = [{**change, "from_step": step} for change in (drop_block, edit, *(changes or [])) if change]
     for change in overrides:
         if "layer" not in change:
             raise ValueError("name the block by its layer")

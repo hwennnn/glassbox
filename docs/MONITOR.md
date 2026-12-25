@@ -4,10 +4,14 @@ A trace answers "what did this run do?". Somebody who looks after many runs asks
 
 ## Runs that need you
 
-The first list on the Monitor page. A run is in it for one of two reasons:
+The first list on the Monitor page. A run is in it for one of these reasons:
 
 - It **waits for you**: a question is open, and nobody has answered. It holds no worker, so it costs nothing but time.
 - It **goes in circles**: it works, its heartbeat is perfect, and nothing new comes back.
+- It **stands still**: it is paused and its worker is dead. A paused run gets no new worker until you press Go on.
+- It is **out of money**, until you have seen its alert.
+
+A fleet that has jobs and no worker left stands above them all.
 
 All other runs are one click below. The sidebar shows the count on every page.
 

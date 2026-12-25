@@ -25,6 +25,7 @@ import { LabContext, type Lab, type Look, type View } from "./view/context.ts";
 import { Lessons } from "./view/Lessons.tsx";
 import { Guide } from "./view/Guide.tsx";
 import { Palette } from "./view/Palette.tsx";
+import { Playground } from "./view/Playground.tsx";
 import { ShopPage } from "./view/Shop.tsx";
 import { Sidebar } from "./view/Sidebar.tsx";
 import { Trace } from "./view/Trace.tsx";
@@ -159,9 +160,9 @@ export function App() {
   else if (!route.s) main = <Empty title="Nothing has run yet." action={<button className="btn pri" onClick={() => go({ view: undefined })}>Choose a lesson</button>}>This page shows what a run did. Start a lesson first.</Empty>;
   else if (snap.error?.gone) main = <Empty title="This run is not in the lab any more." action={<button className="btn pri" onClick={() => go({ s: undefined, run: undefined, step: undefined, view: undefined })}>Choose a lesson</button>}>The lab’s data may have been cleared.</Empty>;
   else if (!snap.session) main = snap.error ? <Failed what="The run" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the run…" busy />;
-  else main = view === "shop" ? <ShopPage /> : view === "bot" ? <BotPage /> : view === "improve" ? <ImproveView /> : route.cmp ? <div className="page"><Compare /></div> : <Trace chat={narrow ? null : fold} />;
+  else main = view === "playground" ? <Playground /> : view === "shop" ? <ShopPage /> : view === "bot" ? <BotPage /> : view === "improve" ? <ImproveView /> : route.cmp ? <div className="page"><Compare /></div> : <Trace chat={narrow ? null : fold} />;
   const ready = !!snap.session && needsRun, finds = view === "explore" && route.sql === undefined && !!route.step;
-  const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = (finds || (ready && step !== null && !route.cmp)) && (!narrow || pane === "step" || view !== "trace");
+  const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = (finds || (ready && view !== "playground" && step !== null && !route.cmp)) && (!narrow || pane === "step" || view !== "trace");
   // The tip stands in the chat while the work goes on. The end card compares two runs and needs the whole width.
   const coach = ready && !snap.session!.stopped ? <Coach key={`tip-${route.s}`} /> : null, tipInChat = withChat && !narrow && !runs.every(isOver);
   const alone = narrow && (withChat || withStep);

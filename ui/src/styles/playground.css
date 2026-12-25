@@ -1,0 +1,17 @@
+/* The Playground. The colours, buttons and switches come from tokens.css and app.css. */
+.play-page { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 40px; max-width: none; }
+.play-page h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; } .play-page h3 { font-size: 13px; margin: 18px 0 4px; } .play-page p { margin: 0 0 8px; }
+.play-step { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-weight: 600; } .play-step select { height: 30px; min-width: 0; max-width: 560px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 400; }
+.play { display: grid; grid-template-columns: minmax(300px, 5fr) 8fr; gap: 32px; } .play > section { min-width: 0; }
+.play-blocks { list-style: none; margin: 0; padding: 0; } .play-blocks li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; min-height: 36px; border-top: 1px solid var(--line); }
+.play-blocks .play-name { text-align: left; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; } .play-blocks small { color: var(--faint); } .play-blocks .k { font-variant-numeric: tabular-nums; color: var(--soft); }
+.play-blocks [data-off] .play-name { color: var(--faint); } .play-blocks [data-off]:has([aria-label^="Put back"]) .play-name { color: var(--soft); }
+.play-text { grid-column: 1 / -1; padding-bottom: 10px; } .play-text textarea { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 7px; background: var(--sunk); color: var(--ink); font: 12.5px/1.5 var(--mono); }
+.play-ask, .play-real { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .play-ask p, .play-real p { margin: 0; flex: 1 1 260px; } .play-real { margin-top: 14px; }
+.play-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; } .play-two > div { background: var(--sunk); border-radius: 8px; padding: 12px 16px; min-width: 0; }
+.play-two .new { margin-left: 8px; } .play-said { font-size: 14px; } .play-calls { list-style: none; margin: 0 0 12px; padding: 0; } .play-calls li { padding: 6px 8px; border-radius: 6px; margin: 0 -8px; overflow-wrap: anywhere; }
+.play-two .add { background: var(--good-bg); } .play-two .del { background: var(--bad-bg); text-decoration: line-through; }
+.play-two summary { color: var(--soft); font-size: 12.5px; cursor: pointer; } .play-two pre { white-space: pre-wrap; font: 12px/1.5 var(--mono); margin: 4px 0; }
+.play-nums { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 8px; } .play-nums dt { color: var(--soft); font-size: 12.5px; } .play-nums dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.play-tries { margin-top: 24px; } .play-tries [aria-pressed="true"] { background: var(--accent-bg); }
+@media (max-width: 1000px) { .play { grid-template-columns: 1fr; } } @media (max-width: 620px) { .play-two { grid-template-columns: 1fr; } }

@@ -55,7 +55,7 @@ export const api = {
   setLimit: (run: string, limit: number, shared: boolean) => post<Cockpit["budget"]>(`/api/runs/${e(run)}/budget`, { limit, shared }),
   stateAt: (run: string, seq: number) => get<adapt.RawState>(`/api/runs/${e(run)}/state?at=${seq}`).then(adapt.state),
   control: (run: string, action: ControlAction) => post(`/api/runs/${e(run)}/control`, { action }),
-  fork: (run: string, body: { step: number; drop_block?: { layer: string; title: string }; guards?: Record<string, boolean> }) => post<{ run_id: string; session_id: string }>(`/api/runs/${e(run)}/fork`, body),
+  fork: (run: string, body: { step: number; drop_block?: { layer: string; title: string }; changes?: { layer: string; title: string; text?: string }[]; guards?: Record<string, boolean> }) => post<{ run_id: string; session_id: string }>(`/api/runs/${e(run)}/fork`, body),
   replay: (run: string) => post<{ ok: boolean; checkpoints: { same: number; of: number }; prompts: { same: number; of: number }; differences: string[] }>(`/api/runs/${e(run)}/replay`),
   message: (session: string, to: string, text: string) => post("/api/messages", { session, to, text }),
   advance: (session: string, by: { seconds: number } | { to: "next_wake" }) => post("/api/clock/advance", { session, ...by }),
