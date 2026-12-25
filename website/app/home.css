@@ -246,7 +246,6 @@
 .pane::before { left: -1.5px; right: -1.5px; bottom: 100%; height: 5px; background: var(--edge-light); transform-origin: 0 100%; transform: skewX(-72.65deg); border-bottom: 0; }
 .pane::after { top: -1.5px; bottom: -1.5px; left: 100%; width: var(--deep); background: var(--edge); transform-origin: 0 0; transform: skewY(-17.35deg); border-left: 0; }
 .pane img { width: 100%; height: auto; }
-.dark .views .pane img { filter: brightness(0.86); }
 
 /* The strip of the last pane, with the lessons printed on it. */
 .learn { display: grid; gap: 2.5rem; }

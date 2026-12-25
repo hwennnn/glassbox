@@ -21,7 +21,7 @@ Or take one step into the [Playground](docs/PLAYGROUND.md): remove or change a p
 
 | All runs, and what needs you | More agents than workers | Every fault, with the guard on and off |
 |---|---|---|
-| <img src="website/public/img/monitor.png" alt="Monitor: three runs wait for you, and an alert says that an invoice was paid twice"> | <img src="website/public/img/fleet.png" alt="Fleet: worker 2 was killed, and worker 1 took its job over"> | <img src="website/public/img/stress.png" alt="Stress test: a table of faults, and what happened with all protections on and with one off"> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/img/monitor-dark.png"><img src="website/public/img/monitor.png" alt="Monitor: three runs wait for you, and an alert says that an invoice was paid twice"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/img/fleet-dark.png"><img src="website/public/img/fleet.png" alt="Fleet: worker 2 was killed, and worker 1 took its job over"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/img/stress-dark.png"><img src="website/public/img/stress.png" alt="Stress test: a table of faults, and what happened with all protections on and with one off"></picture> |
 | [Monitor](docs/MONITOR.md) | [Fleet](docs/MONITOR.md#a-fleet-more-agents-than-workers) | [Stress test](docs/STRESS.md) |
 
 ## Run it

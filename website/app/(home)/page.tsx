@@ -72,21 +72,21 @@ const views = [
   {
     title: 'Monitor',
     body: 'All runs in one place: which need you, what they cost, and an alert when a bill is paid twice.',
-    file: '/img/monitor.png',
+    file: '/img/monitor',
     alt: 'Monitor: three runs wait for you, and an alert says that an invoice was paid twice',
     href: '/docs/how/monitor',
   },
   {
     title: 'Fleet',
     body: 'More agents than workers. Kill a worker, and see who takes over its job.',
-    file: '/img/fleet.png',
+    file: '/img/fleet',
     alt: 'Fleet: worker 2 was killed, and worker 1 took its job over',
     href: '/docs/how/monitor',
   },
   {
     title: 'Stress test',
     body: 'Every fault, with all protections on and with one off. The bank is asked, not the agent.',
-    file: '/img/stress.png',
+    file: '/img/stress',
     alt: 'Stress test: a table of faults, and what happened with all protections on and with one off',
     href: '/docs/how/stress',
   },
@@ -146,8 +146,8 @@ export default function HomePage() {
         {hasPictures ? (
           <div className="pane pane-app">
             {/* eslint-disable @next/next/no-img-element */}
-            <img src={`${basePath}${pictures.light}`} alt={appAlt} width={2880} height={1800} className="dark:hidden" />
-            <img src={`${basePath}${pictures.dark}`} alt={appAlt} width={2880} height={1800} className="hidden dark:block" />
+            <img src={`${basePath}${pictures.light}`} alt={appAlt} width={2880} height={1800} loading="lazy" className="dark:hidden" />
+            <img src={`${basePath}${pictures.dark}`} alt={appAlt} width={2880} height={1800} loading="lazy" className="hidden dark:block" />
             {/* eslint-enable @next/next/no-img-element */}
           </div>
         ) : null}
@@ -223,8 +223,10 @@ export default function HomePage() {
           {views.map(({ title, body, file, alt, href }) => (
             <Link key={title} href={href}>
               <div className="pane">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${basePath}${file}`} alt={alt} width={2880} height={1800} loading="lazy" />
+                {/* eslint-disable @next/next/no-img-element */}
+                <img src={`${basePath}${file}.png`} alt={alt} width={2880} height={1800} loading="lazy" className="dark:hidden" />
+                <img src={`${basePath}${file}-dark.png`} alt={alt} width={2880} height={1800} loading="lazy" className="hidden dark:block" />
+                {/* eslint-enable @next/next/no-img-element */}
               </div>
               <div>
                 <h3 className="display">{title}</h3>
