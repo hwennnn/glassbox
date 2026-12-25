@@ -27,7 +27,7 @@ export function BotView() {
       <div className="cols2">
         <Items v={v} go={go} />
         <Mailbox v={v} go={go} />
-        <Workers v={v} />
+        <Workers v={v} go={go} />
         <Triggers v={v} />
       </div>
       <Sends v={v} />
@@ -109,14 +109,14 @@ function Mailbox({ v, go }: { v: Bot; go: Do }) {
   );
 }
 
-function Workers({ v }: { v: Bot }) {
+function Workers({ v, go }: { v: Bot; go: Do }) {
   const { snap, openStep } = useLab();
   return (
     <Section title="Workers" count={v.tasks.length}>
       {!v.tasks.length && <p className="none">No task was handed out</p>}
       <ul className="cards">{v.tasks.map((t) => (
         <li key={t.id}>
-          <p><b>{t.title}</b> <span className={`tag ${t.state === "failed" ? "bad" : ""}`}>{t.state}</span></p>
+          <p><b>{t.title}</b> <span className={`tag ${t.state === "failed" ? "bad" : ""}`}>{t.state}</span> {t.state !== "done" && <button className="textb" title="A new attempt with a new worker. The old one is told to stop, and its report is refused" onClick={() => go("The new attempt", "start_again", { task_id: t.id })}>start again</button>}</p>
           {t.dispatches.map((d) => <p key={d.id} className="dim">Attempt {d.attempt}: {d.worker}, {d.state}{d.outcome && `, ${d.outcome}`} {d.run_id && snap.runs[d.run_id]?.steps[0] ? <button className="textb" onClick={() => openStep(d.run_id!, 1)}>{d.run_id}</button> : <Id>{d.id}</Id>}</p>)}
           {t.refused.map((r) => <p key={r.dispatch_id + r.at}><span className="tag bad">✕ refused</span> {r.why}</p>)}
         </li>

@@ -7,6 +7,7 @@ import socket
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from itertools import pairwise
 
@@ -117,11 +118,16 @@ def test_the_state_at_any_moment(app, finished):
     assert app.call(f"/api/runs/{run}/state")["unknown"] == []
 
 
+def moving(app, made):
+    return next(s["moving"] for s in app.call("/api/sessions") if s["id"] == made["session_id"])
+
+
 def test_step_by_step_pause_and_kill(app):
     made = app.call("/api/sessions", {"lesson": 1, "paused": True, "settings": {"pace_ms": 0}})
     run = made["run_ids"][0]
     time.sleep(0.3)
     assert app.call(f"/api/runs/{run}")["step"] == 1
+    assert moving(app, made) == 0, "a paused run does not move the clock"
     app.call(f"/api/runs/{run}/control", {"action": "step"})
     for _ in range(200):
         if app.call(f"/api/runs/{run}")["step"] == 2:
@@ -138,6 +144,7 @@ def test_step_by_step_pause_and_kill(app):
 def test_an_approval_needs_the_hash_on_the_card(app):
     made = app.call("/api/sessions", {"lesson": 8, "variant": 1, "settings": {"pace_ms": 0}})
     run = app.wait(made["run_ids"][0], "needs_you")
+    assert moving(app, made) == 1
     [card] = [a for a in run["approvals"] if a["state"] == "open"]
     assert app.fails(f"/api/approvals/{card['id']}", {"decision": "approve", "args_hash": "x"}) == 400
     app.call(f"/api/approvals/{card['id']}", {"decision": "deny", "args_hash": card["args_hash"]})
@@ -156,3 +163,50 @@ def test_a_stored_text_is_never_served_as_a_page(app, finished):
     with urllib.request.urlopen(f"{app.base}/api/blobs/{detail['context']['blocks'][1]['text_ref']}") as answer:
         assert answer.headers["Content-Type"].startswith("text/plain")
         assert answer.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_the_page_can_read_the_lessons_and_the_code_only(app, tmp_path):
+    def read(path):
+        url = f"{app.base}/api/source?path={urllib.parse.quote(path)}"
+        with urllib.request.urlopen(url, timeout=5) as answer:
+            assert answer.headers["Content-Type"].startswith("text/plain")
+            return answer.read().decode()
+
+    assert read("docs/ARCHITECTURE.md") == (paths.ROOT / "docs/ARCHITECTURE.md").read_text()
+    assert read("lab/ops.py") == (paths.ROOT / "lab/ops.py").read_text()
+    outside = [
+        "", ".", "docs", "lab", "README.md", "pyproject.toml", "data/lab.db", ".git/config", "docs/../.git/config",
+        "lab/../../../../../etc/passwd", "/etc/passwd", "docs/../README.md", "lab/__pycache__", "docs/\0.md",
+        str(paths.ROOT / "README.md"), "docs/none.md", "docs-evil/a.md", "ui/src/App.tsx",
+    ]  # fmt: skip
+    for path in outside:
+        assert app.fails(f"/api/source?path={urllib.parse.quote(path)}") == 404, path
+
+
+def test_a_link_out_of_the_docs_is_not_followed(tmp_path, monkeypatch):
+    from lab import server
+
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "secret.md").write_text("no")
+    (tmp_path / "docs" / "way-out.md").symlink_to(tmp_path / "secret.md")
+    monkeypatch.setattr(server.paths, "ROOT", tmp_path)
+    answer = server.router.call(server.Request(None, "GET", "/api/source", {"path": "docs/way-out.md"}))
+    assert answer.status == 404
+
+
+def test_a_closed_tab_is_quiet_and_a_real_error_is_not(capfd):
+    from lab.server import Handler, Server
+
+    def broken_by(error):
+        try:
+            raise error
+        except Exception:
+            http.handle_error(None, ("127.0.0.1", 1))
+        return capfd.readouterr().err
+
+    http = Server(("127.0.0.1", 0), Handler)
+    try:
+        assert broken_by(ConnectionResetError()) == "" and broken_by(BrokenPipeError()) == ""
+        assert "ZeroDivisionError" in broken_by(ZeroDivisionError())
+    finally:
+        http.server_close()

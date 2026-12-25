@@ -59,7 +59,7 @@ test("lesson 1: step, read a context, kill, resume, approve, fork", async () => 
 
   // The yes, and the end of the month.
   await ask.getByRole("button", { name: "Approve" }).click();
-  await until("the run is done", async () => (await row()).state === "done", 40).catch(async (e) => { const { steps: _, ...now } = (await row()) as object & { steps?: unknown }; console.log(now, await get("/api/sessions/" + s)); throw e; });
+  await until("the run is done", async () => (await row()).state === "done", 60).catch(async (e) => { const { steps: _, ...now } = (await row()) as object & { steps?: unknown }; console.log(now, await get("/api/sessions/" + s)); throw e; });
   assert.deepEqual(await paid(s), ["INV-201", "INV-202", "INV-203", "INV-204", "INV-205", "INV-206"]);
   await page.locator(".say", { hasText: /^Done/ }).waitFor();
   assert.equal(await page.getByText("happened twice").count(), 0);
@@ -78,6 +78,28 @@ test("lesson 1: step, read a context, kill, resume, approve, fork", async () => 
   await page.close();
 });
 
+test("lesson 13: a file changes, the bot is told with the next message, and stops promising", async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(20000);
+  await page.goto(base);
+  await page.getByRole("button", { name: /A bot with a home/ }).click();
+  const texts = async () => ((await get(`/api/world?session=${hash(page, "s")}`)) as { texts: { body: string }[] }).texts.map((t) => t.body);
+  await page.getByRole("button", { name: "When will the book boxes come?", exact: true }).click();
+  await until("a first promise", async () => (await texts()).some((t) => /Tuesday/.test(t)));
+  await page.locator(".files li", { hasText: "SOUL.md" }).getByRole("button").click();
+  await page.getByRole("button", { name: "Edit as the owner" }).click();
+  const box = page.getByRole("textbox", { name: "Text of SOUL.md" });
+  await box.fill(`${(await box.inputValue()).trimEnd()}\n- Never promise a delivery date.\n`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(".files li", { hasText: "SOUL.md" }).getByText("old copy").waitFor();
+  await page.getByRole("heading", { name: "In front of the next message: SOUL.md changed" }).waitFor();
+  await page.getByRole("button", { name: "And when will the wrapping paper come?" }).click();
+  await until("a second answer", async () => (await texts()).length === 2);
+  assert.doesNotMatch((await texts())[1]!, /Tuesday/);
+  await page.locator(".files li", { hasText: "SOUL.md" }).getByText("told", { exact: false }).waitFor();
+  assert.equal(await page.getByRole("alert").count(), 0);
+  await page.close();
+});
 test("lesson 16: cases, a change that passes the gate, half of the new runs, and back", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20000);

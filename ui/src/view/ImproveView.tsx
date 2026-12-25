@@ -94,7 +94,7 @@ function Report({ r }: { r: GateReport }) {
   return (
     <>
       <p className="verdict"><span className={`tag ${tone}`}>{word}</span> {r.reasons.join(" ")}</p>
-      <table className="gate"><thead><tr><th>Split</th><th className="r">Cases</th><th className="r">Old</th><th className="r">New</th><th className="r">Fixed, broken</th><th className="r">Difference, points</th><th>95% interval, −80 to +80 points</th><th className="r">p</th></tr></thead>
+      <table className="gate"><thead><tr><th>Split</th><th className="r">Cases</th><th className="r">Old</th><th className="r">New</th><th className="r">Fixed, broken</th><th className="r">Difference, points</th><th>95% interval, −100 to +100 points</th><th className="r">p</th></tr></thead>
         <tbody>{r.splits.map((s) => <tr key={s.split}><td>{SPLIT[s.split]}{s.needed && <div className="dim">{s.needed}</div>}</td><td className="r mono">{s.n}</td><td className="r mono">{s.base_pass}</td><td className="r mono">{s.new_pass}</td><td className="r mono">{s.fixed}, {s.broken}</td><td className="r mono"><b>{pp(s.diff)}</b> ({pp(s.low)} to {pp(s.high)})</td><td><Interval {...s} /></td><td className="r mono">{s.p < 0.001 ? "<0.001" : s.p.toFixed(3)}</td></tr>)}</tbody></table>
       <p className="dim">{r.plain}</p>
       {r.counter.map((c) => <p key={c.name}><span className={`tag ${c.ok ? "" : "bad"}`}>{c.ok ? "✓ side effect" : "✕ side effect"}</span> {c.name}: {c.base} before, {c.new} now. <span className="dim">{c.why}</span></p>)}
@@ -105,7 +105,7 @@ function Report({ r }: { r: GateReport }) {
   );
 }
 function Interval({ low, high, diff }: { low: number; high: number; diff: number }) {
-  const x = (v: number) => 100 + Math.max(-0.8, Math.min(0.8, v)) * (96 / 0.8);
+  const x = (v: number) => 100 + Math.max(-1, Math.min(1, v)) * 96;
   return <svg className="interval" viewBox="0 0 200 16" width="200" height="16" role="img" aria-label={low <= 0 && high >= 0 ? "The interval includes zero" : "The interval does not include zero"}><line x1="100" x2="100" y1="0" y2="16" className="zero" /><line x1={x(low)} x2={x(high)} y1="8" y2="8" className="reach" /><circle cx={x(diff)} cy="8" r="3.5" /></svg>;
 }
 function Versions({ v, go }: { v: Improve; go: Go }) {

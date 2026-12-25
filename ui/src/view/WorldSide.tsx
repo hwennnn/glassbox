@@ -32,13 +32,16 @@ function Guide() {
   // The address keeps which variant was started. Two of them can have the same guards and other faults.
   const now = route.v !== undefined && lesson.variants[Number(route.v)] ? Number(route.v) : lesson.variants.findIndex(same);
   const say = SAY[lesson.n] ?? [];
+  const HAND = "By hand: ";
+  const hints = lesson.look_at.filter((t) => t.startsWith(HAND)).map((t) => t.charAt(HAND.length).toUpperCase() + t.slice(HAND.length + 1));
+  const todo = hints.length ? hints : (TO_DO[lesson.n] ?? ["Press Play."]);
   return (
     <details className="guide" open={open === "open"} onToggle={(e) => setOpen(e.currentTarget.open ? "open" : "closed")}>
       <summary><b>{lesson.title}{lesson.title.endsWith("?") ? "" : "."}</b> <span className="dim">{lesson.one_line}</span></summary>
       <dl>
-        <dt>Do</dt><dd><ol>{(TO_DO[lesson.n] ?? ["Press Play."]).map((t) => <li key={t}>{t}</li>)}</ol></dd>
+        <dt>Do</dt><dd><ol>{todo.map((t) => <li key={t}>{t}</li>)}</ol></dd>
         {say.length > 0 && <><dt>Say</dt><dd className="phrases">{say.map((t) => <button key={t} disabled={at !== null || !run} title={`Send it as the owner: ${t}`} onClick={() => void act("Sending the message", () => api.message(snap.session!.id, run!.run.id, t))}>{t}</button>)}</dd></>}
-        <dt>Watch</dt><dd><ul>{lesson.look_at.map((t) => <li key={t}>{t}</li>)}</ul></dd>
+        <dt>Watch</dt><dd><ul>{lesson.look_at.filter((t) => !t.startsWith(HAND)).map((t) => <li key={t}>{t}</li>)}</ul></dd>
         {(lesson.variants.length > 1 || off) && <>
           <dt>Then</dt>
           <dd><ul>{lesson.variants.map((v, i) => {

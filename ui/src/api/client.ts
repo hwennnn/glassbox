@@ -54,7 +54,7 @@ export const api = {
   volumeDo: (run: string, what: "checkpoint" | "clone" | "lose") => post<{ run_id?: string; session_id?: string }>(`/api/volume/${e(run)}/${what}`),
   bot: (session: string, agent: string) => get<BotView>(`/api/bot/${e(agent)}?session=${e(session)}`),
   botFile: (session: string, agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { session, path, text } }),
-  botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),
+  botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer" | "start_again", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),
   improve: () => get<ImproveView>("/api/improve"),
   improveDo: (what: "scan" | "cases" | "candidates" | "gate" | "canary" | "live" | "rollback" | "work", body?: unknown) => post(`/api/improve/${what}`, body),
 };

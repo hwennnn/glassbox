@@ -66,9 +66,14 @@ def new_session(r: Request) -> Any:
 
 @router.get("/api/sessions")
 def list_sessions(r: Request) -> Any:
-    return [
-        dict(row) for row in r.conn.execute("SELECT id, lesson, model, created_at FROM session ORDER BY rowid DESC")
-    ]
+    """`moving`: its runs that are neither over nor paused. They can still move the clock that all share."""
+    rows = r.conn.execute(
+        "SELECT id, lesson, model, created_at, (SELECT count(*) FROM run WHERE run.session_id = session.id"
+        " AND run.pause_mode != 'paused' AND run.state NOT IN (SELECT value FROM json_each(?))) AS moving"
+        " FROM session ORDER BY rowid DESC",
+        (json.dumps(list(runs.FINAL)),),
+    )
+    return [dict(row) for row in rows]
 
 
 @router.get("/api/sessions/:id")
@@ -117,6 +122,23 @@ def show_blob(r: Request) -> Any:
     media, data = blobs.get(r.conn, r.params["sha"])
     # Text from outside is shown as text. A stored page must never run as one.
     return Raw(media if media == "application/json" else "text/plain", data)
+
+
+# What the page may read of this repo: the lessons and the code they quote. Never data/, never a dot file.
+SOURCES = {"docs": {".md"}, "lab": {".py", ".sql"}}
+
+
+@router.get("/api/source")
+def show_source(r: Request) -> Any:
+    """One file, read only, as plain text. The path is checked after links and `..` are followed."""
+    asked = r.query.get("path", "")
+    if "\0" in asked:
+        raise HttpError(404, "no such page")
+    path = (paths.ROOT / asked).resolve()
+    for folder, kinds in SOURCES.items():
+        if path.is_relative_to(paths.ROOT / folder) and path.suffix in kinds and path.is_file():
+            return Raw("text/plain", path.read_bytes())
+    raise HttpError(404, f"no page {asked}")
 
 
 PAUSE = {"play": "play", "pause": "paused", "step": "step", "phase": "phase"}
@@ -375,6 +397,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """A browser that closes a tab drops its lines. That is no error of ours; all others are printed."""
+        if not isinstance(sys.exception(), (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
+
 def ui_file(path: str) -> Raw:
     dist = (paths.ROOT / "ui" / "dist").resolve()
     wanted = (dist / unquote(path).lstrip("/")).resolve()
@@ -391,7 +420,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=4700)
     port = parser.parse_args().port
     try:
-        http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        http = Server(("127.0.0.1", port), Handler)
     except OSError as error:
         sys.exit(f"Port {port} is taken ({error}). Try ./run --port {port + 1}")
     http.daemon_threads = True

@@ -127,7 +127,7 @@ Trace → failure cluster → frozen case → one candidate change → gate → 
 ```
 GET  /api/lessons                        list with guards, faults and what to look at
 POST /api/sessions                       {lesson, variant?: index, guards?: {name: bool}, model?, paused?, settings?} -> {session_id, run_ids}
-GET  /api/sessions                       all of them, newest first
+GET  /api/sessions                       all of them, newest first; `moving` is how many runs are neither over nor paused
 GET  /api/sessions/:id                   runs, guards, clock, faults
 GET  /api/events?session=&after=         page of events
 GET  /api/stream?session=&after=         the same as server-sent events; resumes by seq
@@ -135,6 +135,7 @@ GET  /api/runs/:id                       run row, worker, approvals[] (exact arg
 GET  /api/runs/:id/steps/:n              StepDetail (below)
 GET  /api/runs/:id/state?at=seq          journal, plan, pinned facts, budget as they were at that event
 GET  /api/blobs/:sha
+GET  /api/source?path=                   one lesson page (docs/**.md) or source file (lab/**.py, .sql), read only, as text
 POST /api/runs/:id/control               {action: play|pause|step|phase|cancel|kill_worker|freeze_worker|thaw_worker|stop_all|start_all}
 POST /api/runs/:id/fork                  {step, guards?, drop_block?: {layer, title?}, edit?: {layer, title?, text}}
                                          -> {run_id, session_id}: a new session, because a fork has its own world
