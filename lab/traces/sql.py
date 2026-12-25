@@ -8,11 +8,17 @@ tests/test_sql.py tries each hole:
    not about VACUUM INTO, which writes a full copy of the database wherever the text says.
 3. The authorizer allows reading the views, and lets each view read just the columns it is made of. The view's name
    alone would not do: `WITH steps AS (SELECT ... FROM secret)` is also called "steps" when SQLite asks.
-4. A clock, a limit on rows and on bytes. A join of everything with everything is a correct SELECT.
+4. A clock, and a limit on rows, bytes and memory. A join of everything with everything is a correct SELECT. The
+   question runs in a process of its own, because only a process can be stopped at any moment.
 """
 
+import json
+import math
 import re
 import sqlite3
+import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -21,7 +27,8 @@ from lab import paths
 from lab.db import statements
 from lab.traces import table
 
-SECONDS, ROWS, BYTES = 2.0, 1_000, 2_000_000
+SECONDS, ROWS, BYTES, MEMORY = 2.0, 1_000, 2_000_000, 64_000_000
+_one_at_a_time = threading.Lock()  # a slow question may take one core, not all of them
 FIRST_WORDS = ("SELECT", "WITH", "VALUES", "EXPLAIN")
 VIEWS_FILE = Path(__file__).parent / "views.sql"
 # Nothing here reads a file, loads code, or makes a huge value out of a small one.
@@ -111,34 +118,54 @@ class Refused(ValueError):
 
 
 def ask(conn: sqlite3.Connection, sql: str) -> dict[str, Any]:
-    """Run one question. `conn` only brings the spans up to date; the question gets a connection of its own."""
+    """Run one question in a process of its own. `conn` only brings the spans up to date.
+
+    SQLite can be told to stop, but it looks only between two of its own instructions, and one call of instr() on two
+    long texts is one instruction of many seconds. A process can be killed in the middle of anything.
+    """
     word = re.match(r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*(\w*)", sql, re.S)
     if word is None or word[1].upper() not in FIRST_WORDS:
         raise Refused(f"only {', '.join(FIRST_WORDS)} can be asked here")
     table.catch_up(conn)
-    reader = open_reader()
-    refused: list[str] = []
+    command = [sys.executable, "-m", "lab.traces.ask"]
+    with _one_at_a_time, subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+        assert process.stdout is not None
+        try:
+            process.stdout.readline()  # it is ready. The time to start a process is not the asker's fault
+            out, _ = process.communicate(sql.encode(errors="replace"), timeout=SECONDS)
+        except subprocess.TimeoutExpired:
+            raise Refused(f"stopped after {SECONDS:.0f} seconds. Ask for less, or join on run and step") from None
+        finally:
+            process.kill()
+    if not out:
+        raise Refused("the question broke the process it ran in")
+    answer: dict[str, Any] = json.loads(out)
+    if "refused" in answer:
+        raise Refused(answer["refused"])
+    return answer
+
+
+def answer(reader: sqlite3.Connection, refused: list[str], sql: str) -> dict[str, Any]:
+    """The part that runs in the other process (lab/traces/ask.py), on a connection from open_guarded()."""
     begun = time.monotonic()
+    rows: list[list[Any]] = []
+    size, more = 0, False
     try:
-        reader.set_authorizer(_guard(reads_of(reader), tables_of(reader), refused))
-        # Called every few thousand instructions of the query. True stops it.
-        reader.set_progress_handler(lambda: time.monotonic() - begun > SECONDS, 5_000)
         cursor = reader.execute(sql)  # two statements in one text: sqlite3 itself refuses
-        rows: list[list[Any]] = []
-        size, more = 0, False
         for row in cursor:
-            if len(rows) == ROWS or size > BYTES:
+            values = [_plain(value) for value in row]
+            size += len(json.dumps(values, ensure_ascii=False).encode())
+            if size > BYTES and not rows:
+                raise Refused(f"one row alone is larger than {BYTES:,} bytes")
+            if len(rows) == ROWS or size > BYTES:  # looked at before the row is kept, so a large one counts too
                 more = True
                 break
-            rows.append(list(row))
-            size += sum(len(v) if isinstance(v, str) else 8 for v in row)
+            rows.append(values)
         columns = [name for name, *_ in cursor.description or []]
     except (sqlite3.Error, sqlite3.Warning) as error:
-        if time.monotonic() - begun > SECONDS:
-            raise Refused(f"stopped after {SECONDS:.0f} seconds. Ask for less, or join on run and step") from None
         raise Refused(f"not allowed: {refused[0]}" if refused else str(error)) from None
-    finally:
-        reader.close()
+    except MemoryError:
+        raise Refused(f"it needs more than {MEMORY // 1_000_000} MB of memory") from None
     return {
         "columns": columns,
         "rows": rows,
@@ -146,6 +173,13 @@ def ask(conn: sqlite3.Connection, sql: str) -> dict[str, Any]:
         "limit": ROWS,
         "ms": round((time.monotonic() - begun) * 1000, 1),
     }
+
+
+def _plain(value: Any) -> Any:
+    """What JSON can carry: bytes as hex, and no endless number."""
+    if isinstance(value, bytes):
+        return value.hex()
+    return str(value) if isinstance(value, float) and math.isinf(value) else value
 
 
 def schema() -> dict[str, Any]:
@@ -162,6 +196,14 @@ def schema() -> dict[str, Any]:
         }  # fmt: skip
     finally:
         reader.close()
+
+
+def open_guarded() -> tuple[sqlite3.Connection, list[str]]:
+    """A reader with all its walls, and the list in which it writes what it refused."""
+    reader, refused = open_reader(), []  # type: ignore[var-annotated]
+    reader.execute(f"PRAGMA hard_heap_limit = {MEMORY}")  # many large values in one row
+    reader.set_authorizer(_guard(reads_of(reader), tables_of(reader), refused))
+    return reader, refused
 
 
 def open_reader() -> sqlite3.Connection:

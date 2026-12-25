@@ -95,7 +95,7 @@ The SQL page can read nine views and nothing else. `lab/traces/sql.py` has four 
 - The files are opened **read only**.
 - The **first word** is checked. SQLite asks its authorizer about nearly everything, but not about `VACUUM INTO`, which writes a full copy of the database to any path.
 - The **authorizer** allows each view its own columns. The name of the view is not enough: `WITH steps AS (SELECT … FROM secret)` is reported under the name `steps` too.
-- A **limit** on time, rows and bytes. Everything joined with everything is a correct SELECT.
+- A **limit** on time, rows, bytes and memory. Everything joined with everything is a correct SELECT. SQLite can be asked to stop, but it looks only between two of its own instructions, and one search in a long text can take seconds. So each question runs in a process of its own, which is killed when its time is over.
 
 Try the six ready questions first. The one about payments compares two books: the journal has two attempts, the bank has one row. The bank is the proof.
 

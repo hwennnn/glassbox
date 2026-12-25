@@ -260,7 +260,7 @@ type SqlSchema = { views: { name: string; about: string; columns: string[] }[];
 type SqlAnswer = { columns: string[]; rows: (string | number | null)[][]; more: boolean; limit: number; ms: number };   // more: rows were cut off, so say so
 ```
 
-SQL is read only by four walls, each with tests that try to get past it (`lab/traces/sql.py`, `tests/test_sql.py`). The views are in `lab/traces/views.sql`.
+SQL is read only by four walls, each with tests that try to get past it (`lab/traces/sql.py`, `tests/test_sql.py`). Each question runs in a process of its own (`lab/traces/ask.py`), killed after 2 seconds; an answer has at most 1,000 rows and 2 MB. The views are in `lab/traces/views.sql`.
 
 ### The bot's view
 

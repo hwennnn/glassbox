@@ -206,6 +206,32 @@ def test_too_many_bytes_are_cut_too(lab, played):
     assert got["more"] and len(got["rows"]) < 10
 
 
+def test_the_clock_stops_a_single_slow_instruction(lab, played):
+    """SQLite looks at its own stop sign only between two instructions, and here one takes seconds."""
+    slow = "instr(printf('%.*c', {}, 'a'), printf('%.*c', 200000, 'a') || 'b')"
+    begun = time.monotonic()
+    with pytest.raises(sql.Refused, match="stopped after 2 seconds"):
+        sql.ask(lab.conn, "SELECT " + ", ".join(slow.format(400_000 + n) for n in range(12)))
+    assert time.monotonic() - begun < sql.SECONDS + 1.5  # with the start of the process
+    assert sql.ask(lab.conn, "SELECT 1")["rows"] == [[1]]
+
+
+@pytest.mark.parametrize("many", [3, 30, 90])
+def test_one_row_cannot_be_larger_than_the_limit(lab, played, many):
+    with pytest.raises(sql.Refused, match="larger than|memory"):
+        sql.ask(lab.conn, "SELECT " + ", ".join(["printf('%999999s', 'a')"] * many))
+
+
+def test_bytes_are_counted_as_they_are_sent(lab, played):
+    """One sign can be four bytes long."""
+    got = sql.ask(lab.conn, "SELECT replace(printf('%200000s', ''), ' ', '😀') FROM events")
+    assert got["more"] and len(json.dumps(got["rows"], ensure_ascii=False).encode()) <= sql.BYTES + 100
+
+
+def test_values_that_json_does_not_know(lab, played):
+    assert ask(lab, "SELECT x'00ff', 9e999, -9e999") == [["00ff", "inf", "-inf"]]
+
+
 def test_a_worker_can_write_while_somebody_asks(lab, played):
     """Reading in WAL mode blocks nobody. If it did, a slow question could cost a run its lease."""
     reader = sql.open_reader()
