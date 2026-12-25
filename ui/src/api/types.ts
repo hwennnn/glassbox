@@ -139,6 +139,7 @@ export type StepDetail = {
     tokens: { input: number; cached: number; written: number; output: number };
     cost: number;
   } | null;
+  other_calls: { call_id: string; purpose: string; reply_ref: string | null; tokens: { input: number; cached: number; written: number; output: number } | null; cost: number | null }[]; // a summary, or a call whose answer was lost
   why: {
     rules_matched: { id: string; text: string; from_block: number }[];
     policy: { rule: string; verdict: "allow" | "deny" | "ask"; because: string }[];
@@ -237,7 +238,7 @@ export type BotView = {
             recalls: { at: number; run_id: string|null; step: number|null; query: string;
                        hits: RecallRow[]; rejected: RecallRow[] }[];
             tidy_ups: { id: string; at: number; state: "draft"|"applied"|"refused"; why: string; diff: string[];
-                        checks: { rule: string; ok: boolean; note: string }[] }[] };
+                        checks: { rule: string; ok: boolean; note: string }[]; run_id?: string|null; cost?: number|null }[] };
 };
 export type Trust = "owner" | "tool" | "model" | "untrusted";
 export type MemoryFact = { id: string; scope: string; key: string; value: string; trust: Trust; source_event: number|null; source: string;
@@ -264,8 +265,9 @@ export type ImproveView = {
 };
 export type GateReport = {
   verdict: "pass"|"reject"|"not_enough_evidence"; reasons: string[]; trials: number; plain: string;
+  notes?: string[]; noise?: number; seed?: number; round?: number; calls?: number; cost?: number;
   splits: { split: "tune"|"held_out"; n: number; base_pass: number; new_pass: number;
-            fixed: number; broken: number; diff: number; low: number; high: number; p: number;
+            fixed: number; broken: number; diff: number; low: number; high: number; p: number; p_unpaired?: number;
             needed: string }[];
   rows: { case_id: string; title: string; split: "tune"|"held_out"; must_not_fail: boolean;
           base: boolean[]; new: boolean[]; result: "same_pass"|"same_fail"|"fixed"|"broken"|"flaky"; note: string }[];

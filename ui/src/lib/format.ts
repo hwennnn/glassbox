@@ -7,14 +7,18 @@ export const clockTime = (s: number) => { const d = new Date(s * 1000); return `
 export const day = (s: number) => { const d = new Date(s * 1000); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const dayTime = (s: number) => `${day(s)} ${clockTime(s)}`;
 
+// "2 days", "3 hours": the largest unit is enough, since nobody plans by the minutes of a long sleep.
 export function span(seconds: number): string {
   const s = Math.round(Math.abs(seconds));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
-  const h = Math.floor(s / 3600);
-  if (s < 86400) return `${h} h ${Math.floor((s % 3600) / 60)} min`;
-  return `${Math.floor(h / 24)} d ${h % 24} h`;
+  if (s < 60) return plural(s, "second");
+  if (s < 3600) return plural(Math.round(s / 60), "minute");
+  if (s < 172800 && Math.round(s / 3600) < 36) return plural(Math.round(s / 3600), "hour");
+  return plural(Math.round(s / 86400), "day");
 }
+const LONG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const hour = (s: number) => clockTime(s).slice(0, 5);
+export const when = (s: number) => { const d = new Date(s * 1000); return `${LONG_DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${LONG_MONTHS[d.getUTCMonth()]}, ${hour(s)}`; };
 export const num = (n: number) => Math.round(n).toLocaleString("en-GB");
 export const cost = (n: number) => (n === 0 ? "$0" : `$${n.toFixed(4)}`);
 export const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

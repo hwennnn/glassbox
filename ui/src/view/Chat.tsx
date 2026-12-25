@@ -1,0 +1,99 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api/client.ts";
+import type { Approval, RunDetail } from "../api/types.ts";
+import { isOver } from "../lib/derive.ts";
+import { money, when } from "../lib/format.ts";
+import { sayNext } from "../lib/guides.ts";
+import { buildActs, buildLine, finding, type Act } from "../lib/story.ts";
+import { callsOf, named } from "../lib/words.ts";
+import { Icon } from "./bits.tsx";
+import { because } from "./Chose.tsx";
+import { titled } from "./Agent.tsx";
+import { useLab } from "./context.ts";
+
+type Item = Act | { kind: "me" | "it"; key: string; seq: number; text: string; note?: string; step?: number } | { kind: "ask"; key: string; seq: number; ask: Approval };
+export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
+  const { snap, told, act, lesson, variant } = useLab();
+  const [text, setText] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => {
+    const out: Item[] = bot ? [] : [{ kind: "me", key: "goal", seq: -1e9, text: run.run.goal }];
+    out.push(...buildActs(buildLine(run, snap.events, snap.session!.guards, told)));
+    const at = (step: number) => (run.steps.find((s) => s.step === step)?.first_seq ?? 0) + 0.5;
+    for (const e of snap.events) {
+      if (e.run_id !== null && e.run_id !== run.run.id) continue;
+      if (e.type === "owner.said" || (e.type === "message" && e.actor === "owner")) out.push({ kind: "me", key: `e${e.seq}`, seq: e.seq, text: e.summary });
+      else if (e.type === "message" && e.actor === "bot") out.push({ kind: "it", key: `e${e.seq}`, seq: e.seq, text: e.summary, step: e.step ?? undefined });
+      else if (e.type === "phase.deliver" && e.step === 1 && /^OWNER: /.test(e.summary)) out.push({ kind: "me", key: `e${e.seq}`, seq: -1e9 + 1, text: e.summary.slice(7) });
+    }
+    for (const m of snap.world?.mail ?? []) if (m.run_id === run.run.id && m.step && /^owner@/.test(String(m.to))) out.push({ kind: "it", key: `m${m.id}`, seq: at(m.step) + 0.1, text: String(m.body ?? ""), note: `By mail: ${m.subject}`, step: m.step });
+    for (const a of run.approvals) out.push({ kind: "ask", key: a.id, seq: at(a.step) + 0.2, ask: a });
+    return out.sort((a, b) => a.seq - b.seq);
+  }, [run, snap.events, snap.world, snap.session, told, bot]);
+  // Stay at the newest line. A card can grow after it is there, so watch the height.
+  useEffect(() => {
+    const el = box.current!, down = () => el.scrollTo(0, el.scrollHeight);
+    down();
+    const ro = new ResizeObserver(down);
+    ro.observe(el);
+    ro.observe(el.firstElementChild!);
+    return () => ro.disconnect();
+  }, [items.length]);
+  const name = bot ? titled(run.run.agent) : "the bookkeeper", closed = snap.session!.stopped || (!bot && isOver(run.run));
+  const send = async (t: string) => { if (t.trim() && (await act("Sending the message", () => api.message(snap.session!.id, run.run.id, t.trim())))) setText(""); };
+  const hint = bot && lesson ? sayNext(lesson.n, variant, items.filter((i) => i.kind === "me").length) : null;
+  return (
+    <>
+      <div className="chat" ref={box} tabIndex={0} aria-label="Chat"><div>
+        {items.map((i) => (i.kind === "act" ? <Did key={i.key} a={i} /> : i.kind === "ask" ? <Ask key={i.key} a={i.ask} /> : <Said key={i.key} i={i} run={run.run.id} />))}
+        {!items.length && <p className="soft">Nothing was said yet. You own the shop, and {name} works for you.</p>}
+      </div></div>
+      {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} …and three more.` : hint}</button>}
+      <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
+        <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
+        {text.trim() && <button className="btn line">Send</button>}
+      </form>
+    </>
+  );
+}
+function Did({ a }: { a: Act }) {
+  const { openStep } = useLab();
+  const inside = <><Icon name={a.icon} /><span><b>{a.text}</b>{a.more}</span>{a.from > 0 && <span className="r">{a.from === a.to ? `step ${a.from}` : `steps ${a.from}–${a.to}`}</span>}</>;
+  return a.from > 0 ? <button className={`act ${a.tone}`} onClick={() => openStep(a.run, a.from)}>{inside}</button> : <p className={`act ${a.tone}`}>{inside}</p>;
+}
+function Said({ i: { kind, text, note, step }, run }: { i: { kind: "me" | "it"; text: string; note?: string; step?: number }; run: string }) {
+  const { openStep } = useLab();
+  return <article className={kind} aria-label={kind === "me" ? "You" : "The agent"}>{note && <small>{note}</small>}{text}{step && <button className="r" onClick={() => openStep(run, step)}>step {step}</button>}</article>;
+}
+
+const DONE: Record<Approval["state"], string> = { open: "", approved: "You said yes", used: "You said yes", denied: "You said no", expired: "Nobody answered in time", landed: "You said it happened", not_landed: "You said it did not happen", answered: "You answered" };
+type Pay = { amount?: number; payee?: string; reference?: string };
+// What it asks, in words. The number is the thing to read, so it stands alone and large.
+function question(a: Approval, reason: string): { lead: string; big?: string; text: string } {
+  const p = (a.args ?? {}) as Pay;
+  if (a.kind === "action" && p.amount) return { lead: "May I pay this?", big: money(p.amount / 100), text: `${p.payee}, invoice ${p.reference}.\n${reason}` };
+  if (a.kind === "action") return { lead: "May I do this?", text: a.shown_text };
+  if (a.kind === "outcome") return { lead: "Did this arrive?", text: `${named(a.shown_text.replace(/^I tried this and never heard back: /, "").replace(/ Did it arrive\?$/, "")).replace("TEXT to", "A text to").replace("handed to the network.", "went out, and I never heard back. I cannot ask the network.")}\nThe Shop tab shows what is really there.` };
+  if (/checks? |NOT DONE|must always hold/.test(a.shown_text)) return { lead: /must always hold/.test(a.shown_text) ? "A rule was broken. How shall I go on?" : /repair/.test(a.shown_text) ? "I tried twice to mend it. What now?" : "Something is not right. What now?", text: `${cap(finding(a.shown_text.replace(/^Something that must always hold is broken\. /, "").replace(/ How shall I go on\?$/, "").replace(/ What now\?$/, "")))}.`.replace("..", ".") };
+  return { lead: "It asks you", text: a.shown_text.replace(/: this is about \S+\. May I\?$/, ". May I pay it?") };
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+function Ask({ a }: { a: Approval }) {
+  const { act, openStep, atSim, snap } = useLab();
+  const [answer, setAnswer] = useState("");
+  const why = useMemo(() => callsOf(snap.events.filter((e) => e.run_id === a.run_id && e.step === a.step)).find((c) => c.state === "held")?.because ?? "", [snap.events, a.run_id, a.step]);
+  const limit = /is over (£[\d,]+)\.00/.exec(why)?.[1];
+  const q = question(a, `${limit ? `It is over your ${limit} limit.` : ""}${/was for something else/.test(why) ? `\n${cap(because(why.replace(/^.*?decides\. /, "")))}.` : ""}`.trim());
+  if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{DONE[a.state]}</b>{q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="r">step {a.step}</span></button>;
+  const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined));
+  const button = (d: Parameters<typeof api.decide>[1], name: string, main = false) => <button className={main ? "btn pri" : "btn line"} disabled={atSim !== null || (d === "answer" && !answer.trim())} onClick={decide(d)}>{name}</button>;
+  return (
+    <article className="ask" data-tip="ask" aria-label="It asks you">
+      <p>{q.lead}</p>{q.big && <div className="big">{q.big}</div>}<p className={q.big ? "" : "strong"}>{q.text}</p>
+      {a.kind === "question" && <input aria-label="Your answer" placeholder="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && answer.trim()) decide("answer")(); }} />}
+      <div className="row">{a.kind === "action" ? <>{button("approve", "Approve", true)}{button("deny", "Refuse")}</> : a.kind === "outcome" ? <>{button("landed", "It arrived", true)}{button("not_landed", "It did not")}</> : <>{button("answer", "Send", true)}{!answer && <button className="btn line" onClick={() => void act("Your answer", () => api.decide(a.id, "answer", a.args_hash, "No. Leave it as it is."))}>No, leave it</button>}</>}</div>
+      {a.kind !== "question" && <details><summary>Details</summary>{a.kind === "action" && <p>Your yes counts once, for exactly this{a.expires_at ? `, until ${when(a.expires_at)}` : ""}.</p>}<dl className="kv">{Object.entries((a.args ?? {}) as Record<string, unknown>).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}{k === "amount" && " pence"}</dd></div>)}<div><dt>fingerprint</dt><dd>{a.args_hash.slice(0, 16)}</dd></div></dl></details>}
+    </article>
+  );
+}

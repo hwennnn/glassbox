@@ -1,20 +1,39 @@
-// Every layer has a colour and a two-letter code: colour never carries the meaning alone.
-export type LayerLook = { key: string; code: string; name: string };
-const LOOKS: [RegExp, LayerLook][] = [
-  [/tool.?schema|^tools?$/, { key: "tools", code: "TS", name: "Tool schemas" }],
-  [/rule|role|system|policy/, { key: "rules", code: "RR", name: "Role and rules" }],
-  [/home/, { key: "home", code: "HN", name: "Home notes" }],
-  [/compact|history|summary/, { key: "history", code: "CH", name: "Compacted history" }],
-  [/recent|turn/, { key: "recent", code: "RT", name: "Recent turns" }],
-];
-const TAIL: LayerLook = { key: "tail", code: "TL", name: "Tail" };
-export function look(layer: string): LayerLook {
-  const l = layer.toLowerCase();
-  if (/tail/.test(l)) return TAIL;
-  return LOOKS.find(([re]) => re.test(l))?.[1] ?? TAIL; // plan, pinned facts, memory, evidence, budget and task all live in the tail
+// The prompt has many blocks. A person can hold five groups in mind, so that is how it is shown first.
+// Every group has a name beside its colour: colour never carries the meaning alone.
+import type { Block, StepContext } from "../api/types.ts";
+
+export type GroupKey = "rules" | "sum" | "hist" | "facts" | "task";
+export const GROUPS: Record<GroupKey, string> = { rules: "Rules and tools", sum: "Summary", hist: "Last steps", facts: "Exact facts", task: "Task now" };
+const LAYERS: [RegExp, GroupKey][] = [[/^(tools|rules|home)/, "rules"], [/^summary/, "sum"], [/^turn|^spill/, "hist"], [/^(pinned|memory|evidence)/, "facts"]];
+export const groupOf = (layer: string): GroupKey => LAYERS.find(([re]) => re.test(layer))?.[1] ?? "task";
+
+export type Group = { key: GroupKey; name: string; say: string; tokens: number; blocks: Block[]; cached: number; fresh: "" | "new" | "changed" };
+export function groupsOf(c: StepContext): Group[] {
+  const covered = c.dropped.flatMap((d) => (/summary/.test(d.reason) ? [Number(/Step (\d+)/.exec(d.title)?.[1] ?? 0)] : []));
+  return (Object.keys(GROUPS) as GroupKey[]).flatMap((key) => {
+    const blocks = c.blocks.filter((b) => groupOf(b.layer) === key);
+    if (!blocks.length) return [];
+    const steps = [...new Set(blocks.flatMap((b) => { const m = /^Step (\d+)/.exec(b.title); return m ? [Number(m[1])] : []; }))];
+    const has = (layer: string) => blocks.filter((b) => b.layer === layer).length;
+    const say = {
+      rules: has("home") ? "Who it is, its own files, and its tools" : "Who it is, and the tools it may use",
+      sum: covered.length ? `Stands in for steps ${Math.min(...covered)} to ${Math.max(...covered)}` : "Stands in for the oldest steps",
+      hist: !steps.length ? "What was said so far" : steps.length === 1 ? `Step ${steps[0]}, word for word` : `Steps ${steps[0]} to ${steps.at(-1)}, word for word`,
+      facts: [has("pinned") && "amounts, limits and accounts, copied by code", has("memory") && "what it remembers", has("evidence") && "older pieces, found again"].filter(Boolean).join("; ").replace(/^./, (x) => x.toUpperCase()),
+      task: blocks.some((b) => b.layer === "plan") ? "The goal, the plan, the money left" : "The goal, and the money left",
+    }[key];
+    const fresh = key === "sum" && blocks.some((b) => b.changed === "new") ? "new" : blocks.some((b) => b.changed !== "same") ? "changed" : "";
+    return [{ key, name: GROUPS[key], say, tokens: sum(blocks), blocks, cached: sum(blocks.filter((b) => b.cache === "read")), fresh }];
+  });
 }
-export const CACHE = {
-  read: { word: "cached", say: "read from the cache, about a tenth of the price" },
-  write: { word: "written", say: "sent in full and written to the cache, a little above the price" },
-  none: { word: "uncached", say: "sent in full, at the full price" },
-} as const;
+export const sum = (blocks: { tokens: number }[]) => blocks.reduce((a, b) => a + b.tokens, 0);
+
+// The title of one block inside its group.
+export function blockName(b: Block): string {
+  if (b.layer === "tools") return "Its tools";
+  if (b.layer === "rules") return "Its rules";
+  if (b.layer === "pinned") return "Copied by code";
+  const m = /^(Step \d+): (.*)/.exec(b.title);
+  if (!m) return b.title.replace(/^Summary c\d+$/, "The summary").replace(/^Evidence .*/, "Found again");
+  return m[2] === "reply" || m[2] === "Reply" ? `${m[1]}, what it said` : m[2] === "owner" ? `${m[1]}, from you` : `${m[1]}, what came back from ${m[2]!.replaceAll("_", " ")}`;
+}

@@ -66,6 +66,7 @@ export const api = {
   botFile: (session: string, agent: string, path: string, text: string) => call(`/api/bot/${e(agent)}/files`, { method: "PUT", body: { session, path, text } }),
   botDo: (session: string, agent: string, what: "mail" | "forget" | "compact" | "tidy" | "answer" | "start_again", body: object = {}) => post(`/api/bot/${e(agent)}/${what}`, { session, ...body }),
   improve: () => get<ImproveView>("/api/improve"),
+  tries: (candidate: string, of: string) => get<unknown>(`/api/improve/tries?candidate_id=${e(candidate)}&case_id=${e(of)}`),
   improveDo: (what: "scan" | "cases" | "candidates" | "gate" | "canary" | "live" | "rollback" | "work", body?: unknown) => post(`/api/improve/${what}`, body),
 };
 

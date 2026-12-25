@@ -1,0 +1,87 @@
+import { useMemo } from "react";
+import { api } from "../api/client.ts";
+import type { Op, StepDetail } from "../api/types.ts";
+import { hour, num, plural } from "../lib/format.ts";
+import { useLoad } from "../lib/hooks.ts";
+import { sum } from "../lib/layers.ts";
+import type { Part } from "../lib/story.ts";
+import { callOf, named, tell, wants, who } from "../lib/words.ts";
+import { Empty, Failed } from "./bits.tsx";
+import { useLab } from "./context.ts";
+import { Chose } from "./Chose.tsx";
+import { Happened, timesDone } from "./Happened.tsx";
+import { Saved, savedRows } from "./Saved.tsx";
+import { Saw } from "./Saw.tsx";
+
+export function useStep(run: string | null, step: number) {
+  const { snap } = useLab();
+  // Read again when an event of this step arrives, and not for every event of the session.
+  const version = run ? snap.runs[run]?.steps.find((s) => s.step === step)?.last_seq : 0;
+  return useLoad(run && step > 0 ? `${run}/${step}` : null, version, () => api.step(run!, step));
+}
+const PARTS: [Part, string][] = [["saw", "What it saw"], ["chose", "What it chose"], ["happened", "What happened"], ["saved", "What was saved"]];
+
+// A step is a story in four parts, always in the same order.
+export function Step({ runId, step }: { runId: string; step: number }) {
+  const { snap, route, go, run, rows, openStep } = useLab();
+  const q = useStep(runId, step), d = q.data;
+  const row = rows.find((r) => r.steps.some((s) => s.step === step));
+  const steps = run!.steps, i = steps.findIndex((s) => s.step === step);
+  const part = (PARTS.some(([p]) => p === route.part) ? route.part : "saw") as Part;
+  const calls = useMemo(() => d?.ops.map(callOf) ?? [], [d]);
+  const did = row?.did[0] ?? (d && tell(calls, d.title));
+  if (!d) return <section className="d" aria-label={`Step ${step}`}>{q.error ? <Failed what="This step" error={q.error} retry={q.reload} /> : <Empty title="Reading the step…" busy />}</section>;
+  const main = mainOp(d), none = broke(d) ? "no call was made" : "nothing yet";
+  const under: Record<Part, string> = { saw: d.context ? `${num(sum(d.context.blocks))} tokens` : none, chose: main ? short(main) : none, happened: d.ops.some((o) => timesDone(snap.world, o.op_id) > 1) ? "it happened twice" : outcome(d), saved: plural(savedRows(d).length, "change") };
+  return (
+    <section className="d" aria-label={`Step ${step}`}>
+      <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
+        <span className="hop"><button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
+      <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
+      <div className="flow" role="tablist" aria-label="Parts of the step">
+        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" onClick={() => go({ part: id }, true)}><b>{name}</b><span>{under[id]}</span></button>)}
+      </div>
+      <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
+        {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
+      </div>
+      <Learn d={d} />
+    </section>
+  );
+}
+const RANK = ["bank_pay", "ask_owner", "start_worker", "mail_send", "text_send", "say", "order_set", "wait"];
+export const mainOp = (d: StepDetail): Op | undefined => [...d.ops].sort((a, b) => (RANK.indexOf(a.tool) + 99) % 99 - (RANK.indexOf(b.tool) + 99) % 99)[0];
+function short(o: Op): string {
+  const a = (o.args ?? {}) as Record<string, string>;
+  return o.tool === "bank_pay" ? `pay ${a.reference}` : o.tool === "mail_send" ? "write a mail" : o.tool === "wait" ? "sleep" : o.tool === "doc_search" ? "search" : o.tool === "file_append" ? "write the ledger" : wants(o);
+}
+// Stopped by its budget before the call went out. The step has a number, and nothing else.
+export const broke = (d: StepDetail) => !d.call && /^Not enough money/.test(d.title);
+function outcome(d: StepDetail): string {
+  if (broke(d)) return "no money left";
+  const calls = d.ops.map(callOf), has = (s: string) => calls.some((c) => c.state === s);
+  const crash = d.phases.some((p) => /took over/.test(p.summary));
+  if (d.phases.some((p) => p.name === "check" && p.status === "fail")) return "a check failed";
+  return has("held") ? "held for your yes" : has("denied") ? "refused by the rules" : has("unknown") ? "nobody knows yet" : crash ? "a new worker finished it" : has("failed") ? "it did not work" : has("open") ? "under way" : calls.length ? "done" : "nothing yet";
+}
+// One sentence under the title. Usually the model's own words; when the rules stepped in, what they did.
+function gloss(d: StepDetail, o?: Op) {
+  const a = (o?.args ?? {}) as Record<string, string>, c = o && callOf(o);
+  if (broke(d)) return "The engine stopped it before it could call the model.";
+  if (c?.state === "held") return `The agent wanted to pay ${a.payee}. The rules stopped it.`;
+  if (c?.state === "denied") return o!.tool === "mail_send" ? `The agent wanted to write to ${who(a.to ?? "")}. The rules stopped it.` : `The agent wanted to pay ${a.payee} on account ${a.iban}. The rules stopped it.`;
+  return <>It said: “{named(d.title).replace(/\.$/, "")}.”</>;
+}
+// What stands behind the unusual part of a step. Every step also has "step" and "context", so those are the fallback.
+const ABOUT: Record<string, string> = {
+  compaction: "Read what may be forgotten, and what may not", approval: "Read what a yes covers", crash: "Read what the next worker knows", replayed: "Read what the next worker knows", unknown: "Read what to do when nobody knows", reconcile: "Read what to do when nobody knows",
+  lease: "Read how two workers are kept apart", permission: "Read why a rule must stand outside the model", stuck: "Read how going in circles is noticed", breaker: "Read how going in circles is noticed", budget: "Read how money is set aside", evaluator: "Read why its own word is not enough", retry: "Read why its own word is not enough",
+  park: "Read how it sleeps and wakes", volume: "Read what the disk is for", dispatch: "Read how work is given away", item: "Read how work is given away", trust: "Read how memory is kept honest", send: "Read how a bot with a home works", mailbox: "Read how it can be busy and answer", cache: "Read what the cache costs and saves",
+};
+function Learn({ d }: { d: StepDetail }) {
+  const { go, lesson } = useLab();
+  // The page of the open lesson first; the step may touch ideas of other lessons too.
+  const c = d.concepts.find((x) => ABOUT[x.id]) ?? d.concepts.find((x) => x.doc === lesson?.page) ?? d.concepts[0];
+  const own = lesson && d.concepts.some((x) => x.doc === lesson.page) && !(c && ABOUT[c.id] && c.doc !== lesson.page) ? lesson.page : null;
+  const page = own ?? c?.doc ?? lesson?.page;
+  return page ? <p className="learn"><button className="link" onClick={() => go({ doc: page, page: undefined, q: undefined })}>{c ? (ABOUT[c.id] ?? "Read how one step works") : "Read the page of this lesson"}</button></p> : null;
+}

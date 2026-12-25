@@ -120,9 +120,10 @@ export function target(from: string, to: string): { web: string } | { file: stri
   return /^(docs|lab)\/.+\.(md|py|sql)$/.test(file) ? { file } : null;
 }
 // "Step 3, Actions" in a page is a place in the trace.
-const TABS: Record<string, string> = { "what happened": "phases", context: "context", why: "why", actions: "actions", saved: "saved", learn: "learn" };
-export function place(text: string): { step: number; tab: string } | null {
+// The pages use shorter names for the four parts of a step.
+const PARTS: Record<string, "saw" | "chose" | "happened" | "saved"> = { "what it saw": "saw", context: "saw", "what it chose": "chose", why: "chose", "what happened": "happened", actions: "happened", "what was saved": "saved", saved: "saved", learn: "saw" };
+export function place(text: string): { step: number; part: "saw" | "chose" | "happened" | "saved" } | null {
   const m = /^step (\d+), ([a-z ]+?)\.?$/i.exec(text.trim());
-  const tab = m && TABS[m[2]!.toLowerCase()];
-  return tab ? { step: Number(m[1]), tab } : null;
+  const part = m && PARTS[m[2]!.toLowerCase()];
+  return part ? { step: Number(m[1]), part } : null;
 }

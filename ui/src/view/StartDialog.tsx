@@ -12,9 +12,9 @@ export function StartDialog({ pending, lessons, close }: { pending: Pending; les
   return (
     <dialog ref={ref} onClose={close} aria-labelledby="start-title">
       <h2 id="start-title">{others.length === 1 ? "Another lesson is unfinished" : `${plural(others.length, "other lesson")} are unfinished`}</h2>
-      <ul>{others.slice(0, 5).map((s) => <li key={s.id}><span className="mono">{s.id}</span> {name(s)}</li>)}{others.length > 5 && <li>and {others.length - 5} more</li>}</ul>
+      <ul>{others.slice(0, 5).map((s) => <li key={s.id}>{name(s)}</li>)}{others.length > 5 && <li>and {others.length - 5} more</li>}</ul>
       <p>All lessons share one clock. What is unfinished can move the time of the new one.</p>
-      <div className="row"><button className="main" autoFocus onClick={() => { close(); stopFirst(); }}>{others.length === 1 ? "Stop it and start" : "Stop them and start"}</button><button onClick={() => { close(); start(); }}>Start, and let {others.length === 1 ? "it" : "them"} run</button><button onClick={close}>Do not start</button></div>
+      <div className="row"><button className="btn pri" autoFocus onClick={() => { close(); stopFirst(); }}>{others.length === 1 ? "Stop it and start" : "Stop them and start"}</button><button className="btn line" onClick={() => { close(); start(); }}>Start, and let {others.length === 1 ? "it" : "them"} run</button><button className="btn" onClick={close}>Do not start</button></div>
     </dialog>
   );
 }

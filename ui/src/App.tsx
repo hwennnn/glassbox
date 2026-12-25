@@ -1,39 +1,56 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "./api/client.ts";
 import { EMPTY, LiveSession } from "./api/live.ts";
+import type { RunDetail } from "./api/types.ts";
 import { isOver } from "./lib/derive.ts";
+import { orderOf } from "./lib/guides.ts";
 import { useLoad, useMedia, useRoute, useStored } from "./lib/hooks.ts";
-import { BotView } from "./view/BotView.tsx";
+import { buildLine, star, type Told } from "./lib/story.ts";
+import { callOf } from "./lib/words.ts";
+import { Agent } from "./view/Agent.tsx";
+import { Coach } from "./view/Coach.tsx";
 import { Compare } from "./view/Compare.tsx";
-import { Controls } from "./view/Controls.tsx";
+import { Events } from "./view/Events.tsx";
 import { ImproveView } from "./view/ImproveView.tsx";
 import { Keys, useKeys } from "./view/Keys.tsx";
-import { LabContext, type Lab } from "./view/context.ts";
+import { LabContext, type Lab, type Look } from "./view/context.ts";
+import { Lessons } from "./view/Lessons.tsx";
+import { Line } from "./view/Line.tsx";
 import { Page } from "./view/Page.tsx";
 import { StartDialog, type Pending } from "./view/StartDialog.tsx";
-import { LessonList } from "./view/LessonList.tsx";
-import { Trace } from "./view/Trace.tsx";
+import { Step } from "./view/Step.tsx";
 import { TopBar } from "./view/TopBar.tsx";
-import { WorldSide } from "./view/WorldSide.tsx";
-import { Divider, Empty, Failed } from "./view/bits.tsx";
+import { Empty, Failed, Sheet } from "./view/bits.tsx";
 
 const NO_SESSION = { subscribe: () => () => {}, get: () => EMPTY };
+const CLOSED: Look = { groups: [], cost: false, diff: false, done: [] };
+const NO_ROWS: Lab["rows"] = [];
+
+// A copy of a run begins with steps of the run it came from. Their events are in another log, so what
+// they did is read from the steps themselves.
+function useTold(run: RunDetail | null): Told {
+  const old = run?.steps.filter((s) => s.inherited_from).map((s) => s.step) ?? [];
+  const id = run?.run.id ?? null;
+  const q = useLoad(old.length ? `told/${id}` : null, old.length, async () => new Map((await Promise.all(old.map((n) => api.step(id!, n)))).map((d) => [`${id}/${d.step}`, d.ops.map(callOf)])));
+  return useMemo(() => q.data ?? new Map(), [q.data]);
+}
 
 export function App() {
   const [route, go] = useRoute();
   const lessons = useLoad("lab", 0, api.lab);
   const [live, setLive] = useState<LiveSession | null>(null);
-  const [atRaw, setAt] = useState<number | null>(null);
+  const [atSim, setAt] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [side, setSide] = useStored("side", "world");
-  const [width, setWidth] = useStored("left", "420");
-  const narrow = useMedia("(max-width: 1279px)");
-  const keysOpen = useState(false);
+  const [look, changeLook] = useState<Look>(CLOSED);
+  const [side, setSide] = useState<"agent" | "line">("agent");
+  const narrow = useMedia("(max-width: 1019px)");
+  const [keys, setKeys] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [pageWidth, setPageWidth] = useStored("page-width", "560");
+  const [met, setMet] = useStored("met", "");
 
   useEffect(() => {
     setAt(null);
+    changeLook(CLOSED);
     if (!route.s) return setLive(null);
     const next = new LiveSession(route.s);
     setLive(next);
@@ -57,11 +74,11 @@ export function App() {
 
   const list = lessons.data?.lessons ?? [];
   const lesson = list.find((l) => l.id === snap.session?.lesson) ?? null;
-  const begin: Lab["startLesson"] = (id, variant = 0, guards) =>
+  const begin: Lab["startLesson"] = (id, asked, guards) =>
     act("Starting the lesson", async () => {
+      const l = list.find((x) => x.id === id), variant = asked ?? (l ? orderOf(l.n, l.variants.length)[0] : 0)!;
       const made = await api.start(id, variant, guards);
-      const view = list.find((l) => l.id === id)?.view ?? "run";
-      go({ s: made.session_id, view, run: made.run_ids[0], step: undefined, cmp: undefined, v: String(variant), doc: undefined, page: undefined, q: undefined });
+      go({ s: made.session_id, run: made.run_ids[0], step: undefined, part: undefined, left: undefined, sheet: undefined, cmp: undefined, v: String(variant), doc: undefined, page: undefined, q: undefined });
     });
   // Cancel is only a request: a worker settles what is under way first. So wait until it is over.
   const stopSessions: Lab["stopSessions"] = async (rows) => {
@@ -82,53 +99,59 @@ export function App() {
 
   const runs = snap.session?.runs ?? [];
   const runId = runs.some((r) => r.id === route.run) ? route.run! : runs[0]?.id;
-  const at = atRaw !== null && atRaw < (snap.events.at(-1)?.seq ?? 0) ? atRaw : null;
-  const atSim = useMemo(() => (at === null ? null : (snap.events.findLast((e) => e.seq <= at)?.at_sim ?? null)), [at, snap.events]);
+  const run = runId ? (snap.runs[runId] ?? null) : null;
+  const told = useTold(run);
+  const guards = snap.session?.guards;
+  const rows = useMemo(() => (run && guards ? buildLine(run, snap.events, guards, told) : NO_ROWS), [run, snap.events, guards, told]);
   const lab: Lab = {
-    snap, route, go, catalog: lessons.data, lesson, at, atSim, setAt, act, startLesson, stopSessions,
+    snap, route, go, catalog: lessons.data, lesson, variant: Number(route.v ?? 0), run, rows, told, look, atSim, setAt, act, startLesson, stopSessions,
+    setLook: (patch) => changeLook((old) => ({ ...old, ...patch })),
     playAll: (action) => void act(action === "play" ? "Play" : "Pause", () => Promise.all(runs.filter((r) => !isOver(r)).map((r) => api.control(r.id, action)))),
-    run: runId ? (snap.runs[runId] ?? null) : null,
-    openStep: (run, step, tab, session) => { go({ ...(session ? { s: session } : {}), run, step: String(step), cmp: undefined, view: "run", ...(tab ? { tab } : {}) }); setSide("trace"); },
+    openStep: (id, step, part) => { go({ run: id, step: String(step), part: part ?? "saw", cmp: undefined }); setSide("line"); },
   };
-  useEffect(() => { if (route.doc) setSide("world"); }, [route.doc]); // on a narrow window, show the page that was asked for
-  useKeys(lab, () => keysOpen[1]((v) => !v));
+  useKeys(lab, () => setKeys((v) => !v));
+  // The very first time, open the most interesting step by itself: nobody knows yet that steps can be opened.
+  const resting = run && (run.run.state === "needs_you" || isOver(run.run)) ? star(run.steps) : null;
+  useEffect(() => { if (resting && !met && run) { setMet("yes"); if (!route.step && !narrow) lab.openStep(run.run.id, resting); } }, [resting]);
 
-  const main = useRef<HTMLDivElement>(null);
-  const view = route.view ?? "run";
   let body;
-  if (!route.s) body = <LessonList lessons={lessons} />;
-  else if (snap.error?.gone) body = <Empty title="This session is not in the lab any more." action={<button onClick={() => go({ s: undefined, run: undefined, step: undefined })}>Choose a lesson</button>}>The lab's data may have been cleared.</Empty>;
-  else if (!snap.session) body = snap.error ? <Failed what="The session" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the session…" busy />;
+  if (!route.s) body = <Lessons lessons={lessons} />;
+  else if (snap.error?.gone) body = <Empty title="This run is not in the lab any more." action={<button className="btn pri" onClick={() => go({ s: undefined, run: undefined, step: undefined })}>Choose a lesson</button>}>The lab's data may have been cleared.</Empty>;
+  else if (!snap.session) body = snap.error ? <Failed what="The run" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the run…" busy />;
+  else if (lesson?.view === "improve" && !route.step) body = <><Coach key={route.s} /><main className="main one"><ImproveView /></main></>;
   else {
-    const right = view === "bot" ? <BotView /> : view === "improve" ? <ImproveView /> : route.cmp ? <Compare /> : <Trace />;
+    const step = route.step && run ? Number(route.step) : null;
+    const wide = step === null && !route.cmp;
     body = (
       <>
-        <Controls />
-        {narrow && (
-          <div className="sides" role="tablist" aria-label="Side">
-            {[["world", route.doc ? "Lesson page" : "Agent and world"], ["trace", view === "bot" ? "Bot" : view === "improve" ? "Improve" : "Trace"]].map(([id, name]) => (
-              <button key={id} role="tab" aria-selected={side === id} onClick={() => setSide(id!)}>{name}</button>
-            ))}
-          </div>
-        )}
-        <main ref={main} className={narrow ? "one" : "two"} style={{ "--left": `${route.doc ? pageWidth : width}px` } as React.CSSProperties}>
-          {(!narrow || side === "world") && (route.doc ? <Page /> : <WorldSide />)}
-          {!narrow && <Divider value={Number(route.doc ? pageWidth : width)} min={340} max={760} onChange={(v) => (route.doc ? setPageWidth : setWidth)(String(v))} />}
-          {(!narrow || side === "trace") && <section className="right" aria-label={view === "run" ? "Trace" : view}>{right}</section>}
+        <Coach key={route.s} />
+        {narrow && <div className="sides" role="tablist" aria-label="Side">{([["agent", "The agent"], ["line", "What it did"]] as const).map(([id, name]) => <button key={id} role="tab" aria-selected={side === id} onClick={() => setSide(id)}>{name}</button>)}</div>}
+        <main className={narrow ? "main one" : "main"}>
+          {(!narrow || side === "agent") && <Agent />}
+          {(!narrow || side === "line") && (
+            <section className="panel" aria-label="What it did">
+              <div className={wide ? "right wide" : "right"}>
+                {!(narrow && !wide) && <Line wide={wide} />}
+                {route.cmp ? <div className="d"><Compare /></div> : step !== null && <Step key={`${run!.run.id}/${step}`} runId={run!.run.id} step={step} />}
+              </div>
+            </section>
+          )}
         </main>
       </>
     );
   }
   return (
     <LabContext value={lab}>
-      <div className="app">
-        <TopBar lessons={list} openKeys={() => keysOpen[1](true)} />
-        {snap.link === "lost" && !snap.error?.gone && <div className="strip warn" role="status">The line to the lab is down. Trying again every second. The agent does not need this page to go on.</div>}
-        {snap.session?.stopped && <div className="strip bad" role="status">The kill switch is on: no run, no wake-up and no effect, in any session. Press Allow everything again to go on.</div>}
-        {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="quiet" onClick={() => setNotice(null)}>Close</button></div>}
+      <div className={route.s ? "app" : "app front"}>
+        <TopBar openKeys={() => setKeys(true)} />
+        {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
+        {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
+        {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="btn" onClick={() => setNotice(null)}>Close</button></div>}
         {body}
+        {route.doc && <Page />}
+        {route.sheet === "events" && route.s && <Sheet title="Every event" close={() => go({ sheet: undefined })}><Events /></Sheet>}
         {pending && <StartDialog pending={pending} lessons={list} close={() => setPending(null)} />}
-        {keysOpen[0] && <Keys close={() => keysOpen[1](false)} />}
+        {keys && <Keys close={() => setKeys(false)} />}
       </div>
     </LabContext>
   );

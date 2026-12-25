@@ -256,6 +256,7 @@ export function buildStory(runId: string, opts: { forkAt?: number; drop?: string
         broke_at_block: brokeWhy ? broke : null, broke_why: brokeWhy,
       },
       call: { model: "sim-1", mode: "sim", reply_ref: blob(reply), tokens: { input: sum("none"), cached: sum("read"), written: sum("write"), output: tokens(reply) }, cost },
+      other_calls: [],
       why: {
         rules_matched: [{ id: s.rule, text: RULES.split("\n").find((l) => l.startsWith(s.rule + " "))!.slice(4), from_block: 1 }],
         policy: [

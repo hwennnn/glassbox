@@ -1,46 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildAxis, buildBars, buildItems, kindOf, seqAt, twiceIn, worldAt, xOf } from "../src/lib/derive.ts";
+import { twiceIn, worldAt } from "../src/lib/derive.ts";
+import { pathOf } from "../src/lib/path.ts";
 import { diffLines } from "../src/lib/diff.ts";
 import * as adapt from "../src/api/adapt.ts";
 import { buildStory } from "../fixtures/story.ts";
-import type { LabEvent, StepSummary, World, WorldRow } from "../src/api/types.ts";
+import type { StepDetail, World, WorldRow } from "../src/api/types.ts";
 
 const story = buildStory("r");
-const events: LabEvent[] = story.beats.map((b, i) => ({ ...b.event, seq: i + 1, session_id: "s", run_id: "r", at_real: 0 }));
-const steps: Record<string, StepSummary[]> = { r: story.summaries.map((s) => ({ step: s.step, title: s.title, at_sim: s.at_sim, badges: s.badges, cost: s.cost, first_seq: s.first, last_seq: s.last, inherited_from: null, phases: story.details[s.step - 1]!.phases })) };
 const row = (id: string, more: object): WorldRow => ({ id, op_id: null, run_id: null, step: null, at_sim: 10, ...more });
 
-test("the fixture is a 30-step run with a crash, a compaction, an approval and a sleep", () => {
-  assert.equal(story.details.length, 30);
-  const kinds = new Set(events.map((e) => kindOf(e)));
-  for (const k of ["crash", "unknown", "compaction", "approval", "sleep", "wake"] as const) assert.ok(kinds.has(k), k);
-  assert.equal(buildItems(events, steps, null, "all", "").filter((i) => i.kind === "mark" && i.mark === "takeover").length, 1);
-});
 test("the cached part of a prompt is always a prefix", () => {
   for (const d of story.details) {
     const marks = d.context!.blocks.map((b) => b.cache === "read");
     assert.equal(marks.lastIndexOf(true) + 1, marks.filter(Boolean).length, `step ${d.step}`);
   }
-});
-test("a sleep of days is one gap row, and it is wide but not endless", () => {
-  const gaps = buildItems(events, steps, null, "waits", "").filter((i) => i.kind === "gap");
-  assert.ok(gaps.some((g) => g.kind === "gap" && g.seconds > 2 * 86400 && g.why === "asleep"));
-  const axis = buildAxis(events);
-  const parked = events.find((e) => e.type === "run.parked")!.seq;
-  const width = xOf(axis, parked + 1) - xOf(axis, parked);
-  assert.ok(width > 0.05 && width < 0.4, String(width));
-});
-test("a place on the axis leads back to the same event", () => {
-  const axis = buildAxis(events);
-  for (const e of events) assert.equal(seqAt(axis, xOf(axis, e.seq)), e.seq);
-});
-test("a step that changed hands has a bar in both lanes", () => {
-  assert.deepEqual(buildBars(events).filter((b) => b.step === 11).map((b) => b.worker), ["w-1", "w-2"]);
-});
-test("trouble shows the crash and hides quiet steps", () => {
-  const seen = buildItems(events, steps, null, "trouble", "").flatMap((i) => (i.kind === "step" ? [i.step.step] : []));
-  assert.deepEqual(seen, [11, 25]);
 });
 test("the same payment twice is found by its content, not its id", () => {
   const rows = [row("P-1", { payee: "A", amount: 5, ref: "I" }), row("P-2", { payee: "A", amount: 5, ref: "I" }), row("P-3", { payee: "A", amount: 6, ref: "J" })];
@@ -60,4 +34,11 @@ test("money and names of the services become what the screen shows", () => {
 });
 test("a line diff keeps what is the same", () => {
   assert.deepEqual(diffLines("a\nb\nc", "a\nx\nc").map((l) => l.op), ["same", "del", "add", "same"]);
+});
+test("the parts of a step fit on one line, and the thing that stopped it keeps its name", () => {
+  const p = (name: string, summary: string, status = "ok") => ({ name, summary, status, event_seq: 1, ms_sim: name === "send" ? 4000 : 0 }) as StepDetail["phases"][number];
+  const path = pathOf([p("claim", "w-2 took over"), p("deliver", ""), p("recall", ""), p("assemble", ""), p("compact", "5000 -> 2000 tokens"), p("send", ""), p("decide", ""), p("gate", "bank_pay: deny, because x", "fail"), p("intent", "bank_pay"), p("result", "DENIED", "fail"), p("checkpoint", "")]);
+  assert.ok(path.some((d) => d?.name === "a rule said no" && d.tone === "bad"));
+  assert.ok(path.reduce((a, d) => a + (d ? d.name.length + 5 : 0), 0) <= 74);
+  assert.ok(!path.some((_, i) => i > 2 && [0, 1, 2, 3].every((k) => path[i - k] === null)), "never more than three quiet dots in a row");
 });

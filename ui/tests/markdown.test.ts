@@ -26,8 +26,8 @@ test("the quoted lines are found in the source, with the left-out ones left out"
   assert.deepEqual(quotedLines(SOURCE.split("\n"), quote!), [5, 6, 8]);
 });
 
-test("a place in a page is a step and a tab", () => {
-  assert.deepEqual(place("Step 3, What happened"), { step: 3, tab: "phases" });
+test("a place in a page is a step and one of its four parts", () => {
+  assert.deepEqual(place("Step 3, What happened"), { step: 3, part: "happened" });
   assert.equal(place("Step 3"), null);
 });
 

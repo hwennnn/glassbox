@@ -1,33 +1,32 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBlob } from "../lib/hooks.ts";
-import { look } from "../lib/layers.ts";
+import type { Icon as Name } from "../lib/words.ts";
 
 export function Empty({ title, children, action, busy }: { title: string; children?: ReactNode; action?: ReactNode; busy?: boolean }) {
-  return <div className="empty" role={busy ? "status" : undefined}><p className="empty-title">{title}</p>{children && <p>{children}</p>}{action}</div>;
+  return <div className="empty" role={busy ? "status" : undefined}><b>{title}</b>{children && <p>{children}</p>}{action}</div>;
 }
 export function Failed({ what, error, retry }: { what: string; error: string; retry?: () => void }) {
-  return <Empty title={`${what} could not be read.`} action={retry && <button onClick={retry}>Try again</button>}>{error}</Empty>;
+  return <Empty title={`${what} could not be read.`} action={retry && <button className="btn line" onClick={retry}>Try again</button>}>{error}</Empty>;
 }
-export const Swatch = ({ layer }: { layer: string }) => { const l = look(layer); return <span className={`swatch l-${l.key}`} title={l.name}>{l.code}</span>; };
 export const Id = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
-
-export function BlobText({ sha, wrap = true }: { sha: string; wrap?: boolean }) {
+export function BlobText({ sha }: { sha: string }) {
   const b = useBlob(sha);
-  if (b.error) return <p className="dim">{b.error}</p>;
-  if (b.data === null) return <p className="dim">Reading…</p>;
-  return <pre className={wrap ? "wrap" : ""} tabIndex={0}>{b.data || "(empty)"}</pre>;
+  if (b.data === null) return <p className="soft">{b.error ?? "Reading…"}</p>;
+  return <pre tabIndex={0}>{b.data || "(empty)"}</pre>;
 }
-export function Section({ title, count, aside, children, id }: { title: string; count?: ReactNode; aside?: ReactNode; children: ReactNode; id?: string }) {
-  return (
-    <section className="sec" id={id}>
-      <header><h3>{title}</h3>{count !== undefined && <span className="count">{count}</span>}<span className="grow" />{aside}</header>
-      {children}
-    </section>
-  );
-}
+
+// Small line drawings, one for each kind of step or event. The words beside them say the same.
+const PATHS: Record<Name, string> = {
+  mail: "M2 3h10v8H2zM2 4l5 4 5-4", doc: "M3 1.5h5l3 3v8H3z", pay: "", ask: "", look: "M6 2.500a3.500 3.500 0 1 0 .01 0M8.700 8.700L12 12", note: "M2.500 11.500l1-3 6-6 2 2-6 6z", text: "M2 3h10v6.500H7L4.500 12V9.500H2z",
+  sleep: "M8.500 2a5 5 0 1 0 3.500 7.500A4.500 4.500 0 0 1 8.500 2z", done: "M2.500 7.500l3 3 6-7", search: "M6 2.500a3.500 3.500 0 1 0 .01 0M8.700 8.700L12 12", order: "M2 4.500l5-2.500 5 2.500v5L7 12l-5-2.500zM2 4.500l5 2.500 5-2.500M7 7v5", squeeze: "M2 2l3.500 3.500M12 2L8.500 5.500M2 12l3.500-3.500M12 12L8.500 8.500",
+  x: "M3.500 3.500l7 7M10.500 3.500l-7 7", over: "M11.500 7a4.500 4.500 0 1 1-1.500-3.300M11 1.500v2.700H8.300", ice: "M5 3v8M9 3v8", stop: "M3.500 3.500h7v7h-7z", warn: "M7 2.500v6M7 11v.6", chat: "M2 3h10v6.500H7L4.500 12V9.500H2z", work: "M2 5h10v6.500H2zM5 5V3h4v2", memory: "M3 2h8v10l-4-2.500L3 12z",
+  clock: "M7 2a5 5 0 1 0 .01 0M7 4.500V7l2 1.500", file: "M3 1.500h5l3 3v8H3zM5 7h4M5 9.500h4", no: "M7 2a5 5 0 1 0 .01 0M3.700 3.700l6.600 6.600", key: "M4.500 5a2.500 2.500 0 1 0 .01 0M7 7.500h5v2", money: "",
+};
+const LETTER: Partial<Record<Name, string>> = { pay: "£", ask: "?", money: "$" };
+export const Icon = ({ name }: { name: Name }) => (LETTER[name] ? <span className="letter" aria-hidden="true">{LETTER[name]}</span> : <svg aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>);
 
 // A button that opens a small panel under it. Closes on Escape, on a click elsewhere, and when focus leaves.
-export function Menu({ label, children, mark, title }: { label: ReactNode; children: (close: () => void) => ReactNode; mark?: boolean; title?: string }) {
+export function Menu({ label, name, children, className = "btn line", right, tip }: { label: ReactNode; name?: string; children: (close: () => void) => ReactNode; className?: string; right?: boolean; tip?: string }) {
   const [open, set] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -41,20 +40,26 @@ export function Menu({ label, children, mark, title }: { label: ReactNode; child
   }, [open]);
   return (
     <div className="menu" ref={box} onBlur={(e) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) set(false); }}>
-      <button ref={button} aria-expanded={open} data-say={title} className={mark ? "marked" : ""} onClick={() => set(!open)}>{label} <span aria-hidden="true" className="caret">▾</span></button>
-      {open && <div className="menu-panel">{children(() => set(false))}</div>}
+      <button ref={button} aria-expanded={open} aria-label={name} data-tip={tip} className={className} onClick={() => set(!open)}>{label}</button>
+      {open && <div className={right ? "menu-panel right-side" : "menu-panel"}>{children(() => set(false))}</div>}
     </div>
   );
 }
-
-export function Divider({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
-  const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)));
-  return (
-    <div
-      className="divider" role="separator" aria-orientation="vertical" aria-label="Width of the left side" aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
-      onKeyDown={(e) => { if (e.key === "ArrowLeft") onChange(clamp(value - 20)); if (e.key === "ArrowRight") onChange(clamp(value + 20)); }}
-      onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onChange(clamp(e.clientX)); }}
-    />
-  );
+export const Choice = ({ title, children, onClick, disabled }: { title: ReactNode; children?: ReactNode; onClick: () => void; disabled?: boolean }) => <button className="choice" disabled={disabled} onClick={onClick}><b>{title}</b>{children && <span>{children}</span>}</button>;
+export const Switch = ({ on, set, children, tip }: { on: boolean; set: (v: boolean) => void; children: ReactNode; tip?: string }) => <button className="switch" role="switch" aria-checked={on} data-tip={tip} onClick={() => set(!on)}><i aria-hidden="true" />{children}</button>;
+export function Tabs<T extends string>({ tabs, now, set, label }: { tabs: [T, string, ReactNode?][]; now: T; set: (t: T) => void; label: string }) {
+  return <div className="tabs" role="tablist" aria-label={label}>{tabs.map(([id, name, more]) => <button key={id} role="tab" aria-selected={now === id} data-tip={`tab-${id}`} onClick={() => set(id)}>{name}{more && <small> {more}</small>}</button>)}</div>;
+}
+// Something beside the main work: a lesson page, the raw events. Escape closes it.
+export function Sheet({ title, close, children, back }: { title: ReactNode; close: () => void; children: ReactNode; back?: ReactNode }) {
+  const box = useRef<HTMLElement>(null);
+  const shut = useRef(close);
+  shut.current = close;
+  useEffect(() => {
+    box.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); shut.current(); } };
+    addEventListener("keydown", esc, true);
+    return () => removeEventListener("keydown", esc, true);
+  }, []);
+  return <aside className="sheet" ref={box} tabIndex={-1} aria-label={typeof title === "string" ? title : "Side sheet"}><header>{back}<h2>{title}</h2><span className="grow" /><button className="btn line" onClick={close}>Close</button></header>{children}</aside>;
 }

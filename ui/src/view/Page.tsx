@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef } from "react";
 import { api } from "../api/client.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { parseInline, parsePage, place, quotedLines, quotesOf, target, type Block } from "../lib/markdown.ts";
-import { Empty, Failed, Id } from "./bits.tsx";
+import { Empty, Failed, Sheet } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 // A lesson page, or a source file with the lines the page quotes. It stands beside the trace, so a place
@@ -14,18 +14,13 @@ export function Page() {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollTo(0, 0); }, [path]);
   const from = path.endsWith(".md") ? null : route.page;
+  const shut = () => go({ doc: undefined, page: undefined, q: undefined });
+  const body = text.error ? (/no page/.test(text.error) ? <Empty title="This page is not written yet." /> : <Failed what="The page" error={text.error} retry={text.reload} />)
+    : text.data === null ? <Empty title="Reading the page…" busy /> : path.endsWith(".md") ? <Markdown path={path} text={text.data} /> : <Source path={path} text={text.data} page={from ?? null} />;
   return (
-    <section className="page" aria-label={path}>
-      <header>
-        {from && <button className="textb" onClick={() => go({ doc: from, page: undefined, q: undefined })}>Back to the page</button>}
-        <Id>{path}</Id><span className="grow" />
-        <button onClick={() => go({ doc: undefined, page: undefined, q: undefined })}>Close the page</button>
-      </header>
-      <div className="page-body" ref={box} tabIndex={0}>
-        {text.error ? (/no page/.test(text.error) ? <Empty title="This page is not written yet." /> : <Failed what="The page" error={text.error} retry={text.reload} />)
-          : text.data === null ? <Empty title="Reading the page…" busy /> : path.endsWith(".md") ? <Markdown path={path} text={text.data} /> : <Source path={path} text={text.data} page={from ?? null} />}
-      </div>
-    </section>
+    <Sheet title={path.endsWith(".md") ? "" : path} close={shut} back={from && <button className="btn line" onClick={() => go({ doc: from, page: undefined, q: undefined })}>← Back to the page</button>}>
+      <div className="page-body" ref={box} tabIndex={0}>{body}</div>
+    </Sheet>
   );
 }
 
@@ -45,7 +40,7 @@ function Part({ b, path }: { b: Block; path: string }) {
     case "code": {
       if (b.lang === "mermaid") return <Sequence text={b.text} />;
       const q = b.quote;
-      return <figure>{q && <figcaption><button className="textb" onClick={() => go({ doc: q.file, page: path, q: q.name })}>{q.file}</button> {q.name}</figcaption>}<pre tabIndex={0}>{b.text}</pre></figure>;
+      return <figure>{q && <figcaption><button className="link" onClick={() => go({ doc: q.file, page: path, q: q.name })}>{q.file}</button> {q.name}</figcaption>}<pre tabIndex={0}>{b.text}</pre></figure>;
     }
   }
 }
@@ -58,13 +53,13 @@ function Words({ text, path }: { text: string; path: string }) {
       const at = place(s.text);
       // Only on the page of the lesson that is open, and only when the run has come that far.
       const here = at && lesson?.page === path && run?.steps.some((x) => x.step === at.step);
-      return here ? <button key={i} className="textb strong" onClick={() => openStep(run!.run.id, at.step, at.tab)}>{s.text}</button> : <strong key={i}>{parseInline(s.text).map((x, j) => (x.kind === "code" ? <code key={j}>{x.text}</code> : <Fragment key={j}>{x.text}</Fragment>))}</strong>;
+      return here ? <button key={i} className="link strong" onClick={() => openStep(run!.run.id, at.step, at.part)}>{s.text}</button> : <strong key={i}>{parseInline(s.text).map((x, j) => (x.kind === "code" ? <code key={j}>{x.text}</code> : <Fragment key={j}>{x.text}</Fragment>))}</strong>;
     }
     if (s.kind === "link") {
       const to = target(path, s.to);
       const label = s.text.replaceAll("`", "");
       if (to && "web" in to) return <a key={i} href={to.web} target="_blank" rel="noreferrer noopener">{label}</a>;
-      if (to) return <button key={i} className="textb" onClick={() => go({ doc: to.file, page: path, q: undefined })}>{label}</button>;
+      if (to) return <button key={i} className="link" onClick={() => go({ doc: to.file, page: path, q: undefined })}>{label}</button>;
       return <Fragment key={i}>{label}</Fragment>;
     }
     return <Fragment key={i}>{s.text}</Fragment>;
@@ -96,7 +91,7 @@ function Source({ path, text, page }: { path: string; text: string; page: string
   useEffect(() => { if (first) box.current?.children[first - 1]?.scrollIntoView({ block: "center" }); }, [first]);
   return (
     <>
-      <p className="dim">{marked.size > 0 ? `The marked lines are the ones the lesson page quotes.` : page && lesson.data ? "The lesson page quotes no lines of this file." : ""}</p>
+      <p className="soft">{marked.size > 0 ? `The marked lines are the ones the lesson page quotes.` : page && lesson.data ? "The lesson page quotes no lines of this file." : ""}</p>
       <pre className="source" ref={box} tabIndex={0}>{lines.map((l, i) => <span key={i} className={marked.has(i + 1) ? "marked" : ""}><i aria-hidden="true">{i + 1}</i>{l || " "}{"\n"}</span>)}</pre>
     </>
   );

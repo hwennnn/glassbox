@@ -25,7 +25,7 @@ export function useLoad<T>(scope: string | null, version: unknown, load: () => P
 export const useBlob = (sha: string | null) => useLoad(sha, 0, () => blobText(sha!));
 
 // The address bar holds what is open, so reload and Back work.
-export type Route = { s?: string; view?: string; run?: string; step?: string; tab?: string; cmp?: string; v?: string; doc?: string; page?: string; q?: string };
+export type Route = { s?: string; view?: string; run?: string; step?: string; part?: string; left?: string; sheet?: string; cmp?: string; v?: string; doc?: string; page?: string; q?: string };
 const read = () => location.hash;
 const listen = (fn: () => void) => { addEventListener("hashchange", fn); return () => removeEventListener("hashchange", fn); };
 export function useRoute(): [Route, (patch: Route, replace?: boolean) => void] {
