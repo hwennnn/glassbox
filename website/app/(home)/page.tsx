@@ -3,7 +3,7 @@ import path from 'node:path';
 import Link from 'next/link';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import { Case } from '@/components/case';
-import { Machine } from '@/components/machine';
+import { Machine, Parts } from '@/components/machine';
 import { Mark } from '@/components/mark';
 import { appName, basePath, repoFile, repoUrl } from '@/lib/shared';
 import { source } from '@/lib/source';
@@ -105,7 +105,7 @@ export default function HomePage() {
   return (
     <main className="home flex flex-1 flex-col">
       <section className="hero wrap">
-        <h1 className="display">Take a <span className="whitespace-nowrap">long-running</span> agent apart</h1>
+        <h1 className="display">Take a <span>long-running</span> agent apart</h1>
         <div className="hero-words">
           <p>
             {appName} runs an AI agent that works for days, and shows you each step. Then you break it, and
@@ -120,6 +120,7 @@ export default function HomePage() {
           <Machine view="wide" />
           <Machine view="tall" />
         </Case>
+        <Parts />
       </section>
 
       <section className="start wrap" aria-labelledby="start">

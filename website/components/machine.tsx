@@ -318,3 +318,17 @@ export function Machine({ view: name }: { view: keyof typeof views }) {
     </svg>
   );
 }
+
+/** The names in the drawing as text. home.css shows them when the text is large and the drawing is not. */
+export function Parts() {
+  return (
+    <dl className="case-parts">
+      {parts.map(({ id, name, note }) => (
+        <div key={id}>
+          <dt className="display">{name}</dt>
+          <dd>{note.join(' ')}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
