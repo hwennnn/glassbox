@@ -217,7 +217,7 @@ export type Cockpit = {
   guards: { name: string; about: string; on: boolean; without: string; hits: { run_id: string; step: number | null; event_seq: number; what: string }[] }[];
   health: {
     undone: boolean | null; // the job was taken back: true when nothing wrong is left
-    state: RunState; worker: { id: string; state: string; beat_at: number | null } | null; lease_left: number | null; lease_seconds: number;
+    state: RunState; worker: { id: string; n: number; state: string; beat_at: number | null } | null; lease_left: number | null; lease_seconds: number;
     wake_at: number | null; wait_reason: string | null; idle_steps: number; idle_limit: number; nudges: number; retries: number; takeovers: number; step: number; max_steps: number;
   };
 };

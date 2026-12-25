@@ -19,7 +19,10 @@
 .cockpit .warn:not(.btn), .panel-of b.warn { color: var(--warn); } .cockpit b.bad { color: var(--bad); } .panel-of b.good { color: var(--good); }
 .cockpit .menu-panel { white-space: normal; }
 .cockpit .btn { height: 26px; white-space: nowrap; }
-.cockpit:is([data-fit="1"], [data-fit="2"]) :is(.gauge, .btn) .long { display: none; } .cockpit:is([data-fit="1"], [data-fit="2"]) :is(.gauge, .btn) .short { display: inline; } .cockpit[data-fit="2"] .meter { display: none; }
+.cockpit[data-fit="all"] { grid-template-columns: minmax(max-content, 25fr) minmax(max-content, 26fr) minmax(max-content, 21fr) minmax(max-content, 28fr) minmax(118px, auto); }
+/* On a page that is not about one run, the bar says whose values these are. */
+.cockpit .whose { white-space: nowrap; padding: 0 8px; } .cockpit:has(.whose) { grid-template-columns: max-content repeat(4, minmax(min-content, 1fr)) auto; } .cockpit[data-fit="all"]:has(.whose) { grid-template-columns: max-content repeat(4, minmax(max-content, 1fr)) auto; }
+.cockpit:is([data-fit="1"], [data-fit="2"]) :is(.gauge, .btn, .whose) .long { display: none; } .cockpit:is([data-fit="1"], [data-fit="2"]) :is(.gauge, .btn, .whose) .short { display: inline; } .cockpit[data-fit="2"] .meter { display: none; }
 .meter { position: relative; display: flex; width: 52px; height: 6px; border-radius: 3px; background: var(--line); flex: none; }
 .meter > i { height: 100%; background: var(--accent); border-radius: 3px 0 0 3px; } .meter > i.held { background: var(--sum); border-radius: 0; }
 .meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
@@ -41,7 +44,7 @@
 .quiet > .link { opacity: 0; } .quiet:hover > .link, .quiet > .link:focus-visible { opacity: 1; } @media (hover: none) { .quiet > .link { opacity: 1; } }
 .guards li li { padding-left: 12px; }
 
-@container (max-width: 720px) { .cockpit .long, .gauge .long { display: none; } .gauge .short, .btn .short { display: inline !important; } .gauge .meter { display: none; } .gauge { display: block; height: 40px; padding: 1px 6px; } .gauge small { display: none; } .gauge .main { display: block; height: auto; line-height: 19px; } .gauge .name, .gauge b { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; } }
-@media (max-width: 760px) { .cockpit { padding: 2px 6px; grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto; } }
+@container (max-width: 720px) { .cockpit .long, .gauge .long { display: none; } .gauge .short, .btn .short, .whose .short { display: inline !important; } .gauge .meter { display: none; } .gauge { display: block; height: 40px; padding: 1px 6px; } .gauge small { display: none; } .gauge .main { display: block; height: auto; line-height: 19px; } .gauge .name, .gauge b { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 760px) { .cockpit { padding: 2px 6px; } .cockpit, .cockpit[data-fit="all"] { grid-template-columns: repeat(4, minmax(min-content, 1fr)) auto; } }
 /* On a phone the top bar keeps Play, Break and the menu. One step is under Take control, and the bar below says how it is. */
 @media (max-width: 760px) { .top .wide-only, .top .pill { display: none; } .top .menu:has(.lesson) { flex: 0 1 auto; min-width: 0; } .top .lesson { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 30px; } }

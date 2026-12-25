@@ -34,7 +34,7 @@ export function Trace({ chat }: { chat: ReactNode }) {
   const calls = [...details.values()].flatMap((d) => d.call ?? []), read = calls.reduce((a, c) => a + c.tokens.cached, 0), all = calls.reduce((a, c) => a + c.tokens.cached + c.tokens.input + c.tokens.written, 0);
   const first = spans[0]?.from ?? 0, last = spans.reduce((a, s) => Math.max(a, s.to), 0);
   return (
-    <section className="run" aria-label="The run">
+    <section className="run" aria-label="The run"><h1 className="sr">Trace: what the run did, step by step</h1>
       <div className="strip-bar">
         {chat}
         {runs.length > 1 && (runs.length < 4

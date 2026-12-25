@@ -7,16 +7,22 @@ import { num, plural, secs, when } from "../lib/format.ts";
 import { useLoad } from "../lib/hooks.ts";
 import { GROUPS } from "../lib/layers.ts";
 import { GUARD } from "../lib/ways.ts";
-import { Choice, Menu, Sheet } from "./bits.tsx";
+import { useNeed } from "./Alerts.tsx";
+import { Choice, Failed, Menu, Sheet } from "./bits.tsx";
 import { useLab } from "./context.ts";
 
 type Group = "context" | "budget" | "guards" | "health";
 const TITLE: Record<Group, string> = { context: "Context: what fits in its head", budget: "Budget: what it may spend", guards: "Guards: what holds it back", health: "Health: is it alive, and does it move" };
 
 // Always there while a session is open: four groups, one line, and the controls of an operator.
-export function Cockpit() {
-  const { snap, run, route, go } = useLab();
-  const s = snap.session!, seen = useLoad(run ? `cockpit/${run.run.id}` : null, s, () => api.cockpit(run!.run.id)).data;
+export function Cockpit({ named }: { named: boolean }) {
+  const { snap, run, route, go, lesson, visit } = useLab();
+  const s = snap.session!, failed = useRef<{ at: number; why: Error } | null>(null);
+  // After a failure it waits five seconds before it asks again, whatever else is new on the page.
+  const read = useLoad(run ? `cockpit/${run.run.id}` : null, s, () => failed.current && Date.now() - failed.current.at < 5000 ? Promise.reject(failed.current.why) : api.cockpit(run!.run.id).then((d) => { failed.current = null; return d; }, (why: Error) => { failed.current = { at: Date.now(), why }; throw why; }));
+  const seen = read.data, lost = !seen && !!read.error, again = () => { failed.current = null; read.reload(); };
+  useEffect(() => { if (!read.error) return; const t = setInterval(read.reload, 5100); return () => clearInterval(t); }, [read.error, read.reload]);
+  const need = useNeed(), here = s.runs.filter((x) => x.state === "needs_you").length, others = Math.max(0, need - here);
   const last = seen?.context.squeezes.at(-1), known = useRef<{ run: string; n: number } | null>(null), [fresh, setFresh] = useState(false);
   // Only a squeeze that happens while you look is news. What was there when the page opened is not.
   useEffect(() => {
@@ -26,10 +32,10 @@ export function Cockpit() {
     if (before?.run === seen.run_id && n > before.n) setFresh(true);
   }, [seen]);
   useEffect(() => { if (!fresh) return; const t = setTimeout(() => setFresh(false), 6000); return () => clearTimeout(t); }, [fresh, last?.id]);
-  // Nothing wraps and nothing is cut. The small texts go first, by themselves; then every label gets its short form; then the meters go.
+  // Nothing wraps and nothing is cut. If there is room for every small text, all are there. Else they go first, one by one; then every label gets its short form; then the meters go.
   const box = useRef<HTMLElement>(null), fit = () => {
     const el = box.current;
-    if (el) for (const level of ["0", "1", "2"]) { el.dataset.fit = level; if (el.scrollWidth <= el.clientWidth && [...el.querySelectorAll<HTMLElement>(".gauge")].every((g) => g.scrollWidth <= g.clientWidth)) break; }
+    if (el) for (const level of ["all", "0", "1", "2"]) { el.dataset.fit = level; if (el.scrollWidth <= el.clientWidth && [...el.querySelectorAll<HTMLElement>(".gauge")].every((g) => g.scrollWidth <= g.clientWidth)) break; }
   };
   useLayoutEffect(fit);
   useEffect(() => { if (!box.current) return; const seer = new ResizeObserver(fit); seer.observe(box.current); return () => seer.disconnect(); }, [run?.run.id]);
@@ -37,22 +43,25 @@ export function Cockpit() {
   const over = isOver(run.run), open = route.sheet as Group | undefined;
   const cell = (id: Group, name: string, say: Say | null, bar?: ReactNode) => (
     <button className={id === "context" && fresh ? "gauge fresh" : "gauge"} style={id === "context" && last ? ({ "--was": pct(last.before / seen!.context.window) } as CSSProperties) : undefined} data-group={id} aria-expanded={open === id} title={say?.more} onClick={() => go({ sheet: open === id ? undefined : id })}>
-      <span className="main"><span className="name">{name}</span>{bar}<b className={say?.tone}>{say ? <><span className="long">{say.value}</span><span className="short">{say.short}</span></> : "…"}</b></span>{say?.note && <small>{say.note}</small>}
+      <span className="main"><span className="name">{name}</span>{bar}<b className={say?.tone}>{say ? <><span className="long">{say.value}</span><span className="short">{say.short}</span></> : lost ? "Not read" : "…"}</b></span>{say?.note && <small>{say.note}</small>}
     </button>
   );
   const says = seen && sayContext(seen.context), context = says && fresh && last ? { ...says, value: "Just squeezed", note: `${num(last.before)} to ${num(last.after ?? last.before)} tokens` } : says, budget = seen && sayBudget(seen.budget, over);
+  const own = seen && sayHealth(seen.health, run.run, s.stopped), health = own && others && !here && !own.tone && !seen.health.takeovers && !seen.health.retries ? { ...own, note: `${others} other ${others === 1 ? "run needs" : "runs need"} you` } : own;
   return (
     <>
       <section className="cockpit" ref={box} aria-label="What keeps it in line">
+        {named && lesson && <button className="link whose" title={`These four are about lesson ${lesson.n}, ${lesson.title}`} onClick={() => visit("trace")}><span className="long">Lesson {lesson.n}</span><span className="short">L{lesson.n}</span></button>}
         {cell("context", "Context", context, context && <Meter parts={[["", context.full]]} line={context.line} />)}
         {cell("budget", "Budget", budget, budget && <Meter parts={[["", budget.used], ["held", budget.held]]} />)}
         {cell("guards", "Guards", seen && sayGuards(seen.guards, run.run.id))}
-        {cell("health", "Health", seen && sayHealth(seen.health, run.run, s.stopped))}
+        {cell("health", "Health", health)}
         <Control />
       </section>
+      {lost && open && open in TITLE && <Sheet title={TITLE[open]} close={() => go({ sheet: undefined })}><div className="page-body panel-of"><Failed what="This" error={read.error!} retry={again} /></div></Sheet>}
       {seen && open && open in TITLE && (
         <Sheet title={TITLE[open]} close={() => go({ sheet: undefined })}>
-          <div className="page-body panel-of">{open === "context" ? <Context c={seen.context} /> : open === "budget" ? <Budget b={seen.budget} over={over} /> : open === "guards" ? <Guards g={seen.guards} /> : <Health h={seen.health} />}</div>
+          <div className="page-body panel-of">{open === "context" ? <Context c={seen.context} /> : open === "budget" ? <Budget b={seen.budget} over={over} /> : open === "guards" ? <Guards g={seen.guards} /> : <Health h={seen.health} others={others} />}</div>
         </Sheet>
       )}
     </>
@@ -153,11 +162,11 @@ function Guards({ g }: { g: Seen["guards"] }) {
   );
 }
 
-function Health({ h }: { h: Seen["health"] }) {
-  const { run, snap } = useLab();
+function Health({ h, others }: { h: Seen["health"]; others: number }) {
+  const { run, snap, visit } = useLab();
   const say = sayHealth(h, run!.run, snap.session!.stopped);
   const rows: [string, string][] = [
-    ["Worker", h.worker ? `${h.worker.id.replace("w-", "Worker ")}, ${h.worker.state}` : "none yet"],
+    ["Worker", h.worker ? `Worker ${h.worker.n}, ${h.worker.state}` : "none yet"],
     ["Lease left", h.lease_left === null ? "no lease: nobody works on it now" : `${secs(h.lease_left)} of ${secs(h.lease_seconds)}. If it runs out, another worker may take the run`],
     ["Asleep until", h.wake_at ? when(h.wake_at) : "not asleep on a timer"],
     ...(h.wait_reason ? [["Waits because", h.wait_reason] as [string, string]] : []),
@@ -167,7 +176,7 @@ function Health({ h }: { h: Seen["health"] }) {
     ["Workers replaced", num(h.takeovers)],
     ["Steps", `at step ${h.step}, and ${h.max_steps} is the end`],
   ];
-  return <><p><b className={say.tone}>{say.value}</b>{say.note && `, ${say.note}`}</p><dl className="kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></>;
+  return <><p><b className={say.tone}>{say.value}</b>{say.note && `, ${say.note}`}</p>{others > 0 && <p>{plural(others, "other run")} {others === 1 ? "needs" : "need"} you. <button className="link" onClick={() => visit("monitor")}>Open Monitor</button></p>}<dl className="kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></>;
 }
 
 // What an operator can do, in one place. Each of these is a request to the lab; the worker carries it out.
@@ -175,36 +184,38 @@ function Control() {
   const { snap, run, act, playAll, atSim } = useLab();
   const s = snap.session!, r = run!.run, over = isOver(r), playing = !over && r.pause_mode === "play";
   const waits = s.runs.flatMap((x) => snap.runs[x.id]?.approvals.filter((a) => a.state === "open") ?? []);
-  const [hand, setHand] = useState(false), [text, setText] = useState("");
+  const asks = waits.every((a) => a.kind === "action") ? `${waits.length} to approve` : plural(waits.length, "question");
+  const hand = !over && r.pause_mode !== "play" && r.lease_gen > 0, [text, setText] = useState("");
   const ctl = (say: string, what: Parameters<typeof api.control>[1]) => void act(say, () => api.control(r.id, what));
   return (
-    <Menu right name="Take control" className={waits.length ? "btn warn" : "btn line"} label={<span><span className="long">{waits.length ? `${waits.length} to approve` : "Take control"}</span><span className="short">{waits.length || "Act"}</span> ▾</span>}>
+    <Menu right name="Take control" className={waits.length ? "btn warn" : "btn line"} label={<span><span className="long">{waits.length ? asks : "Take control"}</span><span className="short">{waits.length || "Act"}</span> ▾</span>}>
       {(close) => (
         <>
           {waits.map((a) => <Waiting key={a.id} a={a} off={atSim !== null} />)}
-          {s.stopped ? <Choice title="Allow everything again" onClick={() => { close(); ctl("Allowing everything", "start_all"); }}>Runs and timers go on where they were.</Choice> : hand && !over ? (
+          {s.stopped ? <Choice title="Allow everything again" onClick={() => { close(); ctl("Allowing everything", "start_all"); }}>Runs and timers go on where they were.</Choice> : (<>{hand ? (
             <>
               <p className="soft">It is in your hands. It moves only when you say so.</p>
               <Choice title="One part" onClick={() => ctl("One part", "phase")}>The smallest move there is.</Choice>
               <Choice title="One step" onClick={() => ctl("One step", "step")}>One answer of the model, and what comes of it.</Choice>
               <form className="limit" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void act("Your words", () => api.message(s.id, r.id, text.trim())).then((ok) => ok && setText("")); }}><input aria-label="Tell it what to do" placeholder="Tell it what to do" value={text} onChange={(e) => setText(e.target.value)} /><button className="btn line" disabled={!text.trim()}>Tell</button></form>
-              <Choice title="Give it back" onClick={() => { setHand(false); close(); playAll("play"); }}>It goes on by itself.</Choice>
+              <Choice title="Give it back" onClick={() => { close(); playAll("play"); }}>It goes on by itself.</Choice>
             </>
           ) : (
             <>
               <Choice title={playing ? "Pause" : "Go on"} disabled={over} onClick={() => { close(); playAll(playing ? "pause" : "play"); }}>{playing ? "It stands still after this part. Nothing is lost." : "It goes on by itself."}</Choice>
-              <Choice title="Take over by hand" disabled={over} onClick={() => { playAll("pause"); setHand(true); }}>It stands still, and you move it part by part.</Choice>
-              <Choice title="Stop this run" disabled={over} onClick={() => { close(); ctl("Stopping the run", "cancel"); }}>For good. What is under way is finished first.</Choice>
-              <Choice title={<span className="bad">Stop everything</span>} onClick={() => { close(); ctl("Stopping everything", "stop_all"); }}>All lessons, all timers, until you allow it again.</Choice>
+              <Choice title="Take over by hand" disabled={over} onClick={() => playAll("pause")}>It stands still, and you move it part by part.</Choice>
             </>
           )}
+            <Choice title="Stop this run" disabled={over} onClick={() => { close(); ctl("Stopping the run", "cancel"); }}>For good. What is under way is finished first.</Choice>
+            <Choice title={<span className="bad">Stop everything</span>} onClick={() => { close(); ctl("Stopping everything", "stop_all"); }}>All lessons, all timers, until you allow it again.</Choice>
+          </>)}
         </>
       )}
     </Menu>
   );
 }
 function Waiting({ a, off }: { a: Approval; off: boolean }) {
-  const { act, visit } = useLab();
-  const yes = (d: "approve" | "deny") => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash));
-  return <div className="waiting"><p>{a.shown_text}</p>{a.kind === "action" ? <div className="row"><button className="btn line" disabled={off} onClick={yes("approve")}>Approve</button><button className="btn line" disabled={off} onClick={yes("deny")}>Refuse</button></div> : <button className="link" onClick={() => visit("trace")}>Answer in the chat</button>}</div>;
+  const { act, visit } = useLab(), [sent, setSent] = useState(false);
+  const yes = (d: "approve" | "deny") => () => { setSent(true); void act("Your answer", async () => { if ((await api.decide(a.id, d, a.args_hash) as Partial<Approval> | null)?.state === "expired") throw new Error("It came too late: the question ran out. If it is still needed, it asks you again."); }).then((ok) => ok || setSent(false)); };
+  return <div className="waiting"><p>{a.shown_text}</p>{a.kind === "action" ? <div className="row"><button className="btn line" disabled={off || sent} onClick={yes("approve")}>Approve</button><button className="btn line" disabled={off || sent} onClick={yes("deny")}>Refuse</button></div> : <button className="link" onClick={() => visit("trace")}>Answer in the chat</button>}</div>;
 }

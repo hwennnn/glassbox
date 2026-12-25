@@ -22,6 +22,7 @@ export function Explore() {
   const sql = route.sql !== undefined;
   return (
     <div className="explore">
+      <h1 className="sr">Explore: every step of every run</h1>
       <div className="find-bar">
         <div className="seg" role="group" aria-label="How to ask">{([["", "Filter"], ["1", "SQL"]] as const).map(([v, name]) => <button key={v} aria-pressed={sql === !!v} data-tip={v ? "sql" : undefined} onClick={() => go({ sql: v || undefined, step: v ? undefined : route.step })}>{name}</button>)}</div>
         {!sql && <Bar />}

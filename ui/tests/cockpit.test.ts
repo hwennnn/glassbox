@@ -7,7 +7,7 @@ const context: Cockpit["context"] = { window: 6000, room: 5300, line: 3975, keep
 const squeeze = { id: "c1", step: 9, up_to_step: 4, why: "", before: 4100, after: 2300, gone: [], summary: "", kept: [] };
 const budget: Cockpit["budget"] = { limit: 0.5, used: 0.1, held: 0, shared: null, calls: [], refused: null, reserves: true };
 const guard = (name: string, on: boolean, hits: number) => ({ name, on, about: "", without: "", hits: Array.from({ length: hits }, (_, i) => ({ run_id: "r1", step: i, event_seq: i, what: "" })) });
-const health: Cockpit["health"] = { undone: null, state: "running", worker: { id: "w-2", state: "alive", beat_at: null }, lease_left: 24, lease_seconds: 30, wake_at: null, wait_reason: null, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: 0, step: 5, max_steps: 80 };
+const health: Cockpit["health"] = { undone: null, state: "running", worker: { id: "w-32", n: 2, state: "alive", beat_at: null }, lease_left: 24, lease_seconds: 30, wake_at: null, wait_reason: null, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: 0, step: 5, max_steps: 80 };
 const play = { pause_mode: "play" } as const;
 
 test("context: how full, where it squeezes, and what the last squeeze took", () => {
@@ -29,7 +29,9 @@ test("budget: used, held, near the limit, and stopped at it", () => {
 
 test("one purse for all runs: how much of it is gone, and when it broke", () => {
   const shared = { limit: 0.055, used: 0.03, held: 0.02 };
-  assert.equal(sayBudget({ ...budget, shared }, false).note, "all runs $0.03 of $0.0550");
+  assert.equal(sayBudget({ ...budget, shared }, false).note, "$0.02 set aside");
+  assert.equal(sayBudget({ ...budget, shared: { ...shared, held: 0 } }, false).note, "this run $0.10");
+  assert.equal(sayBudget({ ...budget, shared }, false).value, "$0.03 of $0.0550");
   assert.deepEqual([sayBudget({ ...budget, shared: { ...shared, used: 0.0602 } }, true).value, sayBudget({ ...budget, shared: { ...shared, used: 0.0602 } }, true).tone], ["Over the shared limit", "bad"]);
 });
 
@@ -44,7 +46,7 @@ test("money by step: a summary and a lost answer are named, and the cached share
 
 test("guards: how many did something, and a hole is easy to see", () => {
   const all = [guard("a", true, 0), guard("b", true, 2), guard("c", false, 0)];
-  assert.deepEqual(sayGuards(all, "r1"), { value: "1 of 3 stepped in", short: "1 off", note: "1 is off", more: "", tone: "warn" });
+  assert.deepEqual(sayGuards(all, "r1"), { value: "1 off, 1 stepped in", short: "1 off", note: "", more: "", tone: "warn" });
   assert.equal(sayGuards([guard("a", true, 0)], "r1").value, "1 of 1 on");
   assert.deepEqual(inOrder(all).map((g) => g.name), ["c", "b", "a"]);
 });
@@ -53,8 +55,8 @@ test("health: alive, dead, frozen, stuck, waiting, asleep, stopped", () => {
   const say = (more: Partial<Cockpit["health"]>, stopped = false) => sayHealth({ ...health, ...more }, play, stopped).value;
   assert.equal(sayHealth(health, play, false).note, "lease 24 s");
   assert.equal(say({}), "Worker 2 is alive");
-  assert.equal(say({ worker: { id: "w-1", state: "gone", beat_at: null } }), "Worker 1 is gone");
-  assert.equal(say({ worker: { id: "w-1", state: "frozen", beat_at: null } }), "Worker 1 is frozen");
+  assert.equal(say({ worker: { id: "w-31", n: 1, state: "gone", beat_at: null } }), "Worker 1 is gone");
+  assert.equal(say({ worker: { id: "w-31", n: 1, state: "frozen", beat_at: null } }), "Worker 1 is frozen");
   assert.equal(say({ idle_steps: 2 }), "No progress for 2 steps");
   assert.equal(say({ state: "needs_you" }), "Waits for you");
   assert.equal(say({ state: "parked" }), "Asleep until mail comes");

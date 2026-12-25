@@ -118,7 +118,7 @@ function cockpit(s: Sess, r: Run): Cockpit {
     },
     budget: { limit: r.row.budget_limit, used: r.row.budget_used, held: r.row.budget_reserved, shared: null, refused: null, reserves: true, calls: seen.flatMap((d) => (d.call ? [{ step: d.step, purpose: "step", estimate: d.call.tokens.input, tok_input: d.call.tokens.input, tok_cached: d.call.tokens.cached, tok_written: d.call.tokens.written, tok_output: d.call.tokens.output, cost: d.call.cost, answered: true }] : [])) },
     guards: GUARDS.map((name) => ({ name, about: `${LAB.guards[name] ?? name}`, on: s.guards[name] ?? true, without: "The call would have gone out as the model asked for it.", hits: name === "permission_gate" ? asked.map(() => ({ run_id: r.row.id, step: r.row.step, event_seq: 1, what: "Asked you first" })) : [] })),
-    health: { undone: null, state: r.row.state, worker: { id: `w-${r.worker}`, state: "alive", beat_at: null }, lease_left: r.row.state === "running" ? 30 : null, lease_seconds: 30, wake_at: r.row.wake_at, wait_reason: r.row.wait_reason, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: r.worker - 1, step: r.row.step, max_steps: 80 },
+    health: { undone: null, state: r.row.state, worker: { n: 1, id: `w-${r.worker}`, state: "alive", beat_at: null }, lease_left: r.row.state === "running" ? 30 : null, lease_seconds: 30, wake_at: r.row.wake_at, wait_reason: r.row.wait_reason, idle_steps: 0, idle_limit: 3, nudges: 0, retries: 0, takeovers: r.worker - 1, step: r.row.step, max_steps: 80 },
   };
 }
 // Step details name beats by index; give the browser the sequence numbers that were really sent.

@@ -153,6 +153,7 @@ export function App() {
   useEffect(() => { document.title = `${lesson ? `${lesson.n}. ${lesson.title}` : "Lessons"} · Glassbox`; }, [lesson]);
 
   const step = route.step && run ? Number(route.step) : null;
+  useEffect(() => setNotice(null), [route.s, view]); // what went wrong on another page is not about this one
   const needsRun = !["lessons", "guide", "explore", "monitor", "fleet", "stress"].includes(view);
   const fold = <button className="btn icon" aria-label={chat ? "Fold the chat" : "Open the chat"} title={chat ? "Fold the chat" : "Open the chat"} aria-expanded={!!chat} onClick={() => setChat(chat ? "" : "open")}><Icon name="chat" /></button>;
   let main;
@@ -177,7 +178,7 @@ export function App() {
         <Sidebar open={!small && !folded} flip={small ? null : () => setFolded(folded ? "" : "yes")} search={() => setFinding(true)} />
         <div className="stage">
           <TopBar openKeys={() => setKeys(true)} />
-          {route.s && snap.session && !["fleet", "stress"].includes(view) && <Cockpit key={`bar-${route.s}`} />}
+          {route.s && snap.session && !["fleet", "stress"].includes(view) && <Cockpit key={`bar-${route.s}`} named={!needsRun} />}
           {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
           {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
           {busy && <div className="strip" role="status">{busy}</div>}

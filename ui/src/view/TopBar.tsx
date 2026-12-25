@@ -75,6 +75,7 @@ function Break() {
   const s = snap.session!, r = run?.run, over = !r || isOver(r);
   const at = !over && r.state === "running" ? run!.worker?.state : "", alive = at === "alive", there = alive || at === "frozen", nobody = "No worker is at work on it now.";
   const frozen = s.workers.findLast((w) => w.state === "frozen");
+  const person = s.runs.some((x) => x.state === "needs_you") && !s.runs.some((x) => x.state === "parked" && x.wake_at);
   const armed = s.faults.filter((f) => f.times_left > 0).length;
   const mine = new Set(lesson?.guards);
   const guards = Object.keys(s.guards).sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)));
@@ -85,7 +86,7 @@ function Break() {
         const run_ = (say: string, work: () => Promise<unknown>) => () => { close(); void act(say, work); };
         const ctl = (say: string, a: ControlAction) => run_(say, () => api.control(r!.id, a));
         const back = <button className="link" onClick={() => set(null)}>← Back</button>;
-        if (open === "clock") return <>{back}{JUMPS.map(([t, d, by]) => <Choice key={t} title={t} onClick={run_("Moving the clock", () => api.advance(s.id, by))}>{d}</Choice>)}<p className="soft">All lessons share this clock.</p></>;
+        if (open === "clock") return <>{back}{JUMPS.map(([t, d, by]) => { const none = "to" in by && person; return <Choice key={t} title={t} disabled={none} onClick={run_("Moving the clock", () => api.advance(s.id, by))}>{none ? "It waits for you, not for a time." : d}</Choice>; })}<p className="soft">All lessons share this clock.</p></>;
         if (open === "service") return <>{back}{HOW.map(([p, t, d]) => <Choice key={p} title={t} onClick={run_("Breaking the service", () => api.fault(s.id, p, {}, 1))}>{d}</Choice>)}<p className="soft">It happens once, at the next call.</p></>;
         if (open === "guard") return <>{back}<p className="soft">The lesson starts again with this one changed.</p>{guards.map((g) => <Choice key={g} title={`${s.guards[g] ? "Switch off" : "Switch on"}: ${GUARD[g] ?? g.replaceAll("_", " ")}`} onClick={() => { close(); if (lesson) void startLesson(lesson.id, variant, { ...s.guards, [g]: !s.guards[g] }); }}>{catalog?.guards[g]}</Choice>)}</>;
         return (

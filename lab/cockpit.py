@@ -359,11 +359,16 @@ def health_of(conn: sqlite3.Connection, run: Run, cfg: dict[str, Any]) -> Row:
         (run.id,),
     ).fetchone()[0]
     tried = conn.execute("SELECT 1 FROM event WHERE run_id = ? AND type = 'undo.done'", (run.id,)).fetchone()
+    claims = conn.execute("SELECT summary FROM event WHERE run_id = ? AND type = 'phase.claim' ORDER BY seq", (run.id,))
+    crew = list(dict.fromkeys(m[0] for row in claims if (m := re.search(r"\bw-\d+", row["summary"]))))
     leased = run.state == "running" and run.lease_expires_at is not None
     return {
         "state": run.state,
         "undone": run.outcome == "taken_back" if tried else None,  # taken back, and nothing wrong is left
-        "worker": dict(worker) if worker else None,
+        # The lab numbers workers over all runs. `n` is its place in this run, as in the trace.
+        "worker": {**dict(worker), "n": (crew.index(worker["id"]) if worker["id"] in crew else len(crew)) + 1}
+        if worker
+        else None,
         "lease_left": max(0.0, (run.lease_expires_at or 0) - now) if leased else None,
         "lease_seconds": cfg["lease_seconds"],
         "wake_at": run.wake_at,
