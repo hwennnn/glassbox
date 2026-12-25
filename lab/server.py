@@ -286,7 +286,7 @@ def show_volume(r: Request) -> Any:
 def change_volume(r: Request) -> Any:
     run, action = runs.get(r.conn, r.params["run"]), r.params["action"]
     if action != "checkpoint" and run.state == "running":
-        raise HttpError(409, "a worker is using this disk")
+        raise HttpError(409, "A worker is using this disk. Press Pause first, then try again.")
     if action == "checkpoint":
         return {"id": volume.checkpoint(r.conn, run.session_id, run.id, run.step, "by hand")}
     if action == "sleep":

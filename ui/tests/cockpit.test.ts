@@ -27,6 +27,12 @@ test("budget: used, held, near the limit, and stopped at it", () => {
   assert.equal(sayBudget({ ...budget, refused: { step: 3, summary: "" } }, true).value, "Stopped at the limit");
 });
 
+test("one purse for all runs: how much of it is gone, and when it broke", () => {
+  const shared = { limit: 0.055, used: 0.03, held: 0.02 };
+  assert.equal(sayBudget({ ...budget, shared }, false).note, "all runs $0.03 of $0.0550");
+  assert.deepEqual([sayBudget({ ...budget, shared: { ...shared, used: 0.0602 } }, true).value, sayBudget({ ...budget, shared: { ...shared, used: 0.0602 } }, true).tone], ["Over the shared limit", "bad"]);
+});
+
 test("money by step: a summary and a lost answer are named, and the cached share leaves the lost one out", () => {
   const call = { step: 4, purpose: "step", estimate: 1000, tok_input: 200, tok_cached: 800, tok_written: 0, tok_output: 50, cost: 0.01, answered: true };
   const lost = { ...call, tok_input: null, tok_cached: null, tok_written: null, tok_output: null, cost: 0.02, answered: false };
@@ -38,7 +44,7 @@ test("money by step: a summary and a lost answer are named, and the cached share
 
 test("guards: how many did something, and a hole is easy to see", () => {
   const all = [guard("a", true, 0), guard("b", true, 2), guard("c", false, 0)];
-  assert.deepEqual(sayGuards(all), { value: "1 of 3 stepped in", short: "1 did", note: "1 is off", tone: "warn" });
+  assert.deepEqual(sayGuards(all), { value: "1 of 3 stepped in", short: "1 off", note: "1 is off", tone: "warn" });
   assert.equal(sayGuards([guard("a", true, 0)]).value, "1 of 1 on");
   assert.deepEqual(inOrder(all).map((g) => g.name), ["c", "b", "a"]);
 });

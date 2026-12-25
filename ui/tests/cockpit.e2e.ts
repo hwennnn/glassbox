@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { hash, smash, until, walk } from "./lab.ts";
+import { arrive, hash, smash, until, walk } from "./lab.ts";
 
 let lab: Awaited<ReturnType<typeof walk>>;
 before(async () => { lab = await walk(); });
@@ -16,7 +16,7 @@ test("a squeeze, and the guard that carried the exact facts through it", async (
   await reads(page, "context", /Empty/);
   await play(page);
   await reads(page, "context", /squeezed at step \d+/);
-  await reads(page, "guards", /[1-9]\d* of 17 stepped in/);
+  await reads(page, "guards", /[1-9]\d* of \d+ stepped in/);
   await gauge(page, "context").click();
   await page.getByText(/exact facts? stayed, copied by code/).waitFor();
   await page.getByText("OWNER RULE").first().waitFor();
@@ -61,5 +61,73 @@ test("a kill, by hand, and a limit that stops the next call", async () => {
   await reads(page, "budget", /Stopped at the limit/);
   assert.equal((await row()).state, "failed");
   assert.deepEqual(problems.filter((p) => !/400/.test(p)), [], "besides the refused limit");
+  await page.close();
+});
+
+// Every kind of words the bar can hold, at three widths, while something waits for your yes. The answer of the lab is changed on its way.
+type Json = Record<string, any>;
+const STATES: Record<string, (c: Json) => void> = {
+  "as it is": () => {},
+  "nothing sent": (c) => { c.context.calls = []; },
+  "money held": (c) => { c.budget.held = 0.0123; c.budget.used = 0.4567; },
+  "stopped at the limit": (c) => { c.budget.refused = { step: 3, summary: "" }; c.health.state = "failed"; },
+  "over the shared limit": (c) => { c.budget.shared = { limit: 0.05, used: 0.0612, held: 0 }; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "frozen" }; c.health.lease_left = 290; },
+  "a guard is off": (c) => { c.guards[0].on = false; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "gone" }; c.health.lease_left = 290; },
+  "every guard stepped in": (c) => { for (const g of c.guards) g.hits = [{ run_id: "r", step: 1, event_seq: 1, what: "x" }]; c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "alive" }; c.health.lease_left = 290; c.health.takeovers = 12; c.health.retries = 12; },
+  "asleep until a day": (c) => { c.health.state = "parked"; c.health.wake_at = 1774857600; },
+  "asleep until mail": (c) => { c.health.state = "parked"; c.health.wake_at = null; },
+  "no progress": (c) => { c.health.state = "running"; c.health.worker = { ...c.health.worker, id: "w-12", state: "alive" }; c.health.idle_steps = 12; },
+};
+test("nothing in the bar wraps or is cut, in any state, at any width", async () => {
+  const { page, problems } = await lab.open("First run");
+  await play(page);
+  await page.getByRole("button", { name: "Take control" }).filter({ hasText: "to approve" }).waitFor();
+  let change = STATES["as it is"]!;
+  await page.route("**/cockpit", async (r) => { const answer = await r.fetch(), body = await answer.json(); change(body); await r.fulfill({ response: answer, json: body }); });
+  const bad: string[] = [];
+  for (const [name, how] of Object.entries(STATES)) {
+    change = how;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await page.locator('.gauge[data-group="health"] b .long').waitFor({ state: "attached" });
+    for (const width of [1440, 1280, 1100, 900, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+      const wrong = await page.evaluate(() => {
+        const out: string[] = [], bar = document.querySelector(".cockpit")!, end = bar.getBoundingClientRect(), phone = end.width <= 720;
+        if (bar.scrollWidth > bar.clientWidth) out.push("the bar is wider than its room");
+        if (end.height > (phone ? 46 : 38)) out.push(`the bar is ${end.height} high`);
+        for (const el of bar.querySelectorAll<HTMLElement>(".gauge .name, .gauge b, .gauge small, :scope > .menu > .btn")) {
+          const words = document.createRange(); words.selectNodeContents(el);
+          const boxes = [...words.getClientRects()].filter((r) => r.width > 0), room = (el.closest(".gauge") ?? bar).getBoundingClientRect(), text = el.innerText.trim();
+          if (!boxes.length) continue;
+          const left = Math.min(...boxes.map((r) => r.left)), right = Math.max(...boxes.map((r) => r.right)), top = Math.min(...boxes.map((r) => r.top)), bottom = Math.max(...boxes.map((r) => r.bottom));
+          if (el.tagName === "SMALL" && top >= room.bottom - 1) continue; // it did not fit, so it is not there at all
+          if (bottom - top > 24) out.push(`"${text}" is on two lines`);
+          if (left < room.left - 1 || right > room.right + 1 || bottom > room.bottom + 1 || top < room.top - 1 || right - left > el.getBoundingClientRect().width + 1) out.push(`"${text}" is cut, ${Math.round(left)}-${Math.round(right)} in ${Math.round(room.left)}-${Math.round(room.right)}, own ${Math.round(el.getBoundingClientRect().width)}, fit ${(bar as HTMLElement).dataset.fit}`);
+        }
+        return out;
+      });
+      bad.push(...wrong.map((w) => `${name}, ${width}: ${w}`));
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/bar ${name} ${width}.png`.replaceAll(" ", "-"), clip: { x: 0, y: 0, width, height: 130 } });
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test("Back to another lesson leaves one bar, with the words of that lesson", async () => {
+  const { page, problems, s } = await lab.open("First run");
+  await reads(page, "context", /Empty/);
+  await page.goto(`${lab.base}/#`);
+  await page.locator(".l", { hasText: "Forgetting safely" }).click();
+  await arrive(page, s);
+  await reads(page, "context", /Empty/);
+  while (hash(page, "s") !== s) await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator(".cockpit").count(), 1);
+  assert.equal(await page.locator(".coach").count(), 1);
+  assert.deepEqual(problems, []);
   await page.close();
 });

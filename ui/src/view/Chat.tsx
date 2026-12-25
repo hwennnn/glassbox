@@ -51,7 +51,7 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
       </div></div>
       {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, ${new Set(hint.match(/INV-\d+/g)).size} in all.` : hint}</button>}
       <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-        <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
+        <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={snap.session!.stopped ? "Everything is stopped" : closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
         {text.trim() && <button className="btn line">Send</button>}
       </form>

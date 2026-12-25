@@ -42,6 +42,12 @@ def test_a_run_that_keeps_its_program_shows_it(lab):
         assert ("program_version" in found) == (not way.off and not way.settings.get("patched")), way.name
 
 
+def test_a_job_that_is_taken_back_shows_it(lab):
+    for number, way in enumerate(find(21).variants, 1):
+        found = stepped_in(cockpit.of_run(lab.conn, played(lab, 21, number).run_ids[0]))
+        assert ("undo" in found) == ("undo" not in way.off), way.name
+
+
 def test_a_squeeze_shows_what_went_and_what_stayed(lab):
     shown = cockpit.of_run(lab.conn, played(lab, 5, 2).run_ids[0])
     context = shown["context"]

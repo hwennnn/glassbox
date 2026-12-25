@@ -30,7 +30,7 @@ function Doing() {
   const own = lesson?.view === "bot" ? snap.runs[snap.session!.runs[0]?.id ?? ""] : run;
   if (!own) return null;
   const many = snap.session!.runs.length > 8, over = snap.session!.runs.filter(isOver).length;
-  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own.run, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
+  const [word, tone] = many ? [`${over} of ${snap.session!.runs.length} jobs done`, ""] : own.run.state === "done" && rows.some((r) => /^Finished, but/.test(r.text)) ? ["Done, not all right", "warn"] : doing(own, snap.session!.stopped, lesson?.view === "bot", rows.some((r) => r.text === "Out of money"));
   return <span className={`pill ${tone}`} role="status">{word}</span>;
 }
 function Picker() {
@@ -58,7 +58,7 @@ function Drive() {
       {!left.length ? lesson && <button className="btn line" onClick={() => void startLesson(lesson.id, variant)}>Start again</button>
         : playing ? <button className="btn line" onClick={() => playAll("pause")}><svg width="11" height="12" fill="currentColor" aria-hidden="true"><path d="M0 0h4v12H0zM7 0h4v12H7z" /></svg>Pause</button>
           : <button className="btn pri" data-tip="play" onClick={() => playAll("play")}><svg width="11" height="12" fill="currentColor" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>Play</button>}
-      <button className="btn line" disabled={!r || isOver(r)} onClick={() => r && void act("One step", () => api.control(r.id, "step"))}>One step</button>
+      <button className="btn line wide-only" disabled={!r || isOver(r)} onClick={() => r && void act("One step", () => api.control(r.id, "step"))}>One step</button>
       <Break />
     </>
   );
@@ -71,12 +71,13 @@ function Break() {
   const { snap, run, act, catalog, lesson, variant, startLesson } = useLab();
   const [open, set] = useState<Open>(null);
   const s = snap.session!, r = run?.run, over = !r || isOver(r);
+  const at = !over && r.state === "running" ? run!.worker?.state : "", alive = at === "alive", there = alive || at === "frozen", nobody = "No worker is at work on it now.";
   const frozen = s.workers.findLast((w) => w.state === "frozen");
   const armed = s.faults.filter((f) => f.times_left > 0).length;
   const mine = new Set(lesson?.guards);
   const guards = Object.keys(s.guards).sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)));
   return (
-    <Menu label="Break something ▾" tip="break">
+    <Menu name="Break something" label={<span>Break<span className="wide-only"> something</span> ▾</span>} tip="break">
       {(shut) => {
         const close = () => { set(null); shut(); };
         const run_ = (say: string, work: () => Promise<unknown>) => () => { close(); void act(say, work); };
@@ -88,8 +89,8 @@ function Break() {
         return (
           <>
             {frozen && <span data-tip="thaw"><Choice title="Wake the frozen worker" onClick={run_("Waking the worker", () => api.control(frozen.run_id, "thaw_worker"))}>It goes on from where it stopped, and thinks the job is still its own.</Choice></span>}
-            <Choice title="Kill the worker" disabled={over} onClick={ctl("Killing the worker", "kill_worker")}>Its process dies at once. Another one takes over.</Choice>
-            <Choice title="Freeze the worker" disabled={over} onClick={ctl("Freezing the worker", "freeze_worker")}>It stops moving, and nobody is told.</Choice>
+            <Choice title="Kill the worker" disabled={!there} onClick={ctl("Killing the worker", "kill_worker")}>{there ? "Its process dies at once. Another one takes over." : nobody}</Choice>
+            <Choice title="Freeze the worker" disabled={!alive} onClick={ctl("Freezing the worker", "freeze_worker")}>{alive ? "It stops moving, and nobody is told." : nobody}</Choice>
             <Choice title="Lose the next reply" disabled={over} onClick={run_("Losing the reply", () => api.fault(s.id, "lost_reply", {}, 1))}>The other side does it, and we never hear.</Choice>
             <span data-tip="clock"><Choice title="Move the clock ▸" onClick={() => set("clock")}>Hours or days pass now.</Choice></span>
             <Choice title="Make a service fail ▸" disabled={over} onClick={() => set("service")}>The next call to the shop goes wrong.</Choice>

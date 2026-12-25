@@ -46,7 +46,7 @@ export function Compare() {
   const say = (d: StepDetail | null) => (d ? tell(d.ops.map(callOf), d.title) : null);
   const total = (r: RunDetail) => r.steps.reduce((s, x) => s + x.cost, 0);
   const side = (r: RunDetail, d: StepDetail | null, name: string) => (
-    <div><h3>{name}</h3>{d ? <><p className="lead">{say(d)!.text}{say(d)!.small && <small>{say(d)!.small}</small>}</p><p className="soft">It chose to {d.ops.length ? d.ops.map(wants).join(", and ") : "do nothing"}.</p></> : <p className="soft">It did not come this far.</p>}<p className="soft">{doing(r.run)[0]} after {r.steps.length} steps, for {cost(total(r))}.</p></div>
+    <div><h3>{name}</h3>{d ? <><p className="lead">{say(d)!.text}{say(d)!.small && <small>{say(d)!.small}</small>}</p><p className="soft">It chose to {d.ops.length ? d.ops.map(wants).join(", and ") : "do nothing"}.</p></> : <p className="soft">It did not come this far.</p>}<p className="soft">{doing(r, false)[0]} after {r.steps.length} steps, for {cost(total(r))}.</p></div>
   );
   return (
     <section className="compare" aria-label="Two runs">

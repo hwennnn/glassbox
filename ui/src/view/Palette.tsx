@@ -5,6 +5,7 @@ import { useLab, type View } from "./context.ts";
 
 type Hit = { kind: string; text: string; small?: string; go: () => void };
 const PLACES: [View, string, string][] = [["lessons", "Lessons", "Every lesson"], ["trace", "Trace", "The open run, step by step"], ["explore", "Explore", "Every step of every run"], ["monitor", "Monitor", "Alerts, cost, errors and time over all runs"], ["fleet", "Fleet", "Many agents on a few workers"], ["shop", "Shop", "What was really paid and sent"], ["bot", "Bot", "Its files, its work, its mail"], ["improve", "Improve", "Failures, cases, versions"], ["guide", "Guide", "The pages to read"]];
+const BAR = [["context", "Context", "How full its head is, and every squeeze"], ["budget", "Budget", "What it spent, and its limit"], ["guards", "Guards", "Which protections are on, and which stepped in"], ["health", "Health", "Worker, lease, waiting, tries"]] as const;
 // One field for everything: a page, a lesson, a step of the open run, something to do.
 export function Palette({ close, openKeys }: { close: () => void; openKeys: () => void }) {
   const { catalog, visit, startLesson, items, openStep, playAll, go, route, run } = useLab();
@@ -13,9 +14,10 @@ export function Palette({ close, openKeys }: { close: () => void; openKeys: () =
   useEffect(() => ref.current?.showModal(), []);
   const all = useMemo((): Hit[] => [
     ...PLACES.map(([id, name, small]) => ({ kind: "Page", text: name, small, go: () => visit(id) })),
+    { kind: "Page", text: "SQL", small: "Ask the tables yourself, in Explore", go: () => go({ view: "explore", sql: "1", left: undefined, cmp: undefined }) },
     ...(catalog?.lessons.map((l) => ({ kind: "Lesson", text: `${l.n}. ${l.title}`, small: l.one_line, go: () => void startLesson(l.id) })) ?? []),
     ...spansIn(items).filter((s) => s.last).map((s) => ({ kind: "Step", text: `${s.step.step}. ${s.text}`, small: s.small || s.said, go: () => { visit("trace"); openStep(s.run, s.step.step); } })),
-    ...(route.s && run ? [{ kind: "Do", text: "Play", small: "Let the agent go on", go: () => playAll("play") }, { kind: "Do", text: "Pause", small: "Stop at the end of this part", go: () => playAll("pause") }, { kind: "Do", text: "Show every event", small: "The raw log", go: () => go({ sheet: "events" }) }] : []),
+    ...(route.s && run ? [{ kind: "Do", text: "Play", small: "Let the agent go on", go: () => playAll("play") }, { kind: "Do", text: "Pause", small: "Stop at the end of this part", go: () => playAll("pause") }, ...BAR.map(([sheet, text, small]) => ({ kind: "Panel", text, small, go: () => go({ sheet }) })), { kind: "Do", text: "Show every event", small: "The raw log", go: () => go({ sheet: "events" }) }] : []),
     { kind: "Do", text: "Play lessons 1 to 6 for me", small: "In the background, to have steps to look at", go: () => { visit("explore"); start(); } },
     { kind: "Do", text: "Show the keys", go: openKeys },
   ], [catalog, items, route.s, run]);

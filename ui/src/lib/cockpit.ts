@@ -19,14 +19,16 @@ export function sayContext(c: Cockpit["context"]): Say & { full: number; line: n
   return { value: `${Math.round(full * 100)}% full`, short: `${Math.round(full * 100)}%`, more, note, tone: now.tokens > c.line ? "warn" : "", full, line };
 }
 export function sayBudget(b: Cockpit["budget"], over: boolean): Say & { used: number; held: number } {
-  const used = b.used / b.limit, held = b.held / b.limit;
+  const used = b.used / b.limit, held = b.held / b.limit, all = b.shared;
+  // The purse of all runs. It can break only when nothing is held before a call, and then it must be said.
+  if (all && all.used > all.limit) return { value: "Over the shared limit", short: "Over", note: `${usd(all.used)} of ${usd(all.limit)}`, tone: "bad", used, held };
   if (b.refused) return { value: "Stopped at the limit", short: "Stopped", note: `${usd(b.used)} of ${usd(b.limit)} used`, tone: "bad", used, held };
-  const note = b.held > 0 ? `${usd(b.held)} held for a call` : over ? "the run is over" : b.shared ? "one purse for all runs" : "then it stops";
+  const note = b.held > 0 ? `${usd(b.held)} held for a call` : all ? `all runs ${usd(all.used)} of ${usd(all.limit)}` : over ? "the run is over" : "then it stops";
   return { value: `${usd(b.used)} of ${usd(b.limit)}`, short: `${Math.round(used * 100)}%`, note, tone: used + held >= 0.8 && !over ? "warn" : "", used, held };
 }
 export function sayGuards(g: Cockpit["guards"]): Say {
   const off = g.filter((x) => !x.on).length, did = g.filter((x) => x.hits.length).length;
-  return { value: did ? `${did} of ${g.length} stepped in` : `${g.length - off} of ${g.length} on`, short: `${did} did`, note: off ? `${off} ${off === 1 ? "is" : "are"} off` : did ? "all are on" : "none had to step in", tone: off ? "warn" : "" };
+  return { value: did ? `${did} of ${g.length} stepped in` : `${g.length - off} of ${g.length} on`, short: off ? `${off} off` : did ? `${did} did` : "On", note: off ? `${off} ${off === 1 ? "is" : "are"} off` : did ? "all are on" : "none had to step in", tone: off ? "warn" : "" };
 }
 const who = (id: string) => `Worker ${id.replace("w-", "")}`;
 export function sayHealth(h: Cockpit["health"], run: Pick<RunRow, "pause_mode">, stopped: boolean): Say {

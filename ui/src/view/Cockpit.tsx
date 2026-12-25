@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "../api/client.ts";
 import type { Approval, Cockpit as Seen } from "../api/types.ts";
 import { columns, inOrder, sayBudget, sayContext, sayGuards, sayHealth, spent, usd, type Say } from "../lib/cockpit.ts";
@@ -17,17 +17,33 @@ const TITLE: Record<Group, string> = { context: "Context: what fits in its head"
 export function Cockpit() {
   const { snap, run, route, go } = useLab();
   const s = snap.session!, seen = useLoad(run ? `cockpit/${run.run.id}` : null, s, () => api.cockpit(run!.run.id)).data;
+  const last = seen?.context.squeezes.at(-1), known = useRef<{ run: string; n: number } | null>(null), [fresh, setFresh] = useState(false);
+  // Only a squeeze that happens while you look is news. What was there when the page opened is not.
+  useEffect(() => {
+    if (!seen) return;
+    const before = known.current, n = seen.context.squeezes.length;
+    known.current = { run: seen.run_id, n };
+    if (before?.run === seen.run_id && n > before.n) setFresh(true);
+  }, [seen]);
+  useEffect(() => { if (!fresh) return; const t = setTimeout(() => setFresh(false), 6000); return () => clearTimeout(t); }, [fresh, last?.id]);
+  // Nothing wraps and nothing is cut. The small texts go first, by themselves; then every label gets its short form; then the meters go.
+  const box = useRef<HTMLElement>(null), fit = () => {
+    const el = box.current;
+    if (el) for (const level of ["0", "1", "2"]) { el.dataset.fit = level; if (el.scrollWidth <= el.clientWidth && [...el.querySelectorAll<HTMLElement>(".gauge")].every((g) => g.scrollWidth <= g.clientWidth)) break; }
+  };
+  useLayoutEffect(fit);
+  useEffect(() => { if (!box.current) return; const seer = new ResizeObserver(fit); seer.observe(box.current); return () => seer.disconnect(); }, [run?.run.id]);
   if (!run) return null;
   const over = isOver(run.run), open = route.sheet as Group | undefined;
   const cell = (id: Group, name: string, say: Say | null, bar?: ReactNode) => (
-    <button className="gauge" data-group={id} aria-expanded={open === id} title={say?.more} onClick={() => go({ sheet: open === id ? undefined : id })}>
-      <span className="name">{name}</span>{bar}<b className={say?.tone}>{say ? <><span className="long">{say.value}</span><span className="short">{say.short}</span></> : "…"}</b>{say?.note && <small>{say.note}</small>}
+    <button className={id === "context" && fresh ? "gauge fresh" : "gauge"} style={id === "context" && last ? ({ "--was": pct(last.before / seen!.context.window) } as CSSProperties) : undefined} data-group={id} aria-expanded={open === id} title={say?.more} onClick={() => go({ sheet: open === id ? undefined : id })}>
+      <span className="main"><span className="name">{name}</span>{bar}<b className={say?.tone}>{say ? <><span className="long">{say.value}</span><span className="short">{say.short}</span></> : "…"}</b></span>{say?.note && <small>{say.note}</small>}
     </button>
   );
-  const context = seen && sayContext(seen.context), budget = seen && sayBudget(seen.budget, over);
+  const says = seen && sayContext(seen.context), context = says && fresh && last ? { ...says, value: "Just squeezed", note: `${num(last.before)} to ${num(last.after ?? last.before)} tokens` } : says, budget = seen && sayBudget(seen.budget, over);
   return (
     <>
-      <section className="cockpit" aria-label="What keeps it in line">
+      <section className="cockpit" ref={box} aria-label="What keeps it in line">
         {cell("context", "Context", context, context && <Meter parts={[["", context.full]]} line={context.line} />)}
         {cell("budget", "Budget", budget, budget && <Meter parts={[["", budget.used], ["held", budget.held]]} />)}
         {cell("guards", "Guards", seen && sayGuards(seen.guards))}
@@ -158,7 +174,7 @@ function Control() {
   const [hand, setHand] = useState(false), [text, setText] = useState("");
   const ctl = (say: string, what: Parameters<typeof api.control>[1]) => void act(say, () => api.control(r.id, what));
   return (
-    <Menu right name="Take control" className={waits.length ? "btn warn" : "btn line"} label={<><span className="long">{waits.length ? `${waits.length} to approve` : "Take control"}</span>{waits.length > 0 && <span className="short">{waits.length}</span>} ▾</>}>
+    <Menu right name="Take control" className={waits.length ? "btn warn" : "btn line"} label={<span><span className="long">{waits.length ? `${waits.length} to approve` : "Take control"}</span><span className="short">{waits.length || "Act"}</span> ▾</span>}>
       {(close) => (
         <>
           {waits.map((a) => <Waiting key={a.id} a={a} off={atSim !== null} />)}

@@ -217,7 +217,7 @@ def guards_of(conn: sqlite3.Connection, session: Session) -> list[Row]:
         "SELECT seq, run_id, step, type, status, summary, payload_ref FROM event WHERE session_id = ? AND type IN"
         " ('lease.refused', 'phase.compact', 'phase.gate', 'phase.check', 'attempt', 'budget.refused',"
         " 'bot.update_told', 'memory.put_back', 'memory.write', 'improve.judged', 'skill.judged',"
-        " 'program.chosen') ORDER BY seq",
+        " 'program.chosen', 'undo.done') ORDER BY seq",
         (session.id,),
     ).fetchall():
         _from_event(conn, event, hit)
@@ -265,6 +265,8 @@ def _from_event(conn: sqlite3.Connection, event: sqlite3.Row, hit: Any) -> None:
         hit("memory_putback", event, words[0].upper() + words[1:])
     elif kind == "memory.write" and re.search(r"-> (quarantined|disputed):", words):
         hit("provenance", event, f"Did not take this as a fact: {words.split(' [')[0]}")
+    elif kind == "undo.done":
+        hit("undo", event, f"Took the job back: {words}")
     elif kind == "program.chosen":
         numbers = re.match(
             r"Program (\d+) takes the run\. It began with program (\d+), and program (\d+) is live", words

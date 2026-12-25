@@ -52,6 +52,7 @@ export function App() {
   const [live, setLive] = useState<LiveSession | null>(null);
   const [atSim, setAt] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [look, changeLook] = useState<Look>(CLOSED);
   const [pane, setPane] = useState<"chat" | "run" | "step">("run");
   const narrow = useMedia("(max-width: 1019px)"), small = useMedia("(max-width: 1360px)");
@@ -74,6 +75,8 @@ export function App() {
   const source = live && live.id === route.s ? live : NO_SESSION;
   const snap = useSyncExternalStore(source.subscribe, source.get);
 
+  // What did not work a while ago is no news. The line goes by itself.
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 12000); return () => clearTimeout(t); }, [notice]);
   const act = useCallback(async (say: string, work: () => Promise<unknown>) => {
     setNotice(null);
     try {
@@ -107,7 +110,7 @@ export function App() {
   const startLesson: Lab["startLesson"] = async (id, variant, guards) => {
     const others = await api.sessions().then((all) => all.filter((s) => s.moving > 0), () => []);
     if (!others.length) return begin(id, variant, guards);
-    setPending({ others, start: () => void begin(id, variant, guards), stopFirst: () => void act("Stopping the other lesson", () => stopSessions(others)).then((ok) => ok && begin(id, variant, guards)) });
+    setPending({ others, start: () => void begin(id, variant, guards), stopFirst: () => { setBusy("Stopping the other lesson. What is under way is finished first."); void act("Stopping the other lesson", () => stopSessions(others)).finally(() => setBusy(null)).then((ok) => ok && begin(id, variant, guards)); } });
     return false;
   };
 
@@ -156,6 +159,8 @@ export function App() {
   else main = view === "shop" ? <ShopPage /> : view === "bot" ? <BotPage /> : view === "improve" ? <ImproveView /> : route.cmp ? <div className="page"><Compare /></div> : <Trace chat={narrow ? null : fold} />;
   const ready = !!snap.session && needsRun, finds = view === "explore" && route.sql === undefined && !!route.step;
   const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = (finds || (ready && step !== null && !route.cmp)) && (!narrow || pane === "step" || view !== "trace");
+  // The tip stands in the chat while the work goes on. The end card compares two runs and needs the whole width.
+  const coach = ready && !snap.session!.stopped ? <Coach key={`tip-${route.s}`} /> : null, tipInChat = withChat && !narrow && !runs.every(isOver);
   const alone = narrow && (withChat || withStep);
   return (
     <LabContext value={lab}>
@@ -163,14 +168,15 @@ export function App() {
         <Sidebar open={!small && !folded} flip={small ? null : () => setFolded(folded ? "" : "yes")} search={() => setFinding(true)} />
         <div className="stage">
           <TopBar openKeys={() => setKeys(true)} />
-          {route.s && snap.session && <Cockpit key={route.s} />}
+          {route.s && snap.session && <Cockpit key={`bar-${route.s}`} />}
           {route.s && snap.link === "lost" && !snap.error?.gone && <div className="strip" role="status">The line to the lab is down. Trying again every second. The agent goes on without this page.</div>}
           {snap.session?.stopped && <div className="strip" role="status">Everything is stopped: no run, no timer, in any lesson.</div>}
+          {busy && <div className="strip" role="status">{busy}</div>}
           {notice && <div className="strip bad" role="alert"><span>{notice}</span><button className="btn" onClick={() => setNotice(null)}>Close</button></div>}
-          {ready && <Coach key={route.s} />}
+          {coach && !tipInChat && coach}
           {narrow && ready && view === "trace" && <div className="sides" role="tablist" aria-label="Pane">{([["chat", "Chat"], ["run", "Run"], ["step", step === null ? "Step" : `Step ${step}`]] as const).map(([id, name]) => <button key={id} role="tab" aria-selected={pane === id} disabled={id === "step" && step === null} onClick={() => setPane(id)}>{name}</button>)}</div>}
           <main className="cols" data-view={view}>
-            {withChat && <div className="pane" style={narrow ? undefined : { width: chatWidth }}><Agent /></div>}
+            {withChat && <div className="pane" style={narrow ? undefined : { width: chatWidth }}>{tipInChat && coach}<Agent /></div>}
             {withChat && !narrow && <Divider name="Width of the chat" at={chatWidth} set={setChatWidth} sign={1} />}
             {!alone && <div className="pane center">{main}</div>}
             {withStep && !narrow && <Divider name="Width of the step" at={stepWidth} set={setStepWidth} sign={-1} />}

@@ -47,7 +47,7 @@ One job finished and one never started, and the limit holds.
 
 Inside the run the same three moves happen for each call. If a worker dies during a call, that call counts at its worst case, because we may have been billed.
 
-**Two more brakes.** Both are under *Take control*, above the trace.
+**Two more brakes.** Both are under *Take control*.
 
 - **Cancel** stops one run. Nothing new starts, and what was under way is settled first, so the last words are true.
 - **The kill switch** stops everything: no claims, no wake-ups, no next action. Each try of an effect looks at it once more. An action stopped there is saved as *held*: not sent.
@@ -58,7 +58,7 @@ if settings.stopped(self.conn):
     self._let_go("The kill switch is on")
 ```
 
-The switch is a row outside the agent. The agent has no tool to change it.
+The switch is a row outside the agent, which has no tool to change it.
 
 ## Open in the trace
 

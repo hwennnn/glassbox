@@ -13,7 +13,7 @@ export function Files({ run }: { run: RunDetail }) {
   const v = useLoad(id, snap.events.length, () => api.volume(id));
   const files = v.data?.files ?? [], points = [...(v.data?.checkpoints ?? [])].reverse();
   const file = useLoad(open && files.some((f) => f.path === open) ? `${id}/${open}` : null, files.find((f) => f.path === open)?.bytes, () => api.file(id, open!));
-  const lost = v.data?.state === "lost";
+  const lost = v.data?.state === "lost", busy = run.run.state === "running";
   const work = (say: string, what: "checkpoint" | "lose") => () => void act(say, () => api.volumeDo(id, what)).then(v.reload);
   return (
     <div className="scroll files">
@@ -23,9 +23,9 @@ export function Files({ run }: { run: RunDetail }) {
       <ul>{files.map((f) => <li key={f.path}><button aria-expanded={open === f.path} onClick={() => setOpen(open === f.path ? null : f.path)}><span className="t">{f.path}</span><span className="side-cell">{bytes(f.bytes)} {open === f.path ? "▾" : "▸"}</span></button>{open === f.path && (f.path === "ledger.csv" && file.data?.text ? <Ledger text={file.data.text} /> : <pre tabIndex={0}>{file.data?.text ?? file.error ?? "Reading…"}</pre>)}</li>)}</ul>
       <div className="row">
         <button className="btn line" onClick={work("Saving a copy", "checkpoint")}>Save a copy</button>
-        <button className="btn line" data-tip="lose" disabled={lost} onClick={work("Losing the disk", "lose")}>Lose the disk</button>
+        <button className="btn line" data-tip="lose" disabled={lost || busy} onClick={work("Losing the disk", "lose")}>Lose the disk</button>
       </div>
-      <p className="soft">Losing it is like a machine that dies. The journal is not on this disk.</p>
+      <p className="soft">{busy && !lost && <><b>To lose the disk, press Pause first:</b> a worker is using it. </>}Losing it is like a machine that dies. The journal is not on this disk.</p>
       {points.length > 0 && <details className="more-in"><summary>{plural(points.length, "copy", "copies")}, the newest from {when(points[0]!.at_sim)}</summary><ul>{points.map((c) => <li key={c.id}><div><span className="t">{c.note}<small>{when(c.at_sim)}, {bytes(c.bytes)}, journal to line {c.journal_seq}</small></span></div></li>)}</ul></details>}
     </div>
   );
