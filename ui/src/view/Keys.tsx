@@ -5,7 +5,7 @@ import type { Part } from "../lib/story.ts";
 import type { Lab } from "./context.ts";
 
 const PARTS = ["saw", "chose", "happened", "saved"];
-const LIST: [string, string][] = [["↑ ↓", "step before, step after"], ["→ ←", "open and close the parts of a step"], ["1 to 4", "Saw, Chose, Did, Saved"], ["/", "search"], ["Esc", "close the step"], ["p", "play or pause"], ["n", "one step"], ["?", "this list"]];
+const LIST: [string, string][] = [["↑ ↓", "step before, step after"], ["→ ←", "open and close the parts of a step"], ["1 to 4", "Saw, Chose, Did, Saved"], ["/", "search"], ["Enter", "in Explore: go to the trace"], ["Esc", "close the step"], ["p", "play or pause"], ["n", "one step"], ["?", "this list"]];
 export function useKeys(lab: Lab, toggle: () => void, find: () => void) {
   const now = useRef(lab);
   now.current = lab;
@@ -17,12 +17,14 @@ export function useKeys(lab: Lab, toggle: () => void, find: () => void) {
       const { route, run, go, act, openStep, snap, playAll, view } = now.current;
       if (e.key === "?") return toggle();
       if (e.key === "/" && view !== "explore") { e.preventDefault(); return find(); }
-      if (!run || !route.s || view === "explore" || view === "lessons" || view === "guide") return;
+      if (!run || !route.s || view === "lessons" || view === "guide") return;
       const steps = run.steps.map((s) => s.step), here = route.step ? steps.indexOf(Number(route.step)) : -1;
       const down = e.key === "j" || e.key === "ArrowDown";
+      if (view === "explore" && e.key !== "Escape" && !/^[1-4]$/.test(e.key)) return; // the table has its own
       if (down || e.key === "k" || (e.key === "ArrowUp" && here >= 0)) {
         if (t.matches("[role=separator], .chat, pre") || (e.key === "ArrowDown" && here < 0 && t.matches(".chat *"))) return;
         e.preventDefault();
+        t.blur(); // or the row that was pressed would keep a frame while another one is lit
         const to = here < 0 ? (down ? 0 : steps.length - 1) : here + (down ? 1 : -1);
         if (steps[to] !== undefined) openStep(run.run.id, steps[to], (route.part ?? "saw") as Part);
       } else if (e.key === "Escape") go(route.cmp ? { cmp: undefined } : { step: undefined });

@@ -14,6 +14,7 @@ import { BotPage } from "./view/BotPage.tsx";
 import { Coach } from "./view/Coach.tsx";
 import { Compare } from "./view/Compare.tsx";
 import { Events } from "./view/Events.tsx";
+import { Explore } from "./view/Explore.tsx";
 import { ImproveView } from "./view/ImproveView.tsx";
 import { Keys, useKeys } from "./view/Keys.tsx";
 import { LabContext, type Lab, type Look, type View } from "./view/context.ts";
@@ -143,13 +144,13 @@ export function App() {
   let main;
   if (view === "lessons") main = <Lessons lessons={lessons} />;
   else if (view === "guide") main = <Guide />;
-  else if (view === "explore") main = <Empty title="Explore comes next." />;
+  else if (view === "explore") main = <Explore />;
   else if (!route.s) main = <Empty title="Nothing has run yet." action={<button className="btn pri" onClick={() => go({ view: undefined })}>Choose a lesson</button>}>This page shows what a run did. Start a lesson first.</Empty>;
   else if (snap.error?.gone) main = <Empty title="This run is not in the lab any more." action={<button className="btn pri" onClick={() => go({ s: undefined, run: undefined, step: undefined, view: undefined })}>Choose a lesson</button>}>The lab’s data may have been cleared.</Empty>;
   else if (!snap.session) main = snap.error ? <Failed what="The run" error={snap.error.message} retry={() => void live?.refresh()} /> : <Empty title="Reading the run…" busy />;
   else main = view === "shop" ? <ShopPage /> : view === "bot" ? <BotPage /> : view === "improve" ? <ImproveView /> : route.cmp ? <div className="page"><Compare /></div> : <Trace chat={narrow ? null : fold} />;
-  const ready = !!snap.session && needsRun;
-  const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = ready && step !== null && !route.cmp && (!narrow || pane === "step" || view !== "trace");
+  const ready = !!snap.session && needsRun, finds = view === "explore" && route.sql === undefined && !!route.step;
+  const withChat = ready && view === "trace" && (narrow ? pane === "chat" : !!chat), withStep = (finds || (ready && step !== null && !route.cmp)) && (!narrow || pane === "step" || view !== "trace");
   const alone = narrow && (withChat || withStep);
   return (
     <LabContext value={lab}>
@@ -167,7 +168,7 @@ export function App() {
             {withChat && !narrow && <Divider name="Width of the chat" at={chatWidth} set={setChatWidth} sign={1} />}
             {!alone && <div className="pane center">{main}</div>}
             {withStep && !narrow && <Divider name="Width of the step" at={stepWidth} set={setStepWidth} sign={-1} />}
-            {withStep && !(narrow && withChat) && <div className="pane" style={narrow ? undefined : { width: stepWidth }}><Step key={`${run!.run.id}/${step}`} runId={run!.run.id} step={step!} /></div>}
+            {withStep && !(narrow && withChat) && <div className="pane" style={narrow ? undefined : { width: stepWidth }}>{run && step !== null ? <Step key={`${run.run.id}/${step}`} runId={run.run.id} step={step} /> : <Empty title={snap.error ? "This step is not in the lab any more." : "Reading the step…"} busy={!snap.error} />}</div>}
           </main>
         </div>
         {route.doc && <Page />}

@@ -273,3 +273,22 @@ export type GateReport = {
           base: boolean[]; new: boolean[]; result: "same_pass"|"same_fail"|"fixed"|"broken"|"flaky"; note: string }[];
   counter: { name: string; base: number; new: number; ok: boolean; why: string }[];   // the number that catches a gamed score
 };
+
+// One step over all runs, once for each worker that had a hand in it.
+export type ExploreRow = {
+  id: string; run_id: string; session_id: string; lesson: number | null; agent: string; step: number; worker: string | null;
+  start: number; end: number | null; duration: number | null; title: string; says: string | null; detail: string | null;
+  kind: string; area: string; tool: string | null; status: string; ended: string; marks: string[];
+  tok_in: number; tok_cached: number; tok_written: number; tok_out: number; cached_share: number | null; cost: number; event_seq: number;
+};
+export type Facet = { value: string | number; title: string; n: number };
+export type ExploreBars = { width: number; bars: { from: number; to: number; piece: number; n: number; bad: number }[]; cuts: { from: number; to: number; seconds: number; words: string }[] };
+export type Explore = {
+  rows: ExploreRow[];
+  next: string | null;
+  total: { steps: number; runs: number; cost: number; tok_in: number; tok_cached: number; bad: number; cached_share: number | null };
+  facets: Record<"happened" | "kind" | "lesson" | "status", Facet[]>;
+  histogram: ExploreBars;
+};
+export type SqlSchema = { views: { name: string; about: string; columns: string[] }[]; questions: { title: string; teaches: string; sql: string }[]; limits: { seconds: number; rows: number } };
+export type SqlAnswer = { columns: string[]; rows: (string | number | null)[][]; more: boolean; limit: number; ms: number };

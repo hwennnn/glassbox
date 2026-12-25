@@ -35,10 +35,11 @@ test("money and names of the services become what the screen shows", () => {
 test("a line diff keeps what is the same", () => {
   assert.deepEqual(diffLines("a\nb\nc", "a\nx\nc").map((l) => l.op), ["same", "del", "add", "same"]);
 });
-test("the parts of a step fit on one line, and the thing that stopped it keeps its name", () => {
+test("the way of a step is at most six names, and the thing that stopped it keeps its name", () => {
   const p = (name: string, summary: string, status = "ok") => ({ name, summary, status, event_seq: 1, ms_sim: name === "send" ? 4000 : 0 }) as StepDetail["phases"][number];
   const path = pathOf([p("claim", "w-2 took over"), p("deliver", ""), p("recall", ""), p("assemble", ""), p("compact", "5000 -> 2000 tokens"), p("send", ""), p("decide", ""), p("gate", "bank_pay: deny, because x", "fail"), p("intent", "bank_pay"), p("result", "DENIED", "fail"), p("checkpoint", "")]);
-  assert.ok(path.some((d) => d?.name === "a rule said no" && d.tone === "bad"));
-  assert.ok(path.reduce((a, d) => a + (d ? d.name.length + 5 : 0), 0) <= 74);
-  assert.ok(!path.some((_, i) => i > 2 && [0, 1, 2, 3].every((k) => path[i - k] === null)), "never more than three quiet dots in a row");
+  assert.ok(path.some((d) => d.name === "a rule said no" && d.tone === "bad"));
+  const short = pathOf([p("claim", "w-2 took over"), p("compact", "5000 -> 2000 tokens"), p("send", ""), p("intent", "bank_pay"), p("perform", "bank_pay"), p("send", ""), p("gate", "bank_pay: deny, because x", "fail"), p("check", "", "fail")]);
+  assert.ok(short.length <= 6);
+  assert.ok(["a new worker took over", "a rule said no", "a check failed"].every((n) => short.some((d) => d.name === n)));
 });

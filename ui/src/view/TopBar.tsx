@@ -14,7 +14,7 @@ export function TopBar({ openKeys }: { openKeys: () => void }) {
   const s = route.s && !["lessons", "guide", "explore"].includes(view) ? snap.session : null;
   return (
     <header className="top">
-      {s ? <Picker /> : <b>{TITLE[view]}</b>}
+      {s ? <Picker /> : <><b>{TITLE[view]}</b>{view === "explore" && <span className="soft">every step of every run on this computer</span>}</>}
       {s && <Doing />}
       <span className="grow" />
       {s && <Drive />}

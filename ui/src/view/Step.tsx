@@ -23,7 +23,7 @@ const PARTS: [Part, string][] = [["saw", "Saw"], ["chose", "Chose"], ["happened"
 
 // A step is a story in four parts, always in the same order.
 export function Step({ runId, step }: { runId: string; step: number }) {
-  const { snap, route, go, run, rows, openStep } = useLab();
+  const { snap, route, go, run, rows, openStep, view } = useLab();
   const q = useStep(runId, step), d = q.data;
   const row = rows.find((r) => r.steps.some((s) => s.step === step));
   const steps = run!.steps, i = steps.findIndex((s) => s.step === step);
@@ -36,10 +36,10 @@ export function Step({ runId, step }: { runId: string; step: number }) {
   return (
     <section className="d" aria-label={`Step ${step}`}>
       <div className="d-top"><h2>{did!.text}{did!.kind === "pay" && did!.small && `, ${did!.small}`}</h2>
-        <span className="hop"><button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
+        <span className="hop">{view === "explore" && <button className="btn line" onClick={() => go({ view: "trace", left: undefined })}>Open the trace</button>}<button className="btn icon" aria-label="Step before" disabled={i <= 0} onClick={() => openStep(runId, steps[i - 1]!.step, part)}>↑</button><button className="btn icon" aria-label="Step after" disabled={i < 0 || i >= steps.length - 1} onClick={() => openStep(runId, steps[i + 1]!.step, part)}>↓</button><button className="btn icon" aria-label="Close the step" onClick={() => go({ step: undefined })}>✕</button></span></div>
       <p className="sub">Step {step}, {hour(d.at_sim)}. {gloss(d, main)}</p>
       <div className="tabs" role="tablist" aria-label="Parts of the step">
-        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" title={under[id]} onClick={() => go({ part: id }, true)}>{name}{/failed|twice|refused|held|nobody|no money|did not/.test(under[id]) && <small> {under[id]}</small>}</button>)}
+        {PARTS.map(([id, name]) => <button key={id} role="tab" id={`part-${id}`} data-tip={`part-${id}`} aria-selected={part === id} aria-controls="part" title={under[id]} onClick={() => go({ part: id }, true)}>{name}{/failed|twice|refused|held|nobody|no money|did not/.test(under[id]) && <small> · {under[id]}</small>}</button>)}
       </div>
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}

@@ -1,5 +1,5 @@
 import * as adapt from "./adapt.ts";
-import type { BotView, ControlAction, ImproveView, SessionRow, StepDetail } from "./types.ts";
+import type { BotView, ControlAction, Explore, ImproveView, SessionRow, SqlAnswer, SqlSchema, StepDetail } from "./types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -58,6 +58,9 @@ export const api = {
   advance: (session: string, by: { seconds: number } | { to: "next_wake" }) => post("/api/clock/advance", { session, ...by }),
   fault: (session: string, point: string, match: unknown, times: number) => post("/api/faults", { session, point, match, times }),
   decide: (id: string, decision: "approve" | "deny" | "landed" | "not_landed" | "answer", args_hash: string, answer?: string) => post(`/api/approvals/${e(id)}`, { decision, args_hash, answer }),
+  explore: (query: string) => get<Explore>(`/api/explore?${query}`),
+  sqlSchema: () => get<SqlSchema>("/api/sql/schema"),
+  sql: (sql: string) => post<SqlAnswer>("/api/sql", { sql }),
   world: (session: string) => get<adapt.RawWorld>(`/api/world?session=${e(session)}`).then(adapt.world),
   volume: (run: string) => get<adapt.RawVolume>(`/api/volume/${e(run)}`).then(adapt.volume),
   file: (run: string, path: string) => get<{ text: string }>(`/api/volume/${e(run)}?path=${e(path)}`),

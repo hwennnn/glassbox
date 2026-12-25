@@ -1,11 +1,10 @@
-// The parts of a step as one line of dots, with names only where something is worth a look.
+// The way a step went, in a few plain names.
 import type { StepDetail } from "../api/types.ts";
 import { span } from "./format.ts";
 
 type Phase = StepDetail["phases"][number];
 export const PLAIN: Record<string, string> = { claim: "took the job", deliver: "read what is new", recall: "looked in its memory", assemble: "gathered the context", compact: "squeezed the old steps", fit: "checked the size", send: "called the model", decide: "read the answer", gate: "checked the rules", intent: "wrote down what it is about to do", perform: "did it", result: "wrote down the answer", checkpoint: "saved the step", check: "checked if it is going well" };
-// Most phases are quiet dots. Only the ones that a person would want to know about have a name. `weight`
-// says which names stay when the line would get too long: the thing that failed or stopped it always does.
+// Most phases are quiet. `weight` says which names stay when there are too many: what failed or stopped it always does.
 type Dot = { name: string; weight: number; tone: "" | "ask" | "bad" | "warn" };
 const dot = (name: string, weight = 1, tone: Dot["tone"] = ""): Dot => ({ name, weight, tone });
 function nameOf(p: Phase, all: Phase[], i: number): Dot | null {
@@ -23,12 +22,10 @@ function nameOf(p: Phase, all: Phase[], i: number): Dot | null {
   }
   return p.status === "fail" ? dot(PLAIN[p.name] ?? p.name, 4, "bad") : null;
 }
-// The whole step on one line: names until the line is full, and never more than three quiet dots in a row.
-export function pathOf(all: Phase[], room = 74): (Dot | null)[] {
-  const out: (Dot | null)[] = [];
-  const names = all.map((p, i) => nameOf(p, all, i));
-  const long = () => names.reduce((a, d) => a + (d ? d.name.length + 5 : 0), 0);
-  for (let w = 0; w < 6 && long() > room; w++) for (let i = 0; i < names.length && long() > room; i++) if (names[i]?.weight === w) names[i] = null;
-  for (const d of names) { if (d && out.at(-1)?.name === d.name) continue; if (d || out.length < 3 || out.slice(-3).some(Boolean)) out.push(d); }
-  return out;
+// What a person would want to know of a step, in order. At most six names: when there are more, the quiet ones go.
+export function pathOf(all: Phase[], most = 6): Dot[] {
+  let names = all.map((p, i) => nameOf(p, all, i)).filter((d) => d !== null);
+  names = names.filter((d, i) => names[i - 1]?.name !== d.name);
+  for (let w = 0; w < 5 && names.length > most; w++) names = names.filter((d) => d.weight !== w);
+  return names;
 }
