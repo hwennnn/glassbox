@@ -22,6 +22,18 @@ let inside = 0;
 const outside = new Set();
 for (const [file, html] of pages) {
   const text = html.replace(/<script\b.*?<\/script>/gs, '');
+  // The guide must work from the export alone, including a visitor landing on a lesson.
+  if (file === 'index.html' && !text.includes(`href="${base}/docs">Read the guide</a>`)) {
+    broken.push('The home page has no direct link to the guide');
+  }
+  if (file.startsWith('docs/lessons/')) {
+    const article = text.match(/<article\b.*?<\/article>/s)?.[0] ?? '';
+    const recording = article.indexOf('Recorded run');
+    const command = article.indexOf('uv run python -m lab.lessons run ');
+    if (recording < 0 || command < recording || !article.includes('id="questions"')) {
+      broken.push(`${file}: expected a recorded run before the local command and questions`);
+    }
+  }
   for (const [, raw] of text.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
     const link = raw.replace(/&amp;/g, '&');
     if (/^(data|mailto):/.test(link)) continue;

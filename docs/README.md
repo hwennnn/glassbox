@@ -1,15 +1,15 @@
 # Reading order
 
-You can read this in an evening. Keep the app open beside it, and run each lesson before you read its page.
+You can follow every lesson without installing anything. Read the recorded runs from a made-up shop, then open the questions at the end of each lesson to check your answers.
 
-1. **[One step](ONE-STEP.md).** A single step through every phase and file. Read it first: all lessons use its words. ([Start](START.md) says how to run the app.)
+1. [One step](ONE-STEP.md). Follow a £240 payment through every phase, then see [the whole job](lessons/01-first-run.md) in lesson 1.
 2. **Survive:** [2](lessons/02-killed-halfway.md), [3](lessons/03-did-the-payment-go-through.md), [4](lessons/04-two-workers-one-job.md). A crash, a lost answer, a second worker. These three belong together, in this order.
 3. **Remember:** [5](lessons/05-forgetting-safely.md), [6](lessons/06-the-price-of-a-changed-byte.md), [7](lessons/07-asleep-for-two-days.md). What fits, what it costs, and what is left after two days.
 4. **Decide:** [8](lessons/08-yes-to-what-exactly.md), [9](lessons/09-the-invoice-that-gives-orders.md), [12](lessons/12-money-for-one.md). Who may say yes, to what, and with whose money.
 5. **Notice:** [10](lessons/10-it-said-ok.md), [11](lessons/11-going-in-circles.md). It says it is done, and it is not. It is busy, and nothing moves.
 6. **Run it for real:** [20](lessons/20-new-code-old-run.md), [21](lessons/21-undo-half-a-job.md), [22](lessons/22-the-job-that-kills-every-worker.md), [23](lessons/23-the-alarm-that-rings-twice.md). A deploy while a run sleeps, a job that stops halfway, a job that no worker survives, and an alarm that rings twice. Read 3 and 7 before them.
 
-[Lesson 1](lessons/01-first-run.md) is the healthy run with everything on. See it at the start, and again at the end: by then you know why each line is there.
+[Lesson 1](lessons/01-first-run.md) is the healthy run with everything on. See it at the start, and again at the end. By then you know why each line is there. To change a run or break it yourself, [start the app locally](START.md).
 
 If you have only half an hour: *One step*, then lesson 3.
 
