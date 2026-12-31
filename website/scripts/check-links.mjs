@@ -26,6 +26,9 @@ for (const [file, html] of pages) {
   if (file === 'index.html' && !text.includes(`href="${base}/docs">Read the guide</a>`)) {
     broken.push('The home page has no direct link to the guide');
   }
+  if (file === 'index.html' && !text.includes(`href="${base}/lab" class="button button-first">Explore the lab</a>`)) {
+    broken.push('The home page has no primary link to the recorded lab');
+  }
   if (file.startsWith('docs/lessons/')) {
     const article = text.match(/<article\b.*?<\/article>/s)?.[0] ?? '';
     const recording = article.indexOf('Recorded run');

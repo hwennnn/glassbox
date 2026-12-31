@@ -16,13 +16,21 @@ const TITLE: Record<Group, string> = { context: "Context: what fits in its head"
 
 // Always there while a session is open: four groups, one line, and the controls of an operator.
 export function Cockpit({ named }: { named: boolean }) {
-  const { snap, run, route, go, lesson, visit } = useLab();
+  const { snap, run } = useLab();
   const s = snap.session!, failed = useRef<{ at: number; why: Error } | null>(null);
   // After a failure it waits five seconds before it asks again, whatever else is new on the page.
   const read = useLoad(run ? `cockpit/${run.run.id}` : null, s, () => failed.current && Date.now() - failed.current.at < 5000 ? Promise.reject(failed.current.why) : api.cockpit(run!.run.id).then((d) => { failed.current = null; return d; }, (why: Error) => { failed.current = { at: Date.now(), why }; throw why; }));
-  const seen = read.data, lost = !seen && !!read.error, again = () => { failed.current = null; read.reload(); };
+  const again = () => { failed.current = null; read.reload(); };
   useEffect(() => { if (!read.error) return; const t = setInterval(read.reload, 5100); return () => clearInterval(t); }, [read.error, read.reload]);
-  const need = useNeed(), here = s.runs.filter((x) => x.state === "needs_you").length, others = Math.max(0, need - here);
+  return <Gauges named={named} seen={read.data} error={read.error} again={again} need={useNeed()} />;
+}
+
+export function Gauges({ named = false, seen, error, again, need = 0 }: {
+  named?: boolean; seen: Seen | null; error?: string | null; again?: () => void; need?: number;
+}) {
+  const { snap, run, route, go, lesson, visit, recorded } = useLab();
+  const s = snap.session!, lost = !seen && !!error;
+  const here = s.runs.filter((x) => x.state === "needs_you").length, others = Math.max(0, need - here);
   const last = seen?.context.squeezes.at(-1), known = useRef<{ run: string; n: number } | null>(null), [fresh, setFresh] = useState(false);
   // Only a squeeze that happens while you look is news. What was there when the page opened is not.
   useEffect(() => {
@@ -56,10 +64,10 @@ export function Cockpit({ named }: { named: boolean }) {
         {cell("budget", "Budget", budget, budget && <Meter parts={[["", budget.used], ["held", budget.held]]} />)}
         {cell("guards", "Guards", seen && sayGuards(seen.guards, run.run.id))}
         {cell("health", "Health", health)}
-        <Control />
+        {!recorded && <Control />}
       </section>
-      {lost && open && open in TITLE && <Sheet title={TITLE[open]} close={() => go({ sheet: undefined })}><div className="page-body panel-of"><Failed what="This" error={read.error!} retry={again} /></div></Sheet>}
-      {seen && open && open in TITLE && (
+      {lost && open && Object.hasOwn(TITLE, open) && <Sheet title={TITLE[open]} close={() => go({ sheet: undefined })}><div className="page-body panel-of"><Failed what="This" error={error!} retry={again} /></div></Sheet>}
+      {seen && open && Object.hasOwn(TITLE, open) && (
         <Sheet title={TITLE[open]} close={() => go({ sheet: undefined })}>
           <div className="page-body panel-of">{open === "context" ? <Context c={seen.context} /> : open === "budget" ? <Budget b={seen.budget} over={over} /> : open === "guards" ? <Guards g={seen.guards} /> : <Health h={seen.health} others={others} />}</div>
         </Sheet>
@@ -72,8 +80,8 @@ const Meter = ({ parts, line }: { parts: [string, number][]; line?: number }) =>
 
 // A step of any run of this session. The panel closes, so that the step is what you see.
 function ToStep({ run, step }: { run: string; step: number | null }) {
-  const { go, run: here } = useLab();
-  if (step === null) return null;
+  const { go, run: here, recorded, snap } = useLab();
+  if (step === null || (recorded && !snap.runs[run]?.steps.some((s) => s.step === step))) return null;
   return <button className="link" onClick={() => go({ run, step: String(step), view: "trace", sheet: undefined, cmp: undefined })}>{run === here?.run.id ? "" : `run ${run}, `}step {step}</button>;
 }
 
@@ -129,8 +137,9 @@ function Budget({ b, over }: { b: Seen["budget"]; over: boolean }) {
   );
 }
 function Limit({ name, now, shared, off }: { name: string; now: number; shared: boolean; off: boolean }) {
-  const { act, run } = useLab();
+  const { act, run, recorded } = useLab();
   const [text, setText] = useState(String(now)), next = Number(text);
+  if (recorded) return <p>{name}: {usd(now)}</p>;
   const ok = Number.isFinite(next) && next > 0 && next !== now;
   return (
     <form className="limit" onSubmit={(e) => { e.preventDefault(); if (ok) void act("The new limit", () => api.setLimit(run!.run.id, next, shared)); }}>
@@ -141,7 +150,7 @@ function Limit({ name, now, shared, off }: { name: string; now: number; shared: 
 }
 
 function Guards({ g }: { g: Seen["guards"] }) {
-  const { lesson, variant, startLesson, snap } = useLab();
+  const { lesson, variant, startLesson, snap, recorded } = useLab();
   const flip = (name: string, on: boolean) => lesson && void startLesson(lesson.id, variant, { ...snap.session!.guards, [name]: on });
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   return (
@@ -154,7 +163,7 @@ function Guards({ g }: { g: Seen["guards"] }) {
             <p><b>{cap(GUARD[x.name] ?? x.name.replaceAll("_", " "))}</b>{!x.on ? <span className="pill bad">Off</span> : x.hits.length ? <span className="pill good">Stepped in {x.hits.length === 1 ? "once" : `${x.hits.length} times`}</span> : <span className="pill">On</span>}</p>
             <p className="soft">{x.on ? does : `Off: ${without}`}</p>
             {x.hits.length > 0 && <><ul>{x.hits.slice(0, 5).map((h) => <li key={h.event_seq}>{h.what}. <ToStep run={h.run_id} step={h.step} /></li>)}</ul>{x.hits.length > 5 && <p className="soft">And {x.hits.length - 5} more.</p>}<p><b>Without it:</b> {x.without}</p></>}
-            {lesson && <button className="link" onClick={() => flip(x.name, !x.on)}>{x.on ? "Start again without it" : "Start again with it"}</button>}
+            {!recorded && lesson && <button className="link" onClick={() => flip(x.name, !x.on)}>{x.on ? "Start again without it" : "Start again with it"}</button>}
           </li>
         );
       })}</ul>

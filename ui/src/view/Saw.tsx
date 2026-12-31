@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
-import { api, blobText } from "../api/client.ts";
+import { useContext, useMemo, useState } from "react";
+import { api } from "../api/client.ts";
 import type { Block, StepContext, StepDetail } from "../api/types.ts";
 import { diffLines } from "../lib/diff.ts";
 import { cost, num, plural } from "../lib/format.ts";
-import { useBlob, useLoad } from "../lib/hooks.ts";
+import { TextSource, useBlob, useLoad } from "../lib/hooks.ts";
 import { lifeOf, priceOf, sinceOf } from "../lib/details.ts";
 import { blockName, groupOf, GROUPS, groupsOf, sum, type Group, type GroupKey } from "../lib/layers.ts";
 import { BlobText, Empty, Switch } from "./bits.tsx";
@@ -101,7 +101,7 @@ function GroupRow({ g, d, before, open, flip }: { g: Group; d: StepDetail; befor
 }
 const SKIP: Record<string, string> = { rules: "See what the agent does when it never read this.", facts: "See what it does without the exact numbers.", sum: "See what it does when it forgot the old steps.", hist: "See what it does when it never saw this.", task: "See what it does without this." };
 function Text({ b, d, was, name, close, group }: { b: Block; d: StepDetail; was: Block | null; name: string | null; close: () => void; group: string }) {
-  const { look, act, go, details } = useLab();
+  const { look, act, go, details, recorded } = useLab();
   const text = useBlob(b.text_ref), life = useMemo(() => lifeOf(details, b.layer, b.title, d.step), [details, b, d.step]);
   const changed = look.diff && b.changed === "edited" && was;
   const again = () => void act("Running it again", async () => {
@@ -114,7 +114,7 @@ function Text({ b, d, was, name, close, group }: { b: Block; d: StepDetail; was:
       {name && <button className="piece on" onClick={close}>{name}<span>{num(b.tokens)} ▾</span></button>}
       {b.layer === "tools" && text.data ? <Tools json={text.data} /> : changed ? <Diff a={was.text_ref} b={b.text_ref} /> : <BlobText sha={b.text_ref} />}
       <p className="life">{life.of > 1 ? `In ${life.calls} of ${life.of} calls, since step ${life.since}. ` : ""}It cost {cost(life.cost)} over the run.</p>
-      <footer><button className="btn line" onClick={again} title={SKIP[group]}>Run again without this</button></footer>
+      {!recorded && <footer><button className="btn line" onClick={again} title={SKIP[group]}>Run again without this</button></footer>}
     </div>
   );
 }
@@ -126,6 +126,7 @@ function Extra({ name, say, tokens, open, flip, children }: { name: string; say:
   return <div className={open ? "group is-open" : "group"}><button className="g" aria-expanded={open} onClick={flip}><span className="sw none" /><span><b>{name}</b><span className="w">{say}</span></span><span className="k">{num(tokens)}</span><span /></button>{open && <ul className="open list">{children}</ul>}</div>;
 }
 export function Diff({ a, b }: { a: string; b: string }) {
+  const blobText = useContext(TextSource);
   const q = useLoad(`${a}/${b}`, 0, async () => diffLines(await blobText(a), await blobText(b)));
   return q.data ? <Lines lines={q.data} /> : <p className="soft">{q.error ?? "Reading…"}</p>;
 }

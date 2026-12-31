@@ -17,10 +17,10 @@ import { useLab } from "./context.ts";
 type Item = Act | { kind: "me" | "it"; key: string; seq: number; text: string; note?: string; step?: number; old?: boolean } | { kind: "ask"; key: string; seq: number; ask: Approval };
 const NONE: LabEvent[] = [];
 export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
-  const { snap, told, act, lesson, variant, look } = useLab();
+  const { snap, told, act, lesson, variant, look, recorded } = useLab();
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
-  const from = run.run.parent_run_id, parent = useLoad(from ? `past/${from}` : null, 0, async () => { const p = await api.run(from!); const until = p.steps.find((x) => x.step === run.run.forked_at_step)?.first_seq ?? 0; return (await api.events(p.run.session_id)).filter((e) => (e.run_id === from || e.run_id === null) && e.seq < until); }), before = parent.data ?? NONE;
+  const from = recorded ? null : run.run.parent_run_id, parent = useLoad(from ? `past/${from}` : null, 0, async () => { const p = await api.run(from!); const until = p.steps.find((x) => x.step === run.run.forked_at_step)?.first_seq ?? 0; return (await api.events(p.run.session_id)).filter((e) => (e.run_id === from || e.run_id === null) && e.seq < until); }), before = parent.data ?? NONE;
   const items = useMemo(() => {
     const out: Item[] = bot ? [] : [{ kind: "me", key: "goal", seq: -1e9, text: run.run.goal }];
     out.push(...buildActs(buildLine(run, snap.events, snap.session!.guards, told)));
@@ -58,11 +58,11 @@ export function Chat({ run, bot }: { run: RunDetail; bot: boolean }) {
         {!items.length && <p className="soft">Nothing was said yet. You own the shop, and {name} works for you.</p>}
       </div></div>
       {hint && !text && <button className="hint" data-tip="say" onClick={() => void send(hint)}><span>Say this</span>{hint.length > 90 ? `${hint.slice(0, 84).replace(/ \S*$/, "")} … and so on, ${new Set(hint.match(/INV-\d+/g)).size} in all.` : hint}</button>}
-      <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
+      {!recorded && <form className="comp" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <textarea rows={1} value={text} aria-label={`Write to ${name}`} placeholder={snap.session!.stopped ? "Everything is stopped" : goesOn ? "This run has ended, the job goes on" : closed ? `${name.replace("the", "The")} has finished` : `Write to ${name}`} disabled={closed}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
         {text.trim() && <button className="btn line">Send</button>}
-      </form>
+      </form>}
     </>
   );
 }
@@ -95,12 +95,13 @@ function question(a: Approval, reason: string): { lead: string; big?: string; te
 const SHELF = /^ON THE SHELF: (\d+) workers crashed at step (\d+)\. The last error: (.*)\. Mend the cause first\..*$/s;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Ask({ a }: { a: Approval }) {
-  const { act, openStep, atSim, snap, run } = useLab();
+  const { act, openStep, atSim, snap, run, recorded } = useLab();
   const [answer, setAnswer] = useState("");
   const why = useMemo(() => callsOf(snap.events.filter((e) => e.run_id === a.run_id && e.step === a.step)).find((c) => c.state === "held")?.because ?? "", [snap.events, a.run_id, a.step]);
   const limit = /is over (£[\d,]+)\.00/.exec(why)?.[1];
   const q = question(a, `${limit ? `It is over your ${limit} limit.` : ""}${/was for something else/.test(why) ? `\n${cap(because(why.replace(/^.*?decides\. /, "")))}.` : ""}`.trim());
   if (a.state !== "open") return <button className="act" onClick={() => openStep(a.run_id, a.step, "chose")}><Icon name="ask" /><span><b>{a.state === "expired" && tooLate(snap.events, a.id) ? "Your answer came too late" : whoSaid(DONE[a.state], a)}</b>{a.state === "expired" ? (q.big ? `, so ${q.big} was not paid` : "") : q.big ? ` to ${q.big}` : a.answer ? `: “${a.answer}”` : ""}</span><span className="ref">step {a.step}</span></button>;
+  if (recorded) return <article className="ask"><b>{q.lead} {q.big}</b><p>{q.text}</p><small>No answer in this recording.</small></article>;
   // The clock of the lab can jump, so a question can run out while you read it.
   const gone = !!a.expires_at && snap.session!.clock.now > a.expires_at, before = run?.approvals.findLast((x) => x.state === "expired" && x.args_hash === a.args_hash);
   const decide = (d: Parameters<typeof api.decide>[1]) => () => void act("Your answer", () => api.decide(a.id, d, a.args_hash, d === "answer" ? answer.trim() : undefined).catch((e: Error) => { throw /already expired/.test(e.message) ? new Error("This question ran out. If it is still needed, it asks you again.") : e; }));

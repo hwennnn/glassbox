@@ -8,7 +8,7 @@ export type Snapshot = {
   events: LabEvent[];
   runs: Record<string, RunDetail>;
   world: World | null;
-  link: "connecting" | "live" | "lost";
+  link: "connecting" | "live" | "lost" | "recorded";
   error: { message: string; gone: boolean } | null;
 };
 export const EMPTY: Snapshot = { session: null, events: [], runs: {}, world: null, link: "connecting", error: null };

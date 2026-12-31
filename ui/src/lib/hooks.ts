@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { blobText } from "../api/client.ts";
 
 export type Loaded<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
@@ -22,10 +22,14 @@ export function useLoad<T>(scope: string | null, version: unknown, load: () => P
   const mine = state.scope === scope && scope !== null;
   return { data: mine ? state.data : null, error: mine ? state.error : null, loading: scope !== null && !mine, reload };
 }
-export const useBlob = (sha: string | null) => useLoad(sha, 0, () => blobText(sha!));
+export const TextSource = createContext(blobText);
+export function useBlob(sha: string | null) {
+  const readText = useContext(TextSource);
+  return useLoad(sha, 0, () => readText(sha!));
+}
 
 // The address bar holds what is open, so reload and Back work.
-export type Route = { s?: string; view?: string; run?: string; step?: string; part?: string; left?: string; sheet?: string; cmp?: string; v?: string; doc?: string; page?: string; q?: string; x?: string; sql?: string };
+export type Route = { lesson?: string; variant?: string; mode?: string; pane?: string; at?: string; s?: string; view?: string; run?: string; step?: string; part?: string; left?: string; sheet?: string; cmp?: string; v?: string; doc?: string; page?: string; q?: string; x?: string; sql?: string };
 const read = () => location.hash;
 const listen = (fn: () => void) => { addEventListener("hashchange", fn); return () => removeEventListener("hashchange", fn); };
 export function useRoute(): [Route, (patch: Route, replace?: boolean) => void] {
@@ -47,7 +51,7 @@ export function useWidth(key: string, first: number, min: number, max: number): 
   const [v, set] = useStored(`width:${key}`, String(first));
   return [Math.min(max, Math.max(min, Number(v) || first)), (next) => set(String(Math.round(Math.min(max, Math.max(min, next)))))];
 }
-export function useStored(key: string, first: string): [string, (v: string) => void] {
-  const [v, set] = useState(() => localStorage.getItem(key) ?? first);
-  return [v, (next) => { localStorage.setItem(key, next); set(next); }];
+export function useStored(key: string | null, first: string): [string, (v: string) => void] {
+  const [v, set] = useState(() => key ? localStorage.getItem(key) ?? first : first);
+  return [v, (next) => { if (key) localStorage.setItem(key, next); set(next); }];
 }

@@ -109,10 +109,11 @@ export default function HomePage() {
         <div className="hero-words">
           <p>
             {appName} runs an AI agent that works for days, and shows you each step. Then you break it, and
-            see how it comes back. <strong>Read all {lessons} lessons without installing anything.</strong>
+            see how it comes back. <strong>Explore recorded runs from all {lessons} lessons without installing anything.</strong>
           </p>
           <div className="buttons">
-            <Link href="/docs" className="button button-first">Read the guide</Link>
+            <a href={`${basePath}/lab`} className="button button-first">Explore the lab</a>
+            <Link href="/docs" className="button">Read the guide</Link>
             <Link href="/docs/start" className="button">Run locally</Link>
           </div>
         </div>

@@ -16,16 +16,17 @@ import { Saved, savedRows } from "./Saved.tsx";
 import { Saw } from "./Saw.tsx";
 
 export function useStep(run: string | null, step: number) {
-  const { snap } = useLab();
+  const { snap, details, recorded } = useLab();
   // Read again when an event of this step arrives, and not for every event of the session.
   const version = run ? snap.runs[run]?.steps.find((s) => s.step === step)?.last_seq : 0;
-  return useLoad(run && step > 0 ? `${run}/${step}` : null, version, () => api.step(run!, step));
+  const read = useLoad(!recorded && run && step > 0 ? `${run}/${step}` : null, version, () => api.step(run!, step));
+  return recorded ? { ...read, data: details.get(step) ?? null } : read;
 }
 const PARTS: [Part, string][] = [["saw", "Saw"], ["chose", "Chose"], ["happened", "Did"], ["saved", "Saved"]];
 
 // A step is a story in four parts, always in the same order.
 export function Step({ runId, step }: { runId: string; step: number }) {
-  const { snap, route, go, run, rows, openStep, view } = useLab();
+  const { snap, route, go, run, rows, openStep, view, recorded } = useLab();
   const q = useStep(runId, step), d = q.data;
   const row = rows.find((r) => r.steps.some((s) => s.step === step));
   const steps = run!.steps, i = steps.findIndex((s) => s.step === step);
@@ -56,7 +57,7 @@ export function Step({ runId, step }: { runId: string; step: number }) {
       <div id="part" role="tabpanel" aria-labelledby={`part-${part}`}>
         {part === "saw" ? <Saw d={d} /> : part === "chose" ? <Chose d={d} /> : part === "happened" ? <Happened d={d} /> : <Saved d={d} />}
       </div>
-      {d.call && <p className="learn"><button className="link" onClick={() => go({ view: "playground", run: d.run_id, step: String(d.step), left: undefined, cmp: undefined })}>Try this step with another prompt</button></p>}
+      {!recorded && d.call && <p className="learn"><button className="link" onClick={() => go({ view: "playground", run: d.run_id, step: String(d.step), left: undefined, cmp: undefined })}>Try this step with another prompt</button></p>}
       <Learn d={d} />
     </section>
   );
