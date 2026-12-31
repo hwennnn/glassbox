@@ -23,11 +23,13 @@ const wide = (axis: Axis, a: number, b: number) => `max(3px, calc((100% - var(--
 
 // The run: totals, how full the memory was, and the tree of steps with their time and cost.
 export function Trace({ chat }: { chat: ReactNode }) {
-  const { items, run, details, snap, lesson, go, look, setLook } = useLab();
-  const [mode, setMode] = useStored("trace:mode", "steps") as [Mode, (m: Mode) => void];
+  const { items, run, details, snap, lesson, go, look, setLook, recorded, route } = useLab();
+  const [savedMode, saveMode] = useStored(recorded ? null : "trace:mode", "steps");
+  const mode = MODES.find(([id]) => id === (recorded ? route.mode : savedMode))?.[0] ?? "steps";
+  const setMode = (id: Mode) => recorded ? go({ mode: id }) : saveMode(id);
   // Three lessons have a view of their own. It is not remembered: the next run begins with its steps.
-  const own = OWN[lesson?.n ?? 0], [ownOpen, setOwn] = useState(false), special = !!own && ownOpen;
-  const [words, setWords] = useStored("trace:words", "");
+  const own = !recorded && OWN[lesson?.n ?? 0], [ownOpen, setOwn] = useState(false), special = !!own && ownOpen;
+  const [words, setWords] = useStored(recorded ? null : "trace:words", "");
   const spans = useMemo(() => spansIn(items), [items]);
   const axis = useMemo(() => axisOf(spans.flatMap((s) => (s.pieces.length ? s.pieces : [s]))), [spans]);
   const runs = snap.session!.runs, names = runNames(runs, lesson?.view === "bot");

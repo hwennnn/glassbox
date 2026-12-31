@@ -12,6 +12,8 @@ export type View = "lessons" | "trace" | "explore" | "monitor" | "fleet" | "shop
 export type Look = { groups: string[]; cost: boolean; diff: boolean; done: string[]; place: string }; // done: what the improve page has done; place: where the guide points
 export type Lab = {
   snap: Snapshot;
+  // The public viewer has the finished steps in memory and no operator controls.
+  recorded?: boolean;
   route: Route;
   go: (patch: Route, replace?: boolean) => void;
   view: View;

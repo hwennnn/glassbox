@@ -10,6 +10,10 @@ const basePath = process.env.DOCS_BASE_PATH ?? '/glassbox';
 /** @type {import('next').NextConfig} */
 const config = {
   output: 'export',
+  // Pages resolves clean URLs to .html. Match that for the standalone lab in next dev.
+  ...(process.env.NODE_ENV === 'development' && {
+    rewrites: async () => [{ source: '/lab', destination: '/lab.html' }],
+  }),
   basePath,
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_BASE_PATH: basePath },

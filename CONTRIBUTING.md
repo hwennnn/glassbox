@@ -40,7 +40,15 @@ No test calls a real model or needs a key.
 
 A lesson is a file in `lab/lessons/` and a page in `docs/lessons/`. The page starts with the title and the question in bold, and has three questions at the end. Each quoted block has a marker above it that says where it is from: a function, or a run. `tests/test_docs.py` compares them with the source, and says what is wrong.
 
-The docs site is made from the same files. `website/scripts/pages.mjs` turns them into pages, so a new lesson is on the site without another change.
+The docs site is made from the same files. `website/scripts/pages.mjs` turns them into pages.
+
+## The recorded lab
+
+The site builds from reviewed examples in `website/recordings/`. From the repository root, run `python3 -m website.scripts.record` with Python 3.12 or later to regenerate them under `website/build/recordings/`. Each variant runs in its own temporary lab with the simulated model. There is no option to import an existing session.
+
+Compare the two `review.json` files. For each change, decompress the corresponding JSON and review the visible fields and the `texts` dictionaries, including the full requests, context and replies. Only fictional lesson material belongs here. Copy approved recordings and their digests into `website/recordings/` together. When adding a lesson, update the lesson count check in `website/scripts/lab.mjs` and the browser test.
+
+Run `python3 -m unittest discover -s tests -p test_recordings.py` to check the content filter and reproduce both journal outcomes. Build the site as above, then run `cd ui && npm ci && node --test tests/recorded.e2e.ts` with Chrome installed. The default prefix is `/glassbox`. For a root preview set `DOCS_BASE_PATH=""` for both the build and test, then run `npm start` from `website/` and open `/lab`. A link such as `/lab#lesson=2&variant=1&run=r1&step=3&part=happened` opens the unprotected run. Variant numbers match the lesson command.
 
 ## Pull requests
 

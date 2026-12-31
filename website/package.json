@@ -5,8 +5,9 @@
   "license": "Apache-2.0",
   "scripts": {
     "pages": "node scripts/pages.mjs",
-    "build": "npm run pages && next build && node scripts/check-links.mjs",
-    "dev": "npm run pages && next dev",
+    "lab": "node scripts/lab.mjs",
+    "build": "npm run pages && next build && npm run lab && node scripts/check-links.mjs",
+    "dev": "npm run pages && npm run lab -- --dev && next dev",
     "start": "serve out",
     "types:check": "npm run pages && next typegen && tsc --noEmit",
     "lint": "eslint"
@@ -29,6 +30,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.4",
     "eslint-config-next": "16.5.0",
     "postcss": "^8.5.34",

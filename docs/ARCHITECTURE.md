@@ -17,6 +17,10 @@ The reader is an engineer who wants the real mechanics. So:
 
 The database is the truth. The model's context is a cache of it. The agent's disk (the volume) is a workspace that can sleep, be checkpointed and be cloned. A snapshot of a machine cannot say whether a payment landed; the journal, with a question to the bank, can.
 
+## The recorded lab on the website
+
+The public `/lab` reads a frozen result of each scripted simulation. The exporter starts a fresh lab per variant, projects selected rows and the prompt, context and reply texts used by its steps, and checks for private material. The website build verifies the reviewed digests and text references, then writes a catalog, a summary per variant and a separate compressed file per run. The viewer shares the local trace, chat, shop, step and gauge components. Replay moves the selection through the recorded steps. The event log and shop stay fixed, with an option to inspect the shop at a step. Live experiments still require the local processes below.
+
 ## Processes
 
 | Process | Owns | Why separate |
