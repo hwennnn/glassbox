@@ -96,7 +96,7 @@ function body(lines, page) {
     else if (/^<!-- .* -->$/.test(line)) {
       const [, kind, a, b] = /^<!-- (\w+) (\S+)(?: (\S+))?/.exec(line) ?? [];
       if (kind === 'code') source = a;
-      if (kind === 'run') source = `Lesson ${a}, variant ${b}`;
+      if (kind === 'run') source = `Recorded run · Lesson ${a}, variant ${b}`;
     } else if (line.trim() === '</details>') result.push('', '</Accordion>', '');
     else if (/^<details><summary>.*<\/summary>$/.test(line.trim())) {
       const title = line.trim().slice('<details><summary>'.length, -'</summary>'.length);
@@ -122,6 +122,15 @@ function write(page) {
   } else {
     if (page.without) {
       split = split.filter((p) => !isSection(p, page.without));
+    }
+    // On the web, read the recorded run first. Keep the command with the optional lab steps.
+    if (page.to.startsWith('lessons/')) {
+      const intro = split[0].lines;
+      const command = intro.findIndex((line) => line.startsWith('`uv run python -m lab.lessons run '));
+      const trace = split.find((part) => part.heading === 'Open in the trace');
+      if (command < 0 || !trace) throw new Error(`${page.from}: missing lesson command or trace instructions`);
+      const [run] = intro.splice(command, 1);
+      trace.lines.unshift('', `To try it yourself, [start the local app](../START.md) or run ${run} in a terminal.`);
     }
     lines = split.flatMap((p) => (p.heading ? [`## ${p.heading}`, ...p.lines] : p.lines));
     const at = lines.findIndex((line) => line.startsWith('# '));
@@ -149,7 +158,7 @@ const meta = (folder, value) => {
 rmSync(out, { recursive: true, force: true });
 pages.forEach(write);
 const inside = (folder) => pages.filter((p) => p.to.startsWith(`${folder}/`)).map((p) => p.to.slice(folder.length + 1));
-meta('', { title: 'Docs', pages: ['---Start here---', 'index', 'start', 'one-step', '---Lessons---', '...lessons', '---How it works---', '...how', '---Reference---', '...reference'] });
+meta('', { title: 'Docs', pages: ['---Start here---', 'index', 'one-step', '---Lessons---', '...lessons', '---Run locally---', 'start', '---How it works---', '...how', '---Reference---', '...reference'] });
 meta('lessons', { title: 'Lessons', pages: inside('lessons') });
 meta('how', { title: 'How it works', pages: inside('how') });
 meta('reference', { title: 'Reference', pages: inside('reference') });

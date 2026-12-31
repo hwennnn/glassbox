@@ -14,7 +14,9 @@ function Code({ title, children, ...props }: ComponentProps<'pre'>) {
       {...(props as ComponentProps<typeof CodeBlock>)}
       title={isFile ? <a href={repoFile(title!)}>{title}</a> : title}
     >
-      <Pre>{children}</Pre>
+      <Pre className={title?.startsWith('Recorded run') ? 'w-full whitespace-pre-wrap [overflow-wrap:anywhere]' : undefined}>
+        {children}
+      </Pre>
     </CodeBlock>
   );
 }

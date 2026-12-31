@@ -109,11 +109,11 @@ export default function HomePage() {
         <div className="hero-words">
           <p>
             {appName} runs an AI agent that works for days, and shows you each step. Then you break it, and
-            see how it comes back. <strong>It runs on your computer and needs no key.</strong>
+            see how it comes back. <strong>Read all {lessons} lessons without installing anything.</strong>
           </p>
           <div className="buttons">
-            <Link href="/docs/start" className="button button-first">Start</Link>
-            <a href={repoUrl} className="button">View on GitHub</a>
+            <Link href="/docs" className="button button-first">Read the guide</Link>
+            <Link href="/docs/start" className="button">Run locally</Link>
           </div>
         </div>
         <Case>

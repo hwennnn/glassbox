@@ -2,7 +2,7 @@
 
 A step is one model call and the actions it asked for. This page follows step 10 of lesson 1, where the agent pays its first invoice. Everything else in this repo is a detail of one of these phases.
 
-`uv run python -m lab.lessons run 1 --full`, then look for `step 10`. In the app: lesson 1, step 10, tab *What happened*.
+In the recorded run below, follow the £240 payment from `decide` to `result`. At which line has the bank paid, but the worker still has no record of it?
 
 <!-- run 1 1 -->
 ```text
@@ -105,6 +105,8 @@ if fenced:
 Zero rows changed means that somebody else owns the run. The worker stops, and leaves one line in the trace (that it was late) and nothing else ([lesson 4](lessons/04-two-workers-one-job.md)).
 
 ## Check it yourself
+
+To try this in the [local app](START.md), open lesson 1, step 10, tab *What happened*. In the terminal, run `uv run python -m lab.lessons run 1 --full` and look for `step 10`.
 
 - Kill the worker in the middle of step 10. The step goes on in another process, and the bank has one payment.
 - Press *Next phase* and watch the step fill up, one phase at a time.
